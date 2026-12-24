@@ -11,11 +11,12 @@ export const usageTotals = z.object({
 });
 const metrics = usageTotals.partial({ memberCount: true, memberLimit: true, scoreLimit: true });
 export type DriveUsageSummary = z.infer<typeof metrics>;
-// Only project display values. Never persist membership rows, grants, links or file names.
+// Only project display values. No member IDs, grants, audit history, invitation links or file names.
 const settingsSummary = z.object({
   guestAdmissionMode: z.enum(["open", "invite"]).optional(),
   layers: z.array(z.object({ name: z.string(), active: z.number() })).optional(),
   memberCount: z.number().optional(),
+  memberNames: z.array(z.string()).optional(),
   trashCount: z.number().optional(),
 });
 export type SettingsSummary = z.infer<typeof settingsSummary>;

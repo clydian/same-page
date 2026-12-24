@@ -139,7 +139,7 @@ it("orders directory and usage reads by start time and fences revoked or switche
   const usage = { usedBytes: 200, limitBytes: 2048, scoreCount: 2, scoreLimit: null, memberCount: 3, memberLimit: null };
   await directory(1);
   await saveDriveUsageSummary(scope, usage, 3, signal);
-  const patch = { memberCount: 3, memberships: [{ displayName: "private" }], capabilities: noCapabilities(),
+  const patch = { memberCount: 3, memberNames: ["林"], memberships: [{ displayName: "private" }], capabilities: noCapabilities(),
     layers: [{ name: "Alto", slot: "A", active: 1 }] };
   await saveSettingsSummary("a", "drive", "A", patch, signal);
   await directory(2);
@@ -148,7 +148,7 @@ it("orders directory and usage reads by start time and fences revoked or switche
   await saveDriveUsageSummary(scope, usage, 4, signal);
   expect((await readDriveInfo("a", "drive"))?.usage).toMatchObject({ usedBytes: 100, scoreCount: 0, memberCount: 3 });
   const row = await localDatabase.system.get(JSON.stringify(["drive-usage-v1", owner, "drive"]));
-  expect(JSON.parse(row!.value).settings).toEqual({ memberCount: 3, guestAdmissionMode: "invite", layers: [{ name: "Alto", active: 1 }] });
+  expect(JSON.parse(row!.value).settings).toEqual({ memberCount: 3, memberNames: ["林"], guestAdmissionMode: "invite", layers: [{ name: "Alto", active: 1 }] });
   await denyDriveInfo("a", "drive", signal);
   await saveSettingsSummary("a", "drive", "A", patch, signal);
   await directory(6);

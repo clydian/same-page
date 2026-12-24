@@ -18,7 +18,12 @@ export function SettingsPreview({ section, preview, loading = true }: {
   const count = settings?.memberCount ?? preview?.usage?.memberCount;
   if (section === "info" && preview) return <DriveInfoPreview {...preview} />;
   const content = section === "memberships" && count != null
-    ? <p>{entry("usage.members")} · <strong>{count}</strong></p>
+    ? <>
+        <p>{entry("usage.members")} · <strong>{count}</strong></p>
+        {!!settings?.memberNames?.length && <ul className="settings-file-list member-list">
+          {settings.memberNames.map((name, index) => <li key={index}><div className="member-row"><strong>{name}</strong></div></li>)}
+        </ul>}
+      </>
     : section === "admission" && settings?.guestAdmissionMode
     ? <p>{t(settings.guestAdmissionMode === "invite" ? "driveManagementInvitationCodeRequired" : "driveManagementOpenEntry")}</p>
     : section === "trash" && settings?.trashCount != null

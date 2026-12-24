@@ -21,7 +21,11 @@ export async function readDriveMembers(owner: string, choirId: string, name: str
   if ("error" in definitions) throw definitions.error;
   const next = await parseDiagnosticResponse(members, managedMembershipsSchema);
   const layers = (await definitions.json()).layers as { slot: string; name: string }[];
-  const memberCount = next.memberships.filter(member => member.status === "active").length;
-  if (owner !== "guest") void saveSettingsSummary(owner, choirId, name, { memberCount }, signal).catch(() => undefined);
+  if (owner !== "guest") {
+    const active = next.memberships.filter(member => member.status === "active");
+    // Display names are user supplied. Omit email-like names from the offline copy.
+    const memberNames = active.map(member => member.displayName).filter(label => !label.includes("@"));
+    void saveSettingsSummary(owner, choirId, name, { memberCount: active.length, memberNames }, signal).catch(() => undefined);
+  }
   return { next, layers };
 }
