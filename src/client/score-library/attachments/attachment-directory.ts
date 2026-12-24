@@ -1,4 +1,4 @@
-import { attachmentListSchema, type ScoreAttachment } from "../../../shared/attachments";
+import { attachmentListSchema, type ScoreAttachment } from "../../../shared/attachment-list";
 import type { ScoreSummary } from "../../../shared/scores";
 import { localDatabase, guestOwnerSystemKey } from "../../platform/local-database";
 import { captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction, type LocalWorkspace, type LocalWorkspaceOwnerKey } from "../../platform/local-workspace";
