@@ -20,6 +20,15 @@ logout or revocation races. A timeout, disconnect or bare HTTP status alone
 does not confirm lost access. Preserve account isolation and honor explicit
 logout and confirmed access changes.
 
+### Reader toolbar
+
+Keep the score in focus when proposing features, opening issues, implementing
+changes or reviewing PRs. Keep manual note sync in “更多 → 同步”. Unless the
+user explicitly requests it, do not propose or add a sync or refresh shortcut
+to the expanded reader toolbar, a floating button or an automatic popup.
+Saving a tap alone does not justify promoting a secondary action. For stale
+notes, investigate sync timing and recovery first. See [ADR-0010](docs/adr/0010-use-a-content-first-single-page-reader-shell.md#读谱工具栏与笔记同步).
+
 ### Testing
 
 A passing rerun does not fix a flaky test, so identify and eliminate the root
