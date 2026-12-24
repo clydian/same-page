@@ -1,6 +1,7 @@
 import { useInputVisibility } from "../platform/use-input-visibility";
 
-import { createDriveHref, loginHref, loginReturn } from "../auth/login-return";
+import { loginReturn } from "../auth/parse-login-return";
+import { createDriveHref, loginHref } from "../auth/login-return";
 import { joinDrive, resumeDriveEntry, cancelDriveEntry, type DriveEntryResult } from "../auth/drive-entry";
 import { invalidateSettingsLifetime, useSettingsLifetime, captureSettingsLifetime } from "../settings/use-settings-lifetime";
 import { diagnosticFetch } from "../diagnostics/diagnostics";

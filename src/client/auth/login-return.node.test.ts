@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createDriveHref, loginHref, loginReturn } from "./login-return";
+import { loginReturn } from "./parse-login-return";
+import { createDriveHref, loginHref } from "./login-return";
 
 describe("login destinations", () => {
   it("round-trips a score page and annotation intent", () => {
