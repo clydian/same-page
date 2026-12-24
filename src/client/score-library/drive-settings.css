@@ -25,3 +25,8 @@
 @media (min-width: 681px) {
   .drive-settings-wide .drive-settings-layout { grid-template-columns: minmax(0, 1fr); max-width: 62rem; }
 }
+
+.drive-settings-main .drive-snapshot { padding: .9rem 1rem; overflow-wrap: anywhere; }
+.drive-snapshot > p { margin: .35rem 0 0; }
+.drive-snapshot-members { list-style: none; padding: 0; margin: .75rem 0 0; }
+.drive-snapshot-members li { border-top: 1px solid var(--line); padding-block: .9rem; }

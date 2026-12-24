@@ -1,7 +1,8 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { useCallback } from "react";
 import { catalogBillingVersion, drivePaidPlans, driveBillingSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
-import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
+import { driveReadError } from "./read-drive-overview";
+import { isSettingsReadDenied } from "../settings/settings-request";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
 import { z } from "zod";
 import { Button } from "react-aria-components";

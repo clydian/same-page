@@ -1,6 +1,7 @@
 import { managedMembershipsSchema } from "../../shared/lifecycle";
 import { denyDriveInfo, saveSettingsSummary } from "./drive-usage-summary";
-import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
+import { driveReadError } from "./read-drive-overview";
+import { isSettingsReadDenied } from "../settings/settings-request";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 
 export async function readDriveMembers(owner: string, choirId: string, name: string, signal: AbortSignal) {

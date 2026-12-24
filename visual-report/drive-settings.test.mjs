@@ -124,6 +124,7 @@ test("chromium: a fresh page restores read-only member names while management is
     const parts = png.toString("base64").match(/.{1,2000}/g);
     parts.forEach((part, i) => console.log(`UI1159 ${name} ${i} ${parts.length} ${part}`));
   };
+
   for (const cold of [false, true]) {
     // Closing the tab discards JS memory but preserves the account's IndexedDB.
     const page = await context.newPage();
@@ -145,7 +146,7 @@ test("chromium: a fresh page restores read-only member names while management is
       await expect(page.getByRole("button", { name: /周宁/ })).toHaveCount(0);
       await expect(page.getByText("正在读取设置…")).toHaveCount(0);
     } else {
-      await expect(page.getByText("正在读取设置…")).toBeVisible();
+      await expect(page.getByText("正在读取设置…")).toHaveCSS("opacity", "1");
       await expect(page.getByText("周宁", { exact: true })).toHaveCount(0);
     }
     assert.equal(restrictedReads, 0);
@@ -176,7 +177,7 @@ test("chromium: one-off reference on main c2550c1", async t => {
   const { tmpdir } = await import("node:os");
   const { startViteServer } = await import("../scripts/vite-server.mjs");
   const cwd = await mkdtemp(tmpdir() + "/same-page-reference-");
-  execFileSync("git", ["worktree", "add", "--detach", cwd, "c2550c1de1a6588840a7ba55a961aa000dc5b356"]);
+  execFileSync("git", ["-c", `safe.directory=${process.cwd()}`, "worktree", "add", "--detach", cwd, "c2550c1de1a6588840a7ba55a961aa000dc5b356"]);
   await symlink(process.cwd() + "/node_modules", cwd + "/node_modules");
   const app = await startViteServer({ script: "dev", cwd, prepare: async ({ configPath }) => {
     const config = JSON.parse(await readFile(configPath, "utf8"));
@@ -211,7 +212,10 @@ test("chromium: one-off reference on main c2550c1", async t => {
     await expect(page.getByText("正在读取设置…")).toBeVisible();
     await expect(page.getByText("周宁", { exact: true })).toHaveCount(0);
     assert.equal(restrictedReads, 0);
-    if (cold) await capture(page, "before");
+    if (cold) {
+      await expect(page.locator(".settings-feedback .pending-text")).toHaveCSS("opacity", "1");
+      await capture(page, "before");
+    }
     release();
     await expect(page.getByRole("button", { name: /周宁/ })).toBeVisible();
     await expect(page.getByRole("region", { name: "上次同步" })).toHaveCount(0);

@@ -20,8 +20,8 @@ export function SettingsPreview({ section, preview, loading = true }: {
   const content = section === "memberships" && count != null
     ? <>
         <p>{entry("usage.members")} · <strong>{count}</strong></p>
-        {!!settings?.memberNames?.length && <ul className="settings-file-list member-list">
-          {settings.memberNames.map((name, index) => <li key={index}><div className="member-row"><strong>{name}</strong></div></li>)}
+        {!!settings?.memberNames?.length && <ul className="drive-snapshot-members">
+          {settings.memberNames.map((name, index) => <li key={index}><strong>{name}</strong></li>)}
         </ul>}
       </>
     : section === "admission" && settings?.guestAdmissionMode
@@ -32,7 +32,7 @@ export function SettingsPreview({ section, preview, loading = true }: {
     ? <LayerSummary layers={settings.layers} />
     : null;
   if (!content) return loading ? <LoadingStatus>{t(section === "info" ? "driveManagementReadingCloudDiskSettings" : "settingsFeedbackReadingSettings")}</LoadingStatus> : null;
-  return <section className="settings-card" aria-label={t("settingsLastSync")}>
+  return <section className="settings-card drive-snapshot" aria-label={t("settingsLastSync")}>
     <small className="settings-copy">{t("settingsLastSync")}</small>
     {content}
   </section>;

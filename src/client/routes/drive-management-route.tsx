@@ -1,38 +1,28 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { SettingsPreview, type InfoPreview } from "../drives/drive-info-preview";
-import { denyDriveInfo, readDriveInfo, saveSettingsSummary } from "../drives/drive-usage-summary";
+import { readDriveInfo } from "../drives/drive-usage-summary";
 import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import { lazy, Suspense, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { DriveSettingsContent } from "../score-library/drive-settings-content";
-import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
-import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
+import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { useReadResource } from "../settings/use-read-resource";
 import { useSettingsIdentity } from "../auth/application-identity";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
-import { driveManagementSchema } from "../../shared/drive-management";
 
 const DriveManagement = lazy(() => import("./drive-management-page"));
-type Overview = ReturnType<typeof driveManagementSchema.parse>;
 type Section = "info" | "admission" | "trash" | "subscription";
 
 async function loadOverview(owner: string | null, choirId: string, signal: AbortSignal) {
-  const response = await diagnosticFetch(`/api/choirs/${choirId}/management`, { signal });
-  const overview = response.ok ? await parseDiagnosticResponse(response, driveManagementSchema) : null;
-  const error = response.ok ? null : await driveReadError(response);
-  if (owner && owner !== "guest" && (overview?.isMember === false || isSettingsReadDenied(error))) {
-    void denyDriveInfo(owner, choirId, signal).catch(() => undefined);
-  }
-  if (!overview) throw error;
-  if (owner && owner !== "guest" && overview.isMember) {
-    const { guestAdmissionMode, layers } = overview;
-    void saveSettingsSummary(owner, choirId, overview.name, { guestAdmissionMode, layers }, signal).catch(() => undefined);
-  }
-  return overview;
+  // Start the network read immediately. The API parser is not needed to display local rows.
+  const [response, { parseDriveOverview }] = await Promise.all([
+    diagnosticFetch(`/api/choirs/${choirId}/management`, { signal }), import("../drives/read-drive-overview"),
+  ]);
+  return parseDriveOverview(response, owner, choirId, signal);
 }
 
 function useOverview(choirId: string, owner: string | null, ready: boolean, kind: "management" | "layer-access") {
-  return useReadResource<Overview>({ owner, driveId: choirId, kind }, signal => loadOverview(owner, choirId, signal),
+  return useReadResource({ owner, driveId: choirId, kind }, signal => loadOverview(owner, choirId, signal),
     undefined, kind === "management" ? NAVIGATION_FRESH_MS : 0, ready);
 }
 
@@ -70,7 +60,7 @@ const Layers = lazy(() => import("./shared-layer-management-page"));
 function SectionBoundary({ choirId, section, children, preview }: {
   choirId: string; section: "memberships" | "shared-layers"; children: ReactNode; preview?: InfoPreview;
 }) {
-  return <Suspense fallback={<DriveSettingsContent choirId={choirId} section={section} wideSection={section === "memberships"}>
+  return <Suspense fallback={<DriveSettingsContent choirId={choirId} name={preview?.name} section={section} wideSection={section === "memberships"}>
     <SettingsPreview section={section} preview={preview} />
   </DriveSettingsContent>}>{children}</Suspense>;
 }
