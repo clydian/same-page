@@ -313,7 +313,10 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   // A new Chromium process starts with only the persisted profile and service worker.
   context = await start();
   await context.setOffline(true);
-  const cold = context.pages()[0];
+  const [cold, ...restored] = context.pages();
+  // Chromium can restore the old practice tab alongside about:blank. Its own
+  // catalog read would bypass cold.route and invalidate V1 in shared storage.
+  await Promise.all(restored.map(tab => tab.close()));
   const requests = [];
   cold.on("request", request => {
     if (request.url().startsWith(questions)) requests.push(request);
