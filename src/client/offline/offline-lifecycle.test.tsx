@@ -24,9 +24,11 @@ async function recordFor(scoreId = "score"): Promise<OfflineScoreRecord> {
   return record;
 }
 
-it("50 offline scores do no additional full reads on repeated foreground events", async () => {
+it("offline scores do no additional full reads on repeated foreground events", async () => {
+  // This checks repeat reads, not bulk verification throughput. A few distinct
+  // subscriptions exercise the same foreground events without 50 MiB of setup.
   const records = [];
-  for (let index = 0; index < 50; index++) {
+  for (let index = 0; index < 3; index++) {
     const record = await recordFor(String(index));
     await activateVerifiedOfflineScore(record);
     records.push(record);
@@ -37,13 +39,14 @@ it("50 offline scores do no additional full reads on repeated foreground events"
     return <span>{state?.record ? "verified" : "pending"}</span>;
   }
   render(<>{records.map((record) => <Row key={record.key} record={record} />)}</>);
-  await waitFor(() => expect(screen.getAllByText("verified")).toHaveLength(50));
+  await waitFor(() => expect(screen.getAllByText("verified")).toHaveLength(records.length));
   const initial = read.mock.calls.length;
+  expect(initial).toBeGreaterThanOrEqual(records.length);
   await act(async () => {
     for (let i = 0; i < 5; i++) { fireEvent(window, new Event("focus")); fireEvent(document, new Event("visibilitychange")); }
   });
   // Observe a bounded foreground window; wait for an extra read if a regression
-  // schedules one after React commits. The baseline does issue 50 extra reads.
+  // schedules one after React commits. Any additional Blob read is a regression.
   await waitFor(() => expect(read.mock.calls.length).toBeGreaterThan(initial), { timeout: 250 }).catch(() => undefined);
   expect(read.mock.calls.length - initial).toBe(0);
   read.mockRestore();
