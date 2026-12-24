@@ -31,13 +31,17 @@ for (const [name, engine, viewport] of [
     }
     await route.fulfill(result);
   });
-  // The dev server loads the workspace route after the document load event.
-  // Check rendering once the fixture has delivered the actual score list.
-  const [bootstrap] = await Promise.all([
-    page.waitForResponse(response => new URL(response.url()).pathname === `/api${primary}/bootstrap`),
-    page.goto(app.origin + primary),
-  ]);
-  expect(await bootstrap.finished()).toBeNull();
+  // Vite loads each route after navigation. Start the rendering assertion
+  // once that route has received its fixture, even on a cold dev server.
+  async function navigateWithData(path, navigate) {
+    const [response] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api${primary}/${path}`),
+      navigate(),
+    ]);
+    expect(response.ok()).toBe(true);
+    expect(await response.finished()).toBeNull();
+  }
+  await navigateWithData("bootstrap", () => page.goto(app.origin + primary));
   await expect(page.locator(".file-row")).toHaveCount(36);
   await page.getByRole("searchbox").fill("排练曲目");
   await page.evaluate(() => scrollTo(0, 500));
@@ -103,7 +107,7 @@ for (const [name, engine, viewport] of [
     if (tablet) expect(await edges(tools)).toEqual(await edges(navigation.locator(".bottom-navigation-items")));
   }
   if (tablet) await page.setViewportSize(viewport);
-  await challenge.click();
+  await navigateWithData("sight-singing/questions", () => challenge.click());
   await expect(page).toHaveURL(app.origin + "/app" + primary + "/sight-singing");
   await expect(page.locator(".challenge-empty")).toBeVisible();
   await expect(navigation).toHaveCount(0);
