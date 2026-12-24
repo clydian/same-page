@@ -330,9 +330,7 @@
   "opusEmptyPiece": "La raccolta contiene un brano senza battute riproducibili.",
   "lyricSize": "Dimensione testo",
   "advancedSettings": "Impostazioni avanzate",
-  "driveTools": "Strumenti del drive",
-  "rehearsalTools": "Ausili per le prove",
-  "practiceTrial": "Beta",
+  "practiceTrial": "In lavorazione · Provalo",
   "sightPractice": "Esercizio di canto a prima vista",
   "rhythmPractice": "Esercizio ritmico",
   "pitchMode": {
@@ -680,7 +678,7 @@
   },
   "transcription": {
     "title": "Trascrivi partitura",
-    "costNote": "1 credito a pagina",
+    "costNote": "Costoso · Cerchiamo alternative più economiche",
     "localFixture": "Questa demo locale usa una partitura di esempio e non contatta servizi di IA.",
     "source": "Origine della partitura",
     "library": "Scegli dall’unità",

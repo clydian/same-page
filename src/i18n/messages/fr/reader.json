@@ -9,6 +9,7 @@
     "rightEdge": "Bord droit",
     "bottomEdge": "Bord inférieur",
     "loadFailed": "Impossible de charger l’assistant. Réessayez.",
+    "componentError": "Le contenu interactif est incomplet",
     "incomplete": "Réponse incomplète",
     "timeout": "Délai de réponse dépassé",
     "offline": "Hors connexion",

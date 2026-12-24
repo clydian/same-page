@@ -26,6 +26,16 @@ logout or revocation races. A timeout, disconnect or bare HTTP status alone
 does not confirm lost access. Preserve account isolation and honor explicit
 logout and confirmed access changes.
 
+### Established UI decisions
+
+Unless the user explicitly asks for a change, preserve deliberate UI choices
+during design reviews. Keep the dismissible install prompt prominent above
+the file list and distinct from joining a drive. Keep drive switching on Home.
+Show the drive name in the existing Scores and Materials search placeholders
+without adding a heading or switcher. Use the same paperclip and count for
+attachments, including uploaded MusicXML. Show the score confirmation dialog
+first when practice ends.
+
 ### Reader toolbar
 
 Keep the score in focus when proposing features, opening issues, implementing

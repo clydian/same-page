@@ -330,9 +330,7 @@
   "opusEmptyPiece": "모음에 재생할 수 있는 마디가 없는 곡이 있습니다.",
   "lyricSize": "가사 크기",
   "advancedSettings": "고급 설정",
-  "driveTools": "드라이브 도구",
-  "rehearsalTools": "연습 보조",
-  "practiceTrial": "베타",
+  "practiceTrial": "조정 중 · 체험 가능",
   "sightPractice": "시창 연습",
   "rhythmPractice": "리듬 연습",
   "pitchMode": {
@@ -680,7 +678,7 @@
   },
   "transcription": {
     "title": "악보 변환",
-    "costNote": "페이지당 1포인트",
+    "costNote": "비용이 높아요 · 더 저렴한 방법을 찾고 있어요",
     "localFixture": "이 로컬 데모는 합성 악보를 사용하며 AI 서비스에 연결하지 않습니다.",
     "source": "악보 출처",
     "library": "드라이브에서 선택",

@@ -9,6 +9,7 @@
     "rightEdge": "右邊界",
     "bottomEdge": "下邊界",
     "loadFailed": "助理載入失敗，請重試。",
+    "componentError": "互動內容未能完整產生",
     "incomplete": "回覆未完成",
     "timeout": "回覆逾時",
     "offline": "網路已中斷",

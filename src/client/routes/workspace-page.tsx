@@ -34,54 +34,44 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
   return <div className="app-page workspace-page" data-no-native-selection>
     <main className="page-shell workspace-main">
       <h1 className="visually-hidden">{t("tools")}</h1>
-      <div className="workspace-tools">
-        {choirId && !experience && <section>
-          <h2>{practice("driveTools")}</h2>
-          <ul role="list">
-            {practiceTools.map(({ path, label, Icon }) => (
-              <li key={path}>
-                <Link className="workspace-tool" to={`${drive}/${path}`} aria-label={practice(label)} aria-describedby={`${statusId}-${path}`}>
-                  <Icon size={25} strokeWidth={1.6} aria-hidden="true" />
-                  <span className="workspace-tool-copy">
-                    <strong>{practice(label)}</strong>
-                    <small className="workspace-tool-trial" id={`${statusId}-${path}`}>{practice("practiceTrial")}</small>
-                  </span>
-                </Link>
-              </li>
-            ))}
-            <li>
-              <Link className="workspace-tool" to={`${drive}/tools/transcription`} aria-label={practice("transcription.title")} aria-describedby={statusId}>
-                <FileMusic size={25} strokeWidth={1.6} aria-hidden="true" />
-                <span className="workspace-tool-copy">
-                  <strong>{practice("transcription.title")}</strong>
-                  <small className="workspace-tool-trial" id={statusId}>{practice("transcription.costNote")}</small>
-                </span>
-              </Link>
-            </li>
-          </ul>
-        </section>}
-        <section>
-          <h2>{practice("rehearsalTools")}</h2>
-          <ul role="list">
-            <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>
-              <PitchTrace size={25} strokeWidth={1.6} aria-hidden="true" />
-              <strong>{practice("pitchMonitor.title")}</strong>
-            </Link></li>
-            <li><Link className="workspace-tool" to={`${drive}/tools/metronome${experience ? "?experience=1" : ""}`}>
-              <MechanicalMetronome size={25} strokeWidth={1.6} aria-hidden="true" />
-              <strong>{practice("metronome")}</strong>
-            </Link></li>
-            <li><Link className="workspace-tool" to={`${drive}/tools/music-glossary${experience ? "?experience=1" : ""}`}>
-              <MusicLookup size={25} strokeWidth={1.6} aria-hidden="true" />
-              <strong>{glossary("title")}</strong>
-            </Link></li>
-            <li><Link className="workspace-tool" {...pianoLink} to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
-              <PianoKeys size={25} strokeWidth={1.6} aria-hidden="true" />
-              <strong>{practice("piano.title")}</strong>
-            </Link></li>
-          </ul>
-        </section>
-      </div>
+      <ul className="workspace-tools" role="list">
+        {choirId && !experience && practiceTools.map(({ path, label, Icon }) => (
+          <li key={path}>
+            <Link className="workspace-tool" to={`${drive}/${path}`} aria-label={practice(label)} aria-describedby={`${statusId}-${path}`}>
+              <Icon size={40} strokeWidth={1.6} aria-hidden="true" />
+              <span className="workspace-tool-copy">
+                <strong>{practice(label)}</strong>
+                <small className="workspace-tool-trial" id={`${statusId}-${path}`}>{practice("practiceTrial")}</small>
+              </span>
+            </Link>
+          </li>
+        ))}
+        {choirId && !experience && <li>
+          <Link className="workspace-tool" to={`${drive}/tools/transcription`} aria-label={practice("transcription.title")} aria-describedby={statusId}>
+            <FileMusic size={40} strokeWidth={1.6} aria-hidden="true" />
+            <span className="workspace-tool-copy">
+              <strong>{practice("transcription.title")}</strong>
+              <small className="workspace-tool-trial" id={statusId}>{practice("transcription.costNote")}</small>
+            </span>
+          </Link>
+        </li>}
+        <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>
+          <PitchTrace size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("pitchMonitor.title")}</strong>
+        </Link></li>
+        <li><Link className="workspace-tool" to={`${drive}/tools/metronome${experience ? "?experience=1" : ""}`}>
+          <MechanicalMetronome size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("metronome")}</strong>
+        </Link></li>
+        <li><Link className="workspace-tool" to={`${drive}/tools/music-glossary${experience ? "?experience=1" : ""}`}>
+          <MusicLookup size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{glossary("title")}</strong>
+        </Link></li>
+        <li><Link className="workspace-tool" {...pianoLink} to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
+          <PianoKeys size={40} strokeWidth={1.6} aria-hidden="true" />
+          <strong>{practice("piano.title")}</strong>
+        </Link></li>
+      </ul>
     </main>
     <BottomNavigation choirId={choirId} active="tools" />
   </div>;

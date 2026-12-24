@@ -29,6 +29,7 @@ export type Turn = {
     | "invalid"
     | "off"
     | "timeout"
+    | "componentError"
     | "incomplete"
     | "offline"
     | "parse";

@@ -330,9 +330,7 @@
   "opusEmptyPiece": "合集包含沒有可播放小節的曲目。",
   "lyricSize": "歌詞字級",
   "advancedSettings": "進階設定",
-  "driveTools": "雲端硬碟工具",
-  "rehearsalTools": "排練輔助",
-  "practiceTrial": "試用版",
+  "practiceTrial": "開發未完 · 練習先行",
   "sightPractice": "視唱練習",
   "rhythmPractice": "節奏練習",
   "pitchMode": {
@@ -680,7 +678,7 @@
   },
   "transcription": {
     "title": "轉譜",
-    "costNote": "每頁 1 點",
+    "costNote": "很花錢 · 正在尋找更便宜的方案",
     "localFixture": "本機示範僅支援合成範例樂譜，不會連線至 AI 服務。",
     "source": "樂譜來源",
     "library": "從雲端硬碟選譜",

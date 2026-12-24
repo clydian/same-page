@@ -88,21 +88,14 @@ import { DiagnosticReportDialog, DiagnosticReportModal } from "../diagnostics/di
 
 type ReaderPanel = "layers";
 
+import { freshModuleUrl } from "../reader/rejected-import";
 import { useEditingTool } from "../reader/use-editing-tool";
 import { useFingerWriting } from "../reader/use-finger-writing";
 import { useToolStyle } from "../reader/use-tool-style";
 
 const loadAssistant = import.meta.env.VITE_SCORE_ASSISTANT === "1" ? () => import("../reader/score-assistant") : null;
-// WebKit 26 and older Chromium can remember a rejected import until navigation.
-// Reuse Vite's exact entry in the reader's release directory, with a new URL
-// only on the next user press. Vite handles stylesheet failures separately.
+// Only use the new URL on the next press. Vite handles stylesheet failures separately.
 let assistantRetryUrl: string | undefined;
-function prepareAssistantRetry() {
-  const base = new URL(/* @vite-ignore */ ".", import.meta.url).href;
-  const entry = Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'))
-    .find(({ href }) => href.startsWith(base) && /^score-assistant-[\w-]+\.js$/.test(href.slice(base.length)));
-  if (entry) assistantRetryUrl = entry.href + "?retry=" + crypto.randomUUID();
-}
 const ReaderEditingControls = lazy(() =>
   import("../reader/reader-editing-controls").then((module) => ({
     default: module.ReaderEditingControls,
@@ -192,7 +185,7 @@ function ReaderPageContent() {
         : await loadAssistant();
       setScoreAssistant(() => module.default);
     } catch (error) {
-      if (error instanceof TypeError) prepareAssistantRetry();
+      if (error instanceof TypeError) assistantRetryUrl = freshModuleUrl(/^score-assistant-[\w-]+\.js$/);
       setAssistant(false);
       setAssistantLoadFailed(true);
     }

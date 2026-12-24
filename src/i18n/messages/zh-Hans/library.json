@@ -378,7 +378,6 @@
   "driveSettings": "云盘设置",
   "driveHeaderUseCloudDiskSettings": "联网并确认访问后可使用云盘设置",
   "driveHeaderSearchMusicScores": "搜索「{choirName}」中的乐谱",
-  "driveHeaderSearchSheetMusic": "搜索乐谱",
   "driveLibraryScoreListCannotUpdated": "暂时无法更新乐谱列表，当前内容已保留。请稍后重试。",
   "driveLibraryCloudDiskCannotAdded": "暂时无法加入这个云盘，请稍后再试。",
   "driveLibraryMusicScoresRetainedDevice": "本机保留的乐谱",
@@ -702,7 +701,7 @@
     "sortWithinFormat": "组内名称顺序",
     "title": "资料",
     "sections": "云盘栏目",
-    "search": "搜索资料",
+    "search": "搜索「{choirName}」中的资料",
     "path": "文件夹路径",
     "new": "新建资料",
     "add": {

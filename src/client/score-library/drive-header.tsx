@@ -21,6 +21,7 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
 }) {
   const t = useMessages("library");
   const { pathname, state } = useLocation();
+  const searchLabel = t(section === "materials" ? "materials.search" : "driveHeaderSearchMusicScores", { choirName });
   const drive = `/choirs/${encodeURIComponent(choirId)}`;
   const materials = `${drive}/materials`;
   const previousMaterials = state?.materialsPath;
@@ -37,8 +38,8 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
     <div className="drive-library-controls">
       {sortControl ?? <ScoreSortControl view={{ sort: "name" }} disabled onSort={() => {}} onDirection={() => {}} />}
       <Form className="library-search drive-search" role="search" onSubmit={event => event.preventDefault()}>
-        <TextField isDisabled={loading} value={search} onChange={onSearch} aria-label={section === "materials" ? t("materials.search") : t("driveHeaderSearchMusicScores", { choirName: String(choirName) })}>
-          <Input type="search" placeholder={t(section === "materials" ? "materials.search" : "driveHeaderSearchSheetMusic")} />
+        <TextField isDisabled={loading} value={search} onChange={onSearch} aria-label={searchLabel}>
+          <Input type="search" placeholder={searchLabel} />
         </TextField>
       </Form>
     </div>

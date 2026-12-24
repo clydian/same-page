@@ -9,6 +9,7 @@
     "rightEdge": "Right edge",
     "bottomEdge": "Bottom edge",
     "loadFailed": "Could not load the assistant. Try again.",
+    "componentError": "Interactive content was incomplete",
     "incomplete": "Response incomplete",
     "timeout": "Response timed out",
     "offline": "You’re offline",

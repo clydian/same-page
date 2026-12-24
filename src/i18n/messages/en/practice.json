@@ -330,9 +330,7 @@
   "opusEmptyPiece": "The collection contains a piece with no playable measures.",
   "lyricSize": "Lyric size",
   "advancedSettings": "Advanced settings",
-  "driveTools": "Drive tools",
-  "rehearsalTools": "Rehearsal aids",
-  "practiceTrial": "Beta",
+  "practiceTrial": "Still refining · Try it now",
   "sightPractice": "Sight-singing practice",
   "rhythmPractice": "Rhythm practice",
   "pitchMode": {
@@ -680,7 +678,7 @@
   },
   "transcription": {
     "title": "Transcribe score",
-    "costNote": "1 credit per page",
+    "costNote": "Pricey · Exploring cheaper options",
     "localFixture": "This local demo uses a synthetic score and never contacts an AI service.",
     "source": "Score source",
     "library": "Choose from the drive",
