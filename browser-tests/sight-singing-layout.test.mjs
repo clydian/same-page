@@ -394,7 +394,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   assert.equal(publications, 1);
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(actions).toBeInViewport({ ratio: 1 });
-  const actionsBox = await actions.boundingBox();
+  const listenBox = await listen.boundingBox();
   const reviewTools = page.locator('.challenge-header-actions');
   const mixer = reviewTools.getByRole('button', { name: '混音台', exact: true });
   const settingsButton = reviewTools.getByRole('button', { name: '练习设置', exact: true });
@@ -412,8 +412,8 @@ test('sight singing preserves its layout preferences and clears a completed take
   assert.ok((await mixer.boundingBox()).x < settingsBox.x);
   assert.equal((await settingsButton.boundingBox()).x, settingsBox.x);
   const stopBox = await stop.boundingBox();
-  assert.ok(Math.abs(stopBox.width * 2 - actionsBox.width) < 12);
-  assert.equal(stopBox.height, actionsBox.height);
+  assert.ok(stopBox.width >= 44 && stopBox.height >= 44);
+  assert.deepEqual(stopBox, listenBox, "switching to pause preserves the playback target");
   await stop.click();
   await expect(actions.getByRole('button')).toHaveCount(2);
   await expect(mixer).toBeVisible();
