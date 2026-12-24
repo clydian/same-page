@@ -410,6 +410,10 @@
     "space": "スペース",
     "start": "練習を始める",
     "result": "{total} 音中 {hits} 音が正確",
+    "mark": {
+      "early": "早",
+      "late": "遅"
+    },
     "early": "早い",
     "late": "遅い",
     "missed": "打ち漏れ",

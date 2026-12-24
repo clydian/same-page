@@ -20,7 +20,7 @@ import './challenge-notation.css';
 
 type Bounds = { x: number; y: number; w: number; h: number };
 type ScrollDirection = 'vertical' | 'horizontal';
-type NoteTarget = NotationNoteHit & { key: string; beatClass: string; head: rendering.NoteBounds; bounds: Bounds; system: Bounds; label: string; singleStem: boolean; rhythmAttack: boolean };
+type NoteTarget = NotationNoteHit & { key: string; beatClass: string; head: rendering.NoteBounds; bounds: Bounds; system: Bounds; staffTop: number; label: string; singleStem: boolean; rhythmAttack: boolean };
 type Geometry = {
   score: MelodyScore['score']; direction: ScrollDirection; scale: number; lookup: rendering.BoundsLookup; notes: NoteTarget[];
 };
@@ -46,7 +46,7 @@ function buildGeometry(api: AlphaTabApi, score: Geometry['score'], direction: Sc
         const { note, noteHeadBounds: bounds } = head;
         if (note.isCue || (!rhythm && (note.isPercussion || note.isDead)) || !note.isVisible || bounds.w <= 0 || bounds.h <= 0) continue;
         notes.push({ ...part, key: `${system.index}:${note.id}`, beatClass: `b${beat.id}`, midi: note.realValue, head, bounds,
-          bar: master.index, beatIndex: beat.index, label: staff.track.name, singleStem, system: system.realBounds,
+          bar: master.index, beatIndex: beat.index, label: staff.track.name, singleStem, system: system.realBounds, staffTop: bar.realBounds.y,
           rhythmAttack: !note.tieOrigin || note.tieOrigin.isCue });
       }
     }
@@ -211,7 +211,7 @@ function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect
   }
 }
 
-export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmInspection }: {
+export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmSelection, rhythmInspection }: {
   score: MelodyScore['score']; voice: MelodyVoice; melody: Pick<Melody, 'measures' | 'staffBeats'>; measure: MelodyMeasure; elapsed: number; positioned: boolean; followRun: number;
   reviewTools?: HTMLDivElement | null;
   reviewCursor?: boolean;
@@ -221,7 +221,7 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
   onNote?: (note: NotationNoteHit) => void; onMeasure?: (bar: number) => void; feedback?: readonly NotationFeedback[];
   showSolfege?: boolean;
   pitchFrames?: PitchFrame[]; traceMode?: 'recording' | 'replaying';
-  traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: RhythmReview['targets']; rhythmInspection?: string;
+  traceThrough?: number; bpm: number; tempoBeat?: string; rhythm?: boolean; rhythmMarks?: RhythmReview['targets']; rhythmSelection?: string; rhythmInspection?: string;
 }) {
   const t = useMessages('practice');
   const beamId = useId();
@@ -262,7 +262,8 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
   const rhythmVisits = useMemo(() => rhythmMarks && notationVisits(melody.measures, currentVisit), [melody.measures, rhythmMarks, currentVisit]);
   const [labels, setLabels] = useState<ReturnType<typeof placePitchLabels>>([]);
   const [selection, select] = useState<{ note: NoteTarget; attempt: number; voice: string; visit: number }>();
-  const { results, tinted } = useMemo(() => {
+  const { results, tinted, timing } = useMemo(() => {
+    const timing: { key: string; text: string; position: Bounds }[] = [];
     const results = new Map<string, NotationResult>(), tinted = new Map<string, AssessedHead[]>();
     const visited = notationFeedbackAtVisit(melody, feedback, currentVisit);
     const rhythmAtBeat = new Map(rhythmMarks?.map(mark => [`${mark.visit}:${mark.beatIndex}`, mark]));
@@ -271,6 +272,12 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
       if (rhythmVisits) {
         const mark = rhythmAtBeat.get(`${rhythmVisits.get(note.bar)}:${note.beatIndex}`);
         if (!mark || !note.rhythmAttack) continue;
+        if (mark.status === 'early' || mark.status === 'late') {
+          const text = t(`rhythm.mark.${mark.status}`);
+          const w = text.length * 8 + 8;
+          const x = Math.max(0, centerX(note.bounds) - w / 2);
+          timing.push({ key: mark.key, text, position: { x, y: Math.max(0, note.staffTop - 22), w, h: labelHeight } });
+        }
         const heads = tinted.get(note.beatClass) ?? [];
         heads.push({ bounds: note.bounds, status: mark.status === 'onTime' ? 'inTune' : mark.status, singleStem: note.singleStem });
         tinted.set(note.beatClass, heads);
@@ -285,8 +292,20 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
       heads.push({ bounds: note.bounds, status: result.status, singleStem: note.singleStem });
       tinted.set(note.beatClass, heads);
     }
-    return { results, tinted };
-  }, [melody, feedback, currentVisit, notes, display.part, rhythmMarks, rhythmVisits]);
+    return { results, tinted, timing };
+  }, [melody, feedback, currentVisit, notes, display.part, rhythmMarks, rhythmVisits, t]);
+
+  // Reserve the selected beat first, even if its neighbour is in another bar.
+  const timingLabels = useMemo(() => {
+    const active = timing.find(label => label.key === rhythmSelection);
+    const visible: typeof timing = [];
+    for (const label of timing) {
+      const last = visible.at(-1);
+      if (active && label !== active && overlaps(label.position, active.position)) continue;
+      if (!last || !overlaps(label.position, last.position)) visible.push(label);
+    }
+    return visible;
+  }, [timing, rhythmSelection]);
 
   const selected = feedback && selection?.attempt === attemptReset && selection.voice === voice.id ? selection : undefined;
   const detail = useMemo(() => {
@@ -563,6 +582,10 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
           select(feedback && results.has(hit.key) ? { note: hit, attempt: attemptReset, voice: voice.id, visit: currentVisit } : undefined);
           onNote(scope === 'part' && !partView ? { ...hit, voice: voice.voice } : hit);
         }} />}
+      {timingLabels.length > 0 && <div className="rhythm-score-marks" aria-hidden="true">
+        {timingLabels.map(({ key, position, text }) => <span key={key} data-mark={key}
+          style={{ left: position.x, top: position.y, width: position.w, height: position.h }}>{text}</span>)}
+      </div>}
       {labels.length > 0 && <div className="challenge-pitch-labels" aria-hidden="true">
         {labels.map(({ key, position, status, text }) => <span key={key} data-status={status}
           style={{ left: position.x, top: position.y, width: position.w, height: position.h }}>{text}</span>)}

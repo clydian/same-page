@@ -12,6 +12,11 @@ body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-regio
 .rhythm-run :is([data-challenge-feedback='early'], [data-challenge-feedback='late']) {
   --note-feedback-ink: var(--score-timing);
 }
+.rhythm-score-marks { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.rhythm-score-marks span {
+  position: absolute; display: grid; place-items: center; color: var(--feedback-detuned);
+  font-size: 12px; line-height: 1; font-weight: 600; white-space: nowrap;
+}
 .rhythm-glyph {
   display: block; inline-size: 8px; block-size: 8px; box-sizing: border-box;
   border: 2px solid currentColor; border-radius: 50%; background: var(--score-paper);

@@ -410,6 +410,10 @@
     "space": "Spazio",
     "start": "Inizia",
     "result": "{hits} su {total} a tempo",
+    "mark": {
+      "early": "Anticipo",
+      "late": "Ritardo"
+    },
     "early": "In anticipo",
     "late": "In ritardo",
     "missed": "Mancato",

@@ -410,6 +410,10 @@
     "space": "Espace",
     "start": "Commencer",
     "result": "{hits} sur {total} en rythme",
+    "mark": {
+      "early": "Avance",
+      "late": "Retard"
+    },
     "early": "En avance",
     "late": "En retard",
     "missed": "Manqué",

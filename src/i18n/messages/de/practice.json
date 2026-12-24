@@ -410,6 +410,10 @@
     "space": "Leertaste",
     "start": "Rhythmus starten",
     "result": "{hits} von {total} im Takt",
+    "mark": {
+      "early": "Früh",
+      "late": "Spät"
+    },
     "early": "Zu früh",
     "late": "Zu spät",
     "missed": "Verpasst",

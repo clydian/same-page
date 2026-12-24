@@ -344,7 +344,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
         const visit = notationVisits(timeline.measures, measure.visit).get(index);
         if (visit !== undefined) replay(visit);
       } : undefined}
-      tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={reviewView?.targets}
+      tempoBeat={beatGlyph[timeline.denominator]} rhythm rhythmMarks={reviewView?.targets} rhythmSelection={selectedPoint?.key}
       rhythmInspection={inspecting ? `${measure.visit}:${reviewPick?.revision ?? 0}` : undefined} />
     <div className={phase === 'ready' ? 'challenge-controls challenge-setup rhythm-setup'
       : phase === 'review' ? 'rhythm-controls practice-review-controls' : 'rhythm-controls'}>

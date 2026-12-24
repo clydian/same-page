@@ -201,6 +201,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(track.locator('.rhythm-connection[data-selected=true]')).toHaveCount(0);
   const lateTap = track.locator('[data-lane=you][data-status=late]');
   await lateTap.click();
+  await expect(run.locator('.rhythm-score-marks').getByText('Late', { exact: true })).toBeVisible();
   await expect(detail).toContainText(/Measure 2 · Late \+[\d.]+ ms \(\+[\d.]+ beats\)/);
   await expect(track.locator('[data-lane=score][data-status=late]')).toHaveAttribute('aria-pressed', 'true');
   await track.getByRole('button', { name: /^Score 5,/ }).focus();
