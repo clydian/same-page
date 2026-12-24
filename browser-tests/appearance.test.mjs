@@ -131,9 +131,14 @@ test('webkit: appearance preferences, PDF/annotation separation and live practic
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeVisible();
   await set({ darkPaper: 'original' });
   await expect.poll(paperColor).not.toBe(inverted);
+  // The account shell starts with a light theme-color even before the member
+  // loads. Complete the light transition in the reader before navigating so
+  // WebKit cannot coalesce two media changes during account restoration.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(systemBar).toHaveAttribute('content', '#1d1a1c');
   await page.goto(`${server.origin}/user`);
   await expect(page.getByRole('heading', { name: '账户', level: 1 })).toBeVisible();
-  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.getByText('member@visual.invalid', { exact: true })).toBeVisible();
   await expect(systemBar).toHaveAttribute('content', '#f8faf9');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(systemBar).toHaveAttribute('content', /^#(?:000|000000)$/);
