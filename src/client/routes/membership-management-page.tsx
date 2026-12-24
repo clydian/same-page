@@ -10,7 +10,10 @@ import { PermissionMatrix } from "../settings/permission-matrix";
 import { ConfirmDialog, type Confirmation } from "../settings/confirm-dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
+import { useAppNavigation } from "../navigation/navigation-context";
+import { useCompactLayout } from "../platform/use-compact-layout";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
 import { allPermissions, isDelegated, operationKeys, includesLayer, type PermissionSet } from "../../shared/member-permissions";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
@@ -18,14 +21,19 @@ import { diagnosticFetch } from "../diagnostics/diagnostics";
 type State = ReturnType<typeof managedMembershipsSchema.parse>;
 type Member = State["memberships"][number];
 type Layer = { slot: string; name: string };
-export default function MembershipManagementPage({ choirId, resource, preview, navigation }: MemberProps) {
+export default function MembershipManagementPage({ choirId, resource, preview, setDetail }: MemberProps) {
   const t = useMessages("library");
-  const { compact, memberId, view, setView, changeSelection } = navigation;
+  const compact = useCompactLayout();
+  const navigation = useAppNavigation();
+  const { pathname, state: routeState } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const memberId = params.get("member");
   const previousMember = useRef<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const detailPane = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [showRemoved, setShowRemoved] = useState(false);
+  const [view, setView] = useState<"member" | "permission">("member");
   const [permission, setPermission] = useState("uploadFiles");
   const [editingMember, setEditingMember] = useState("");
   const [drafts, setDrafts] = useState<Record<string, { operations: PermissionSet; management: PermissionSet }>>({});
@@ -55,8 +63,17 @@ export default function MembershipManagementPage({ choirId, resource, preview, n
       return true;
     },
   });
-  const selected = view === "member" ? navigation.member : state?.memberships.find(member => member.id === editingMember);
-  const mobileDetail = Boolean(navigation.detail);
+  const selected = state?.memberships.find(member => member.id === (view === "member" ? memberId : editingMember));
+  const mobileDetail = Boolean(compact && view === "member" && selected);
+  const listParams = new URLSearchParams(params);
+  listParams.delete("member");
+  const listPath = pathname + (listParams.size ? `?${listParams}` : "");
+  const changeSelection = (id: string) => {
+    if (id === memberId) return;
+    const next = new URLSearchParams(listParams);
+    next.set("member", id);
+    navigation.afterEditing(() => setParams(next, { replace: Boolean(memberId), state: routeState, preventScrollReset: true }));
+  };
   useLayoutEffect(() => {
     if (detailPane.current) detailPane.current.scrollTop = 0;
     if (mobileDetail) detailPane.current?.focus();
@@ -81,6 +98,13 @@ export default function MembershipManagementPage({ choirId, resource, preview, n
       const former = state.memberships.find(row => row.id === state.actorId)!;
       setConfirmation({ title: t("membershipManagementTransferOwnership"), action: t("membershipManagementConfirmTransfer"), message: t("membershipManagementTransferOwnershipExplicitOperation", { displayName: selected.displayName, value2: describe(former.operations, layers, t), value3: describe(former.management, layers, t) }), onConfirm: async () => { await mutate("ownership", { membershipId: selected.id, confirm: true }); } });
     }} />;
+
+  const title = mobileDetail ? selected?.displayName : undefined;
+  useLayoutEffect(() => {
+    if (title === undefined) return;
+    setDetail({ title, backLabel: t("membershipBackToList"), backTo: listPath });
+    return () => setDetail(undefined);
+  }, [title, listPath, setDetail, t]);
 
   return <>
     {exitDialog}

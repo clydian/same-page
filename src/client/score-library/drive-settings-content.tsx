@@ -18,9 +18,10 @@ const sections = [
 ] as const;
 
 type Section = typeof sections[number]["id"];
+export type SettingsDetail = { title: string; backLabel: string; backTo: string };
 export function DriveSettingsContent({ choirId, name, section, index = false, children, className = "", wideSection = false, detail }: {
   choirId: string; name?: string; section: Section; index?: boolean; children: ReactNode; className?: string;
-  wideSection?: boolean; detail?: { title: string; backLabel: string; onBack(): void };
+  wideSection?: boolean; detail?: SettingsDetail;
 }) {
   const t = useMessages("library");
   const { previewUserId } = useSettingsIdentity();
@@ -36,8 +37,8 @@ export function DriveSettingsContent({ choirId, name, section, index = false, ch
   return <div className={`app-page drive-settings-page${compact && index ? " drive-settings-index" : ""}${wideSection ? " drive-settings-wide" : ""}`}>
     {index && !compact && <Navigate to={`/choirs/${choirId}/settings/info`} state={returnState} replace />}
     <TaskHeader title={detail?.title ?? (inSection ? t(current.titleKey) : t("driveSettings"))} subtitle={subtitle} backBehavior="parent"
-      onBack={detail?.onBack} backLabel={detail?.backLabel}
-      backTo={inSection ? `/choirs/${choirId}/settings` : driveSettingsReturn} backState={inSection ? returnState : undefined} />
+      backLabel={detail?.backLabel}
+      backTo={detail?.backTo ?? (inSection ? `/choirs/${choirId}/settings` : driveSettingsReturn)} backState={detail ? state : inSection ? returnState : undefined} />
     <Layout className="drive-settings-layout page-shell">
       {((!compact && !wideSection) || index) && <nav className="drive-settings-nav" aria-label={t("driveSettingsContentCloudDiskSettingClassification")}>
         {sections.map(({ id, path, titleKey, descriptionKey, Icon }) => <Link key={id} to={`/choirs/${choirId}/${path}`} state={returnState} replace={!compact} className={section === id ? "drive-setting-link current" : "drive-setting-link"}

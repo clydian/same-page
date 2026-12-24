@@ -3,11 +3,8 @@ import { SettingsPreview, type InfoPreview } from "../drives/drive-info-preview"
 import { readDriveInfo } from "../drives/drive-usage-summary";
 import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import { lazy, Suspense, useState } from "react";
-import { useMessages } from "../../i18n";
-import { useAppNavigation } from "../navigation/navigation-context";
-import { useCompactLayout } from "../platform/use-compact-layout";
-import { useLocation, useParams, useSearchParams } from "react-router-dom";
-import { DriveSettingsContent } from "../score-library/drive-settings-content";
+import { useParams } from "react-router-dom";
+import { DriveSettingsContent, type SettingsDetail } from "../score-library/drive-settings-content";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { useReadResource } from "../settings/use-read-resource";
 import { useSettingsIdentity } from "../auth/application-identity";
@@ -96,37 +93,13 @@ export function MembershipManagementPage() {
   return <MemberSettings key={`${userId ?? "guest"}:${choirId}`} choirId={choirId} preview={preview} resource={resource} />;
 }
 
-function useMemberNavigation(resource: MemberRouteProps["resource"]) {
-  const t = useMessages("library");
-  const compact = useCompactLayout();
-  const navigation = useAppNavigation();
-  const { pathname, state: routeState } = useLocation();
-  const [params, setParams] = useSearchParams();
-  const memberId = params.get("member");
-  const [view, setView] = useState<"member" | "permission">("member");
-  const listParams = new URLSearchParams(params);
-  listParams.delete("member");
-  const listPath = pathname + (listParams.size ? `?${listParams}` : "");
-  const changeSelection = (id: string) => {
-    if (id === memberId) return;
-    const next = new URLSearchParams(listParams);
-    next.set("member", id);
-    navigation.afterEditing(() => setParams(next, { replace: Boolean(memberId), state: routeState, preventScrollReset: true }));
-  };
-  const member = resource.data?.next?.memberships.find(row => row.id === memberId);
-  const detail = compact && view === "member" && member ? {
-    title: member.displayName, backLabel: t("membershipBackToList"), onBack: () => navigation.back(listPath, "parent", routeState),
-  } : undefined;
-  return { compact, memberId, member, view, setView, changeSelection, detail };
-}
-
-export type MemberProps = MemberRouteProps & { navigation: ReturnType<typeof useMemberNavigation> };
+export type MemberProps = MemberRouteProps & { setDetail(detail?: SettingsDetail): void };
 
 function MemberSettings({ choirId, resource, preview }: MemberRouteProps) {
-  const navigation = useMemberNavigation(resource);
-  return <DriveSettingsContent choirId={choirId} name={resource.data?.overview.name ?? preview?.name} section="memberships" className="lifecycle-page" wideSection detail={navigation.detail}>
+  const [detail, setDetail] = useState<SettingsDetail>();
+  return <DriveSettingsContent choirId={choirId} name={resource.data?.overview.name ?? preview?.name} section="memberships" className="lifecycle-page" wideSection detail={detail}>
     <Suspense fallback={<SettingsPreview section="memberships" preview={preview} />}>
-      <Members choirId={choirId} preview={preview} resource={resource} navigation={navigation} />
+      <Members choirId={choirId} preview={preview} resource={resource} setDetail={setDetail} />
     </Suspense>
   </DriveSettingsContent>;
 }
