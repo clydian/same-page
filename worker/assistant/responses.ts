@@ -41,6 +41,7 @@ export function freeAllocationExhausted(error: unknown) {
 }
 
 export type Config = {
+  trace?: (event: import("../../src/shared/assistant-quality").ToolEvent) => void;
   delta?: Output["delta"];
   compact?: boolean;
   previous?: Checkpoint["item"];

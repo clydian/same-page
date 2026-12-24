@@ -1,3 +1,4 @@
+import { toolEvent, type QualityRecord } from "../../shared/assistant-quality";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
@@ -44,7 +45,20 @@ export async function request(
   signal: AbortSignal,
   payload = {},
   delta?: (text: string) => void,
+  quality?: QualityRecord,
 ) {
+  const trace: QualityRecord["requests"][number] | undefined = quality
+    ? {
+        stage: !delta
+          ? "probe"
+          : quality.requests.some((r) => r.stage === "question")
+            ? "resume"
+            : "question",
+        tools: [],
+      }
+    : undefined;
+  const started = performance.now();
+  if (trace) quality?.requests.push(trace);
   const response = await fetch(path + "/assistant", {
     method: "POST",
     signal,
@@ -62,11 +76,17 @@ export async function request(
         version,
         page,
         notationId: null,
+        quality: !delta || trace ? true : undefined,
         ...payload,
       }),
     ),
   });
   let status = response.status;
+  if (trace) {
+    trace.id = response.headers.get("X-Same-Page-Request-Id") ?? undefined;
+    trace.serverBuild = response.headers.get("X-Same-Page-Build") ?? undefined;
+    trace.status = status;
+  }
   let data;
   if (response.body && response.headers.get("Content-Type")?.startsWith("text/event-stream")) {
     const reader = transport.decode(response.body).getReader();
@@ -75,6 +95,10 @@ export async function request(
         const { done, value } = await reader.read();
         signal.throwIfAborted();
         if (done) throw Error("incomplete");
+        if (trace && value.type === "data-quality" && trace.tools.length < 16) {
+          const event = toolEvent.safeParse(value.data);
+          if (event.success) trace.tools.push(event.data);
+        }
         if (value.type === "text-delta") delta?.(value.delta);
         if (value.type === "error") throw Error("provider");
         if (value.type === "data-result") {
@@ -92,6 +116,16 @@ export async function request(
     }
   } else data = await response.json().catch(() => null);
   signal.throwIfAborted();
+  if (trace) {
+    trace.status = status;
+    trace.elapsedMs = Math.round(performance.now() - started);
+    if (
+      ["timeout", "provider", "limit", "incomplete", "disconnect", "contextChanged", "disabled"].includes(
+        data?.category,
+      )
+    )
+      trace.category = data.category;
+  }
   if (status !== 200) {
     if (status === 429 || status === 502) {
       const quota = pointBalance.safeParse(data?.quota);
@@ -180,6 +214,7 @@ export async function answerTurn(
   signal: AbortSignal,
   onDelta: (text: string) => void,
   balance: (quota: typeof pointBalance._output | undefined) => void,
+  quality?: QualityRecord,
 ) {
   const { version, pdf, path } = target;
   const materials: Choice[] = access.materials.map(({ id, kind, revision }) => ({
@@ -187,6 +222,10 @@ export async function answerTurn(
     kind,
     revision,
   }));
+  if (quality) {
+    quality.materials = materials.length;
+    quality.notation = access.source === "xml" || !!turn.notationId;
+  }
   const payload = {
     context: access.context,
     notationId: turn.notationId ?? null,
@@ -200,7 +239,7 @@ export async function answerTurn(
   if (!selection.safeParse({ version, page: turn.page, ...payload }).success) throw Error("invalid");
   let ticket: string | undefined;
   const send = (call?: typeof sourceCall._output) =>
-    request(target, signal, { ...payload, call, ticket }, onDelta);
+    request(target, signal, { ...payload, call, ticket }, onDelta, quality);
   let data = await send();
   let attachmentPage: number | null = null;
   signal.throwIfAborted();

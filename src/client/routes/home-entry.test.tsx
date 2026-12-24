@@ -83,6 +83,8 @@ it.each([0, 2])("offers first admission or a choice of joined drives (%i members
 });
 
 it("does not override an explicit drive deep link with the sole membership", async () => {
+  // Keep the cold route transform outside the assertion on deep-link resolution.
+  await import("./choir-page");
   render(tree(["/choirs/explicit"]));
   await screen.findByRole("heading", { name: "云盘 explicit" });
   expectPath("/choirs/explicit");

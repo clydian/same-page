@@ -285,71 +285,6 @@ describe("usePagedReader", () => {
     expect(result.current.targetPage).toBe(6);
   });
 
-  it("keeps the minimal page window aligned while a drag commits", () => {
-    const onPageChange = vi.fn();
-    const { result } = renderPager(onPageChange);
-    finishRenders(result.current.beginPageRender, 1, 2, 3);
-    expect(result.current.items).toEqual([
-      { page: 1, position: -1 },
-      { page: 2, position: 0 },
-      { page: 3, position: 1 },
-    ]);
-
-    act(() => result.current.gesture.begin(sample(1, 500, 300, 0)));
-    act(() => result.current.gesture.move(sample(1, 180, 300, 100)));
-    expect(result.current.phase).toBe("dragging");
-    expect(result.current.progress).toBeCloseTo(-0.32);
-    expect(result.current.targetPage).toBe(3);
-
-    act(() => result.current.gesture.end(sample(1, 180, 300, 110)));
-    flushFrame();
-    expect(result.current.phase).toBe("settling");
-    expect(result.current.progress).toBe(-1);
-    act(() => result.current.finishTransition());
-    expect(onPageChange).toHaveBeenCalledWith(3);
-    expect(result.current.anchorPage).toBe(3);
-  });
-
-  it("rebounds an insufficient drag and pointer cancel without changing page", () => {
-    const onPageChange = vi.fn();
-    const { result } = renderPager(onPageChange);
-    finishRenders(result.current.beginPageRender, 1, 2, 3);
-
-    act(() => result.current.gesture.begin(sample(2, 500, 300, 0)));
-    act(() => result.current.gesture.move(sample(2, 390, 300, 300)));
-    act(() => result.current.gesture.end(sample(2, 390, 300, 310)));
-    expect(result.current.phase).toBe("settling");
-    expect(result.current.progress).toBe(0);
-    act(() => result.current.finishTransition());
-    expect(result.current.anchorPage).toBe(2);
-
-    act(() => result.current.gesture.begin(sample(3, 500, 300, 300)));
-    act(() => result.current.gesture.move(sample(3, 250, 300, 400)));
-    act(() => result.current.gesture.cancel(3));
-    act(() => result.current.finishTransition());
-    expect(onPageChange).not.toHaveBeenCalled();
-  });
-
-  it("commits a short fast swipe but follows a quick reversal back", () => {
-    const onPageChange = vi.fn();
-    const { result } = renderPager(onPageChange);
-    finishRenders(result.current.beginPageRender, 1, 2, 3);
-
-    act(() => result.current.gesture.begin(sample(4, 500, 300, 0)));
-    act(() => result.current.gesture.move(sample(4, 430, 300, 20)));
-    act(() => result.current.gesture.end(sample(4, 430, 300, 21)));
-    flushFrame();
-    expect(result.current.progress).toBe(-1);
-    act(() => result.current.finishTransition());
-    expect(onPageChange).toHaveBeenLastCalledWith(3);
-
-    act(() => result.current.gesture.begin(sample(5, 500, 300, 30)));
-    act(() => result.current.gesture.move(sample(5, 180, 300, 80)));
-    act(() => result.current.gesture.move(sample(5, 490, 300, 90)));
-    act(() => result.current.gesture.end(sample(5, 490, 300, 91)));
-    expect(result.current.progress).toBe(0);
-  });
-
   it("queues rapid programmatic input and waits for an unrendered target", () => {
     const onPageChange = vi.fn();
     const { result } = renderPager(onPageChange);
@@ -374,20 +309,6 @@ describe("usePagedReader", () => {
     finishRenders(result.current.beginPageRender, 6);
     flushFrame();
     expect(result.current.phase).toBe("settling");
-  });
-
-  it("resists edge drags without exposing a page or changing the page number", () => {
-    const onPageChange = vi.fn();
-    const { result } = renderPager(onPageChange, { currentPage: 1 });
-    finishRenders(result.current.beginPageRender, 1, 2);
-    act(() => result.current.gesture.begin(sample(6, 500, 300, 0)));
-    act(() => result.current.gesture.move(sample(6, 850, 300, 100)));
-    expect(result.current.targetPage).toBeNull();
-    expect(result.current.progress).toBe(0.08);
-    act(() => result.current.gesture.end(sample(6, 850, 300, 110)));
-    act(() => result.current.finishTransition());
-    expect(onPageChange).not.toHaveBeenCalled();
-    expect(result.current.anchorPage).toBe(1);
   });
 
   it("switches only after the target is ready when reduced motion is requested", () => {

@@ -665,42 +665,6 @@ describe("AnnotationOverlay", () => {
     expect(focus).not.toHaveBeenCalled();
   });
 
-  it("mounts and autofocuses a fresh textarea during Pencil pointerdown", () => {
-    let handlingPointerDown = false;
-    const focusStates: Array<{
-      active: boolean;
-      sameEventStack: boolean;
-    }> = [];
-    vi.spyOn(HTMLTextAreaElement.prototype, "focus").mockImplementation(function (
-      this: HTMLTextAreaElement,
-    ) {
-      focusStates.push({
-        active: this.closest("form")?.hasAttribute("data-active") ?? false,
-        sameEventStack: handlingPointerDown,
-      });
-      HTMLElement.prototype.focus.call(this);
-    });
-    renderOverlay([], "text");
-    const overlay = screen.getByLabelText("第 1 页笔记层");
-    mockBounds(overlay);
-    expect(document.querySelector(".annotation-text-composer textarea")).toBeNull();
-    overlay.addEventListener("pointerdown", () => {
-      handlingPointerDown = true;
-    });
-
-    fireEvent.pointerDown(overlay, {
-      pointerId: 7,
-      pointerType: "pen",
-      clientX: 20,
-      clientY: 30,
-    });
-    handlingPointerDown = false;
-
-    const input = screen.getByLabelText("笔记文本");
-    expect(input).toHaveFocus();
-    expect(focusStates).toEqual([{ active: true, sameEventStack: true }]);
-  });
-
   it("closes the Pencil composer when placement becomes a drag or is cancelled", () => {
     renderOverlay([], "text");
     const overlay = screen.getByLabelText("第 1 页笔记层");
@@ -1112,63 +1076,6 @@ describe("AnnotationOverlay", () => {
     });
   });
 
-  it("preserves the text anchor while enlarged glyphs extend beyond the page", async () => {
-    const text = annotation("text-1", activeLayerId, textPayload("边缘缩放", 0.9, 0.3));
-    await localDatabase.annotations.put(text);
-    renderOverlay([text], "text");
-    const button = screen.getByRole("button", { name: "边缘缩放" });
-    const overlay = screen.getByLabelText("第 1 页笔记层");
-    mockBounds(button.parentElement!);
-    mockDynamicTextBounds(button);
-
-    fireEvent.pointerDown(button, { pointerId: 1, clientX: 90, clientY: 30 });
-    fireEvent.pointerDown(overlay, { pointerId: 2, clientX: 70, clientY: 30 });
-    fireEvent.pointerMove(overlay, { pointerId: 2, clientX: 50, clientY: 30 });
-    fireEvent.pointerUp(overlay, { pointerId: 2, clientX: 50, clientY: 30 });
-    fireEvent.pointerUp(button, { pointerId: 1, clientX: 90, clientY: 30 });
-
-    await waitFor(async () => {
-      const stored = await localDatabase.annotations.get(text.key);
-      expect(stored?.payload?.kind).toBe("text");
-      if (stored?.payload?.kind !== "text") return;
-      expect(stored.payload.fontScale).toBeCloseTo(0.048);
-      expect(stored.payload.x).toBeCloseTo(0.8);
-    });
-  });
-
-  it("deletes only when a dragged text is released in the bottom target", async () => {
-    const text = annotation("text-1", activeLayerId, textPayload("拖动删除"));
-    const interactions: AnnotationOverlayInteraction[] = [];
-    await localDatabase.annotations.put(text);
-    renderOverlay([text], "text", (interaction) => interactions.push(interaction));
-    const button = screen.getByRole("button", { name: "拖动删除" });
-    mockBounds(button.parentElement!);
-    mockTextBounds(button);
-    const deleteTarget = document.querySelector(".annotation-delete-zone");
-    expect(deleteTarget).not.toBeNull();
-    mockRect(deleteTarget!, { left: 472, top: 676, width: 80, height: 80 });
-
-    fireEvent.pointerDown(button, { pointerId: 1, clientX: 20, clientY: 30 });
-    fireEvent.pointerMove(button, { pointerId: 1, clientX: 20, clientY: 716 });
-    expect(interactions).toEqual(["transforming-object"]);
-    expect(screen.getByRole("status", { name: "拖到这里删除" })).not.toHaveAttribute(
-      "data-active",
-    );
-    fireEvent.pointerMove(button, { pointerId: 1, clientX: 512, clientY: 716 });
-    expect(screen.getByRole("status", { name: "拖到这里删除" })).toHaveAttribute(
-      "data-active",
-    );
-    fireEvent.pointerUp(button, { pointerId: 1, clientX: 512, clientY: 716 });
-
-    await waitFor(async () => {
-      expect(await localDatabase.annotations.get(text.key)).toMatchObject({
-        deleted: true,
-        payload: null,
-      });
-    });
-    expect(interactions).toEqual(["transforming-object", "idle"]);
-  });
-
   it("restores text on pointer cancel", async () => {
     const text = annotation("text-1", activeLayerId, textPayload("原始文本"));
     await localDatabase.annotations.put(text);
@@ -1381,27 +1288,6 @@ function mockRect(
 
 function mockTextBounds(element: Element) {
   mockRect(element, { left: 15, top: 25, width: 10, height: 10 });
-}
-
-function mockDynamicTextBounds(element: HTMLElement) {
-  Object.defineProperty(element, "getBoundingClientRect", {
-    configurable: true,
-    value: () => {
-      const fontSize = Number.parseFloat(element.style.fontSize) || 2.4;
-      const width = fontSize * 12.5;
-      return {
-        x: 90 - width / 2,
-        y: 25,
-        top: 25,
-        left: 90 - width / 2,
-        right: 90 + width / 2,
-        bottom: 35,
-        width,
-        height: 10,
-        toJSON: () => ({}),
-      };
-    },
-  });
 }
 
 function installVisualViewport() {

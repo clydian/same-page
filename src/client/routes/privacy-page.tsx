@@ -94,6 +94,13 @@ export default function PrivacyPage() {
           <p>{t("privacy.diagnostics.logs")}</p>
         </section>
 
+        <section aria-labelledby="privacy-assistant">
+          <h2 id="privacy-assistant">{t("privacy.assistant.title")}</h2>
+          <p>{t("privacy.assistant.scope")}</p>
+          <p>{t("privacy.assistant.records")}</p>
+          <p>{t.rich("privacy.assistant.withdraw", { email: CONTACT_EMAIL, contact: children => <a href={`mailto:${CONTACT_EMAIL}`}>{children}</a> })}</p>
+        </section>
+
         <section aria-labelledby="privacy-rights">
           <h2 id="privacy-rights">{t("privacy.rights.title")}</h2>
           <p>{t.rich("privacy.rights.contact", { email: CONTACT_EMAIL, contact: children => <a href={`mailto:${CONTACT_EMAIL}`}>{children}</a> })}</p>

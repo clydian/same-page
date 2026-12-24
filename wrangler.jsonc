@@ -20,6 +20,7 @@
     }
   ],
   "r2_buckets": [
+    { "binding": "ASSISTANT_QUALITY", "bucket_name": "same-page-assistant-quality" },
     { "binding": "FRONTEND_RELEASES", "bucket_name": "same-page-frontend-releases" },
     { "binding": "ANDROID_RELEASES", "bucket_name": "same-page-android-releases" },
     {

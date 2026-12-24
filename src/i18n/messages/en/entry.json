@@ -497,7 +497,7 @@
     "sendFeedback": "Report a problem"
   },
   "privacy": {
-    "updated": "Last updated on 2026-12-06",
+    "updated": "Last updated on 2026-12-23",
     "lead": "Same Page is a shared sheet music Drive designed for choir rehearsals. This policy explains what information we process when you use the service, why we process it, and how to contact us.",
     "collect": {
       "title": "Information we process",
@@ -558,6 +558,12 @@
       "report": "When you send feedback, it includes error codes, timestamps, occurrence counts, the app version, operation categories and stages, and whether the failed operation can be retried. It also includes browser and operating system versions, window size, network indicators, and PWA status. Reports from the score reader also include the score display mode, whether you were reading or editing, the number of changes awaiting sync, and the number of conflicts. The system does not automatically collect the contents of scores or notes, screenshots, file names, email addresses, raw IP addresses, credentials, full URLs, or raw exceptions. Any description you enter is sent with the report. Please leave out private information, passwords, verification codes, and invitation codes.",
       "retention": "Same Page stores reports in Cloudflare D1. Only authorized maintainers can view reports or update their status. A report ID does not grant read access, and permission to manage a Drive does not grant access to reports. The current feedback form specifies a retention period of up to 180 days at submission. Reports submitted from older clients and previously submitted reports follow the original 30-day retention period. After a report expires, it is unavailable in the feedback inbox and an hourly task deletes it. Maintainers with separate deletion permissions can permanently delete the report contents before they expire. A minimal audit record is retained for 180 days and contains only the operator, report ID, action, and time. To prevent a retry from recreating a deleted report, the system retains a deletion record for the report ID long term, without any report contents or user identity. Clearing local diagnostics does not withdraw reports already sent. Reports are not linked to users, Drives, or scores, and are not automatically published to GitHub or sent to third-party support platforms.",
       "logs": "The feedback endpoint uses short-lived rate-limit identifiers to prevent abuse and does not store raw IP addresses or sign-in credentials in reports. Structured server logs are retained for 3 or 7 days, depending on the Cloudflare plan, and do not include report descriptions. The infrastructure provider’s own data processing, including backups and security logs, is governed separately by its policies."
+    },
+    "assistant": {
+      "title": "Score assistant quality testing",
+      "scope": "Same Page does not retain regular accounts’ chat text for tuning. Only for designated test accounts whose users have explicitly agreed in advance do we automatically record new exchanges so authorized maintainers can diagnose issues and improve responses and interactions.",
+      "records": "Records include questions and answers (including partial replies), model and version, random correlation IDs, tool call summaries, component display status, timing and error categories. We omit replies involving attached images or the contents of shared materials. We exclude original files, images, audio, video and access tokens.",
+      "withdraw": "Records are stored privately in Cloudflare R2 for up to 30 days. Email <contact>{email}</contact> at any time to withdraw consent or request deletion without losing access to the assistant."
     },
     "rights": {
       "title": "Your choices and how to contact us",

@@ -1,10 +1,11 @@
+import type { QualityRecord } from "../../shared/assistant-quality";
 import { probe, type AssistantModel } from "../../shared/score-assistant";
 import { request, type Source } from "./assistant-request";
 
 export type Access = typeof probe._output & { page: number };
 
-export async function inspect(target: Source, signal: AbortSignal) {
-  const current = probe.parse(await request(target, signal));
+export async function inspect(target: Source, signal: AbortSignal, quality?: QualityRecord) {
+  const current = probe.parse(await request(target, signal, {}, undefined, quality));
   return { ...current, page: target.page };
 }
 

@@ -497,7 +497,7 @@
     "sendFeedback": "Problem melden"
   },
   "privacy": {
-    "updated": "Zuletzt aktualisiert am 2026-12-06",
+    "updated": "Zuletzt aktualisiert am 2026-12-23",
     "lead": "Same Page ist eine Ablage für Musikpartituren, die für Chorproben entwickelt wurde. In dieser Richtlinie wird erläutert, welche Informationen wir verarbeiten, wenn Sie den Dienst nutzen, warum wir sie verarbeiten und wie Sie mit uns Kontakt aufnehmen können.",
     "collect": {
       "title": "Informationen, die wir verarbeiten",
@@ -558,6 +558,12 @@
       "report": "Das proaktiv gesendete Feedback umfasst Fehlernummer, Zeit, Häufigkeit, Version, Vorgangskategorie, Stufe und Wiederholbarkeit sowie Browser- und Systemversion, Fenstergröße, Netzwerkaufforderungen und PWA-Status; Wenn es vom Reader gesendet wird, enthält es auch den Beat-Anzeigemodus, den Lese- oder Bearbeitungsstatus, die ausstehende Synchronisierung und die Anzahl der Konflikte. Das System erfasst nicht automatisch Noten- oder Notiztexte, Screenshots, Dateinamen, E-Mail-Adressen, Original-IPs, Anmeldeinformationen, vollständige URLs oder Originalausnahmen. Die von Ihnen ausgefüllte Problembeschreibung wird mit dem Bericht verschickt. Bitte geben Sie keine privaten Inhalte, Passwörter, Bestätigungscodes oder Einladungscodes an.",
       "retention": "Der Bericht wird über den Same Page-Dienst in Cloudflare D1 gespeichert. Nur autorisierte Betreuer können den Bearbeitungsstatus einsehen und markieren; Die Rückmeldungsnummer gewährt keine Leseberechtigung und die Ablage-Verwaltungsberechtigung gewährt nicht die Möglichkeit, auf den Bericht zuzugreifen. Die neue Version des Feedbacks sieht bei der Übermittlung eindeutig eine Aufbewahrungsfrist von bis zu 180 Tagen vor. Berichte und historische Berichte, die von der alten Version des Clients übermittelt wurden, werden weiterhin gemäß der ursprünglichen 30-Tage-Frist verarbeitet. Nach Ablauf wird der Zugriff nicht mehr über den Posteingang gewährt und durch stündliche Aufgaben gelöscht; Wartungspersonal, das zum selbstständigen Löschen berechtigt ist, kann den Berichtstext im Voraus dauerhaft löschen, und die Mindestbetriebsaufzeichnung wird 180 Tage lang aufbewahrt, einschließlich nur des Bedieners, der Rückmeldungsnummer, der Aktion und der Zeit; Um zu verhindern, dass erneut versucht wird, den gelöschten Bericht erneut zu erstellen, behält das System die Löschmarkierung der Rückmeldungsnummer ohne Text und Benutzeridentität für lange Zeit bei. Durch das Löschen der lokalen Diagnose wird der gesendete Bericht nicht zurückgerufen. Berichte sind nicht mit Benutzern, Ablage oder Ergebnissen verknüpft und werden nicht automatisch auf GitHub veröffentlicht oder an Supportplattformen von Drittanbietern gesendet.",
       "logs": "Die Schnittstelle verwendet eine kurzlebige Drosselungserkennung, um Missbrauch zu verhindern, und speichert nicht die ursprüngliche IP-Adresse oder Anmeldeinformationen im Bericht. Die serverseitig strukturierten Betriebsprotokolle werden gemäß dem Cloudflare-Plan weiterhin 3 oder 7 Tage lang aufbewahrt und die Berichtsbeschreibung wird nicht geschrieben. Die eigene Datenverarbeitung (einschließlich Backup und Sicherheitsprotokolle) des Infrastrukturanbieters wird durch dessen Richtlinien gesondert geregelt."
+    },
+    "assistant": {
+      "title": "Qualitätstests des Notenassistenten",
+      "scope": "Wir speichern keine Chattexte regulärer Konten zur Optimierung. Nur bei ausgewählten Testkonten mit vorheriger ausdrücklicher Einwilligung zeichnen wir neue Dialoge automatisch auf. Autorisierte Fachkräfte nutzen sie zur Fehleranalyse und zur Verbesserung der Antworten und Bedienung.",
+      "records": "Erfasst werden Fragen und auch unvollständige Antworten, Modell und Version, zufällige Zuordnungskennungen, Zusammenfassungen von Werkzeugaufrufen, Anzeigestatus der Komponenten, Laufzeiten und Fehlerkategorien. Antworten zu angehängten Bildern oder gelesenen freigegebenen Inhalten entfallen. Originaldateien, Bilder, Audio, Videos und Zugriffstoken sind ausgeschlossen.",
+      "withdraw": "Die Daten bleiben bis zu 30 Tage privat in Cloudflare R2. Sie können jederzeit per E-Mail an <contact>{email}</contact> Ihre Einwilligung widerrufen oder die Löschung verlangen und den Assistenten weiter nutzen."
     },
     "rights": {
       "title": "Ihre Wahl und kontaktieren Sie uns",

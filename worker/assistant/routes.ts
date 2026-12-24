@@ -1,5 +1,6 @@
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { lesson, type ScoreTool } from "./lesson";
+import { assistantPreview, qualityBucket } from "./preview";
 import { dictationEnabled, dictationRoutes } from "./dictation";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -44,6 +45,7 @@ assistantRoutes.post(
     const { access } = await resolveContextChoirReadAccess(c, choirId);
     if (access.kind !== "membership" || !supportsMusicXml(c)) return c.body(null, 403);
     const user = access.membership.userId;
+    if (!(await assistantPreview(c.env, user))) return c.body(null, 403);
 
     const input = selection.safeParse(await c.req.json().catch(() => null));
     if (!input.success) return c.body(null, 400);
@@ -61,6 +63,7 @@ assistantRoutes.post(
       region,
     } = input.data;
     const modern = !!input.data.protocol && c.req.header("Accept") === "text/event-stream";
+    const quality = input.data.quality && !!qualityBucket(c.env, user);
     const probeOnly = modern && !question;
     const { notationId } = input.data;
     const supportsCatalog = input.data.protocol === 3 && input.data.catalog === 1;
@@ -263,6 +266,7 @@ assistantRoutes.post(
           notation,
           audioFiles: audioFiles.length ? audioFiles : undefined,
           notationFiles: picker ? files.map(({ id, name }) => ({ id, name })) : undefined,
+          quality: quality || undefined,
           vault,
           proof,
           context,
@@ -493,6 +497,15 @@ assistantRoutes.post(
           const id = "answer";
           writer.write({ type: "text-start", id });
           config.delta = (delta) => writer.write({ type: "text-delta", id, delta });
+          if (quality) {
+            config.trace = (data) => {
+              try {
+                writer.write({ type: "data-quality", data });
+              } catch {
+                /* disconnected */
+              }
+            };
+          }
           const task = run();
           c.executionCtx.waitUntil(task.then(() => {}));
           const res = await task;
