@@ -331,16 +331,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
   const rankStatus = takeScore?.points === 0 ? t('rhythm.rankZero')
     : submissionStatus === 'failed' || submissionStatus === 'unconfirmed' ? t(`resultSheet.${submissionStatus}`)
     : undefined;
-  const grade = takeScore && { score: t('sight.takeScore', { score: formatScore(takeScore.points) }),
-    detail: takeScore.taps.length ? t('rhythm.result', { hits: takeScore.counts.onTime, total: takeScore.targets.length }) : t('reviewPlayback.noTaps'),
-    badges: <ScoreBadges rhythmBadge={rhythmBadgeForScore(takeScore)} size={26} />, status: rankStatus };
-  const acknowledge = () => {
-    if (board?.open) board.close();
-    else {
-      if (board && submission && navigator.onLine) confirm();
-      result.dismiss();
-    }
-  };
+  const settle = () => { if (board?.open) board.close(); else result.dismiss(); };
   return <section className="challenge-run rhythm-run" data-phase={phase} data-adjusting={adjusting || undefined}
     data-reviewing={result.reviewing || undefined} data-replaying={playing || undefined}
     onKeyDown={event => {
@@ -401,11 +392,7 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
                 }}>{t(aligned ? 'resultSheet.restore' : 'sight.latency.reset')}</button>
               </div>}
             </div>}
-            <PracticeReviewActions reviewing={result.reviewing && !board}
-              summary={result.summary && grade ? {
-                score: grade.score, detail: grade.detail, onDetails: () => { stopReplay(); result.details(); },
-                onConfirm: board && submission ? acknowledge : undefined,
-              } : undefined} playing={playing} onRetry={retry}
+            <PracticeReviewActions reviewing={result.reviewing && !board} playing={playing} onRetry={retry}
               paused={!playing && replayTime !== null} muted={!mix.answer && !mix.taps}
               onDone={adjusting ? applyAdjustment : undefined} onReplay={() => {
                 if (playing) stopReplay();
@@ -430,8 +417,10 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
       </>}
     </div>
     <PracticeResultSheet open={result.sheet} returning={result.returning} board={board} voiceId={voice.id}
-      attempt={!result.summary && submission ? { ...submission, status: submissionStatus ?? 'preview' } : undefined}
-      grade={grade}
+      attempt={submission ? { ...submission, status: submissionStatus ?? 'preview' } : undefined}
+      grade={takeScore && { score: t('sight.takeScore', { score: formatScore(takeScore.points) }),
+        detail: takeScore.taps.length ? t('rhythm.result', { hits: takeScore.counts.onTime, total: takeScore.targets.length }) : t('reviewPlayback.noTaps'),
+        badges: <ScoreBadges rhythmBadge={rhythmBadgeForScore(takeScore)} size={26} />, status: rankStatus }}
       delay={take && picked && result.sheet ? {
         mode: take.delayMode, onMode: delayMode => setTake(current => current &&
           (delayMode === 'auto' ? autoAlignTake(current) : { ...current, delayMode })),
@@ -442,6 +431,9 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
           result.adjust();
         },
       } : undefined}
-      onDismiss={board?.open ? board.close : result.complete} onAcknowledge={acknowledge} />
+      onDismiss={settle} onAcknowledge={() => {
+        if (result.sheet && board && navigator.onLine) confirm();
+        settle();
+      }} />
   </section>;
 }

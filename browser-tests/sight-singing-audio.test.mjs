@@ -84,7 +84,7 @@ test('sight singing keeps the metronome on time during capture and mixes the rep
   assert.equal(clicks.length, 12, 'four count-in clicks and eight singing clicks');
   assert.ok(clicks.every(({ when, queuedAt }) => queuedAt < when), `clicks must reach Web Audio before their beat: ${JSON.stringify(clicks)}`);
 
-  await expect(run.locator('.practice-review-summary')).toBeVisible();
+  await page.getByRole('dialog', { name: '本次成绩' }).getByRole('button', { name: /^(确认成绩|知道了)$/ }).click();
   await button('回听').click();
   const levels = () => page.evaluate(() => window.reviewSources.map(({ gain }) => Math.round(gain.gain.value * 100)));
   await expect.poll(levels).toEqual([78, 100]);

@@ -107,8 +107,6 @@ test("a loaded sight-singing question survives offline and a failed identity ref
   await context.setOffline(true);
   await expect(heading).toBeVisible();
   await expect(run).toHaveAttribute("data-phase", "result", { timeout: 12_000 });
-  await expect(run.locator(".practice-review-summary")).toBeVisible();
-  await run.locator(".practice-review-summary").click();
   await page.getByRole("button", { name: "知道了", exact: true }).click();
   await page.getByRole("button", { name: "回听", exact: true }).click();
   await expect(run).toHaveAttribute("data-replaying", "true");
@@ -339,7 +337,8 @@ test("an installed shell opens tools offline and cold-starts the exact saved que
   await expect(run).toHaveAttribute("data-phase", "count");
   await expect(run).toHaveAttribute("data-phase", "result", { timeout: 15_000 });
   const result = cold.getByRole("dialog", { name: "本次成绩", exact: true });
-  await expect(run.locator(".practice-review-summary")).toContainText(/\d+\.\d{2} 分/);
+  await expect(result.locator(".practice-result-grade")).toContainText(/\d+\.\d{2} 分/);
+  await result.getByRole("button", { name: "知道了", exact: true }).click();
   await expect(result).toHaveCount(0);
   await cold.getByRole("button", { name: "回听", exact: true }).click();
   await expect(run).toHaveAttribute("data-replaying", "true");

@@ -242,7 +242,6 @@ test('sight singing preserves its layout preferences and clears a completed take
     && url.searchParams.has('partId') && !url.searchParams.has('speed');
   await page.route(failedBoard, route => route.fulfill({ status: 503 }));
   await settings.getByRole('button', { name: '关闭', exact: true }).click();
-  await page.locator('.practice-review-summary').click();
   await expect(dismiss).toBeFocused();
   await expect(page.getByLabel('音高模式')).toHaveCount(0);
   await expect(results.getByText('无法加载已发布成绩。')).toBeVisible();

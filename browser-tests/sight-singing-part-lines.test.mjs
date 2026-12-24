@@ -130,7 +130,6 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   const resultSheet = page.getByRole('dialog', { name: '本次成绩' });
   const grade = resultSheet.locator('.practice-result-grade strong');
   await sing('short');
-  await page.locator('.practice-review-summary').click();
   await expect(grade).toHaveText(/9[45]/);
   await expect(resultSheet).toContainText('Tenor · 全部速度');
   await expect(resultSheet).toContainText('85.00');
@@ -200,13 +199,11 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
     [{ id: old.id, voiceId: old.voiceId, voiceName: old.voiceName, score: old.score }]);
 
   await sing('extra');
-  await page.locator('.practice-review-summary').click();
   await expect(grade).toHaveText('100.00 分');
   await expect(resultSheet).toContainText('唱准 3 / 3 个音');
   await button('确认成绩').click();
   await button('再试一次').click();
   await sing('long');
-  await page.locator('.practice-review-summary').click();
   await expect(grade).toHaveText('100.00 分');
   await expect(longHeads.and(run.locator('[data-midi="64"]'))).toHaveAttribute('aria-description', /0/);
   await expect(longHeads.and(run.locator('[data-midi="60"]'))).not.toHaveAttribute('aria-description');

@@ -127,7 +127,6 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   await expect(run).toHaveAttribute('data-phase', 'result');
   await expect.poll(solfege).toBe('La');
   await expect(current).toHaveCount(0);
-  await page.locator('.practice-review-summary').click();
   await expect(grade).toHaveText(/88\.89/);
   await expect(results).toContainText('唱准 8 / 9 个音');
   await expect(results.locator('.practice-result-offset')).toHaveText('0 毫秒');
@@ -231,7 +230,6 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   };
   const before = await liveOffset('live-first-delayed-take.png');
   await finishCapture();
-  await page.locator('.practice-review-summary').click();
   await expect(grade).toHaveText(/88\.89/);
   const mixKey = `same-page:sight-singing-mix:${fixture.accounts[0].id}`;
   const savedDelay = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)).latency, mixKey);
@@ -259,7 +257,6 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   const after = await liveOffset('live-next-delayed-take.png');
   assert.ok(Math.abs(after - before) < 15, `live trace shifted ${after - before} ms`);
   await finishCapture();
-  await page.locator('.practice-review-summary').click();
   await expect(adjust).toBeVisible();
   await expect(grade).not.toHaveText(/88\.89/);
   await page.evaluate(() => {
@@ -306,7 +303,6 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   assert.ok(Math.abs(manual - before) < 15, `live trace shifted ${manual - before} ms`);
   await run.getByRole('button', { name: '提前结束', exact: true }).click();
   // The remaining notes must still count in fixed-delay scoring.
-  await page.locator('.practice-review-summary').click();
   await expect(results.locator('.practice-result-detail')).toHaveText(/唱准 [0-5] \/ 9 个音/);
   assert.ok(Number.parseFloat(await grade.textContent()) <= 100 * 5 / 9 + .01);
   await dismiss.click();
@@ -314,7 +310,6 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
 
   await startCapture();
   await page.evaluate(() => window.sendTakeThrough(0, true, 0, true));
-  await page.locator('.practice-review-summary').click();
   await expect(adjust).toBeVisible();
   await auto.click();
   await expect(offset).toHaveText('本次未应用（录音中可辨认的演唱音高太少）');
@@ -326,7 +321,6 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   await retry.click();
   await startCapture();
   await page.evaluate(() => window.sendTakeThrough(0, true));
-  await page.locator('.practice-review-summary').click();
   await expect(adjust).toBeVisible();
   await auto.click();
   await expect(grade).toHaveText(/88\.89/);

@@ -165,8 +165,6 @@ test('rhythm alignment uses the current take for score, rank preview and publica
       await page.keyboard.press('Space');
     }
     await expect(run).toHaveAttribute('data-phase', 'review', { timeout: 10000 });
-    await expect(sheet).toHaveCount(0);
-    await run.locator('.practice-review-summary').click();
   };
 
   await openSettings();
@@ -334,10 +332,9 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await expect(headline).toContainText('100.00 points');
   await expect(sheet.getByRole('button', { name: 'Close', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  await expect(run.locator('.practice-review-summary')).toBeVisible();
+  await expect(sheet).toBeVisible();
   assert.equal(writes.length, 4);
-  await run.getByRole('button', { name: 'Confirm score', exact: true }).click();
+  await dismiss.click();
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => writes.length).toBe(5);
 });
