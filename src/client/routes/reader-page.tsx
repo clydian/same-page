@@ -1,4 +1,5 @@
 import { recordAction } from "../performance/experience";
+import { useFeedbackMessage } from "../components/use-feedback-message";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useAppLocale, useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
@@ -305,6 +306,11 @@ function ReaderPageContent() {
       choirId,
       scoreId,
     });
+  const historyFeedback = useFeedbackMessage();
+  const { setMessage: showHistory } = historyFeedback;
+  useEffect(() => editor?.subscribeHistory((action, page) => {
+    showHistory(page === currentPage ? null : t(action === "undo" ? "undoneOnPage" : "redoneOnPage", { page }), { duration: 2500 });
+  }), [editor, currentPage, showHistory, t]);
   const signInToAnnotate = loginHref(scorePath, { page: currentPage, action: "annotate" });
   const presentation = useReaderPresentation(reader.presentation, document, currentPage, editing);
   const pager = usePagedReader({
@@ -525,6 +531,7 @@ function ReaderPageContent() {
       {presentation.status === "failed" ? <div className="reader-display-recovery" role="alert">
         <span>{t("pageFailedDraftRetained")}</span>{displayChoices}{diagnosticDialog}
       </div> : null}
+      {editing && <FeedbackMessage feedback={historyFeedback} />}
       {reader.snapshot.displayMessage && <ReaderDisplayNotice key={reader.snapshot.displayMessage} message={reader.snapshot.displayMessage} onDismiss={reader.dismissDisplayMessage} />}
       {guestNoteOpen && <GuestNoteDialog signInHref={signInToAnnotate} onClose={() => setGuestNoteOpen(false)} />}
       {!xmlPracticing && chromeVisible && !guide.visible ? (
