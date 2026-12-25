@@ -72,14 +72,24 @@ test('chromium: browser routes recover the library, a versioned PDF and an uncer
 
     mark('upload-receipt-lost');
     await page.bringToFront();
-    await page.reload();
+    // Reload completes before the authenticated drive has loaded. Verify the
+    // recovery response before looking for the row or arming the upload fault.
+    const [bootstrap] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname.endsWith('/bootstrap')),
+      page.reload(),
+    ]);
+    assert.equal(bootstrap.status(), 200);
     await expect(score).toBeVisible();
     await ready(page);
     network.traffic.length = 0;
     await page.getByRole('button', { name: '上传 PDF', exact: true }).click();
     const upload = page.getByRole('dialog', { name: '上传 PDF', exact: true });
     fixture.loseNextUploadResponse();
-    await upload.getByLabel('选择 PDF 文件').setInputFiles({ name: '线路验证.pdf', mimeType: 'application/pdf', buffer: fixture.pdf });
+    const [recovery] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname.includes('/scores/uploads/')),
+      await upload.getByLabel('选择 PDF 文件').setInputFiles({ name: '线路验证.pdf', mimeType: 'application/pdf', buffer: fixture.pdf }),
+    ]);
+    assert.equal(recovery.status(), 200);
     await expect(page.getByRole('region', { name: '操作提示' }).getByRole('status')).toHaveText('上传完成');
     assert.equal(network.uploads, 1);
     assert.equal(used('direct', '/scores', 'POST'), true);

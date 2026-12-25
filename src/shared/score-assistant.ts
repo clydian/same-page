@@ -1,6 +1,7 @@
 import { surfaces } from "./assistant-catalog";
 import { z } from "zod";
 
+export const assistantStreamMs = 90_000;
 export const questionLimit = 2000;
 export const dictationSeconds = 60;
 export const measureNumber = z.string().regex(/^[\w.-]{1,12}$/);
@@ -17,6 +18,7 @@ export const choice = ref.extend({
   image: jpeg.optional(),
 });
 export type Choice = z.infer<typeof choice>;
+// Accepted only for previously signed page handoffs and historical diagnostics.
 export const componentNames = ["Tabs", "Keyboard", "Movement", "Voice", "Pitch", "Practice"] as const;
 export const scoreQuery = z.object({
   start: z.number().int().positive().optional(),
@@ -181,20 +183,16 @@ export const probe = z
   .or(evidence.options[1].extend(features));
 export type Evidence = z.infer<typeof evidence>;
 
-// Legacy readers share the Markdown and score-specific blocks.
+// Saved checklists remain readable. New interactive layouts use the catalog.
 const block = z.union([
   z.strictObject({
     type: z.enum(["Text", "Heading"]),
     text: z.string().trim().min(1).max(answerBuffer),
   }),
-  z.strictObject({ type: z.enum(["Movement", "Keyboard", "Pitch", "Practice"]) }),
   z.strictObject({ type: z.literal("Tabs"), steps: z.array(z.string().trim().min(1).max(100)).max(4) }),
-  z.strictObject({ type: z.literal("Voice"), voice: z.string().regex(/^[\w.-]{1,26}$/) }),
 ]);
-export type Widget = Exclude<z.infer<typeof block>["type"], "Text" | "Heading" | "Tabs">;
 export const answer = z.strictObject({
   surfaces,
-  parts: z.record(z.string().regex(/^P[0-9]{1,3}$/), z.string().max(80)).optional(),
   basis: z.enum(["events", "visual", "insufficient", "materials"]),
   blocks: z.array(block).min(1).max(24),
 });
@@ -202,7 +200,6 @@ export type Answer = z.infer<typeof answer>;
 
 export const reply = z.strictObject({
   componentError: z.literal(true).optional(),
-  excerpts: z.record(z.string().regex(/^\d+$/), z.array(passage).min(1)).optional(),
   checkpoint: checkpoint.optional(),
   quota: pointBalance.optional(),
   answer,
@@ -227,44 +224,5 @@ export function decodeResponse(response: unknown, source: Evidence["source"]): A
   if (source !== "xml" && result.basis === "events") throw Error("source");
 
   if (!result.blocks.some((b) => "text" in b)) throw Error("empty answer");
-  if (source !== "xml" && result.blocks.some((b) => ["Keyboard", "Movement", "Voice"].includes(b.type)))
-    throw Error("image_capability");
   return result;
-}
-
-export function voiceKey(note: Bars[number]["notes"][number]) {
-  return [note.part, note.staff, note.voice].join(".");
-}
-
-export function firstAttacks(bars: Bars) {
-  return bars.map((bar) => ({
-    ...bar,
-    notes: bar.notes.filter((note) => note.onset === bar.notes[0]?.onset),
-  }));
-}
-
-// Merge MusicXML tie continuations only when the preceding pitch actually
-// reaches this onset. A clip may start in the middle of a tie.
-export function voiceTimeline(bars: Bars, key: string, bpm: number) {
-  const notes: { midi: number; start: number; end: number }[] = [];
-  const last = new Map<number, (typeof notes)[number]>();
-  let offset = 0;
-  const scale = 60 / bpm;
-  for (const bar of bars) {
-    for (const n of bar.notes) {
-      if (voiceKey(n) !== key) continue;
-      const start = (offset + n.onset) * scale;
-      const end = (offset + n.onset + n.duration) * scale;
-      const previous = last.get(n.midi);
-      if (n.tied && previous && Math.abs(previous.end - start) < 1e-6) previous.end = end;
-      else {
-        const event = { start, end, midi: n.midi };
-        last.set(n.midi, event);
-        notes.push(event);
-      }
-    }
-    // Older saved answers lack trailing rest metadata.
-    offset += bar.quarters ?? Math.max(0, ...bar.notes.map((n) => n.onset + n.duration));
-  }
-  return { notes, duration: offset * scale };
 }

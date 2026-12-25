@@ -9,10 +9,9 @@ import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import { limitDriveMutation } from "../security/drive-rate-limit";
 import { supportsMusicXml } from "../attachments/protocol";
 import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../security/crypto";
-import { selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
+import { assistantStreamMs, selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
 import { materialVersions, authorize, catalog, readMaterials, SourceDenied } from "./materials";
 import {
-  validateWidgets,
   analyze,
   configurations,
   freeAllocationExhausted,
@@ -369,8 +368,9 @@ assistantRoutes.post(
     if (image && !validCrop(image)) return c.body(null, 400);
     // A short per-account lease across isolates. Never remove a newer request's lease.
     const lock = await hashRateLimitIdentity("assistant-busy:" + user, c.env.INVITE_SECRET);
+    const deadlineMs = modern ? assistantStreamMs : 35_000;
     const now = Date.now(),
-      expires = now + 45000;
+      expires = now + deadlineMs + 10_000;
     const lease = await c.env.DB.prepare(
       `INSERT INTO rate_limits (key,count,window_expires_at) VALUES (?,1,?)
       ON CONFLICT(key) DO UPDATE SET window_expires_at=excluded.window_expires_at
@@ -403,7 +403,7 @@ assistantRoutes.post(
                 },
               }
             : undefined;
-        const signal = AbortSignal.any([disconnect.signal, c.req.raw.signal, AbortSignal.timeout(35000)]);
+        const signal = AbortSignal.any([disconnect.signal, c.req.raw.signal, AbortSignal.timeout(deadlineMs)]);
         if (modern && reading) {
           const result = await lesson(
             config,
@@ -442,7 +442,6 @@ assistantRoutes.post(
               .slice(0, 2);
             result.info = bars.length ? { source: "xml", bars } : { source: "materials" };
             if (!bars.length) result.answer.basis = "insufficient";
-            result.answer.blocks = validateWidgets(result.answer.blocks, result.info, true);
           }
           return c.json({ ...result, quota, used: reading.used });
         }

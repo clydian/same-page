@@ -4,9 +4,8 @@ import { answer, answerBuffer, type Evidence } from "../../src/shared/score-assi
 
 export type Output = { source: Evidence["source"]; delta: (text: string) => void };
 
-const footer = z.strictObject({
+const footer = z.object({
   basis: answer.shape.basis,
-  widgets: z.array(answer.shape.blocks.element).max(5),
 });
 
 // Only ordinary text crosses the streaming boundary. Keep a split delimiter and
@@ -96,13 +95,7 @@ export async function consume(
   const fallback = out.source === "xml" ? "events" : out.source === "pdf" ? "visual" : "insufficient";
   const basis =
     extra?.basis === "events" && out.source !== "xml" ? "insufficient" : (extra?.basis ?? fallback);
-  const widgets =
-    extra?.widgets.filter(
-      (b) =>
-        !("text" in b) &&
-        (b.type === "Practice" || b.type === "Pitch" || (out.source === "xml" && basis === "events")),
-    ) ?? [];
-  const result = answer.parse({ basis, blocks: [{ type: "Text", text }, ...widgets] });
+  const result = answer.parse({ basis, blocks: [{ type: "Text", text }] });
   return {
     usage,
     ...completed,

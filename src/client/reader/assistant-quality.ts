@@ -11,11 +11,6 @@ type Host = Element & { node?: { type: string; componentId: string } };
 const selectors = {
   Heading: ".sa-prose, p",
   Text: ".sa-prose, p",
-  Keyboard: ".piano-keyboard",
-  Movement: ".sa-lines",
-  Voice: ".sa-excerpt",
-  Practice: ".sa-tool:not([aria-expanded])",
-  Pitch: ".sa-tool[aria-expanded]",
   Tabs: "ul",
 };
 

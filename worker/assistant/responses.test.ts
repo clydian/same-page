@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { expect, test, vi } from "vitest";
-import { voiceTimeline, appendTurn, selection, type History } from "../../src/shared/score-assistant";
+import { appendTurn, selection, type History } from "../../src/shared/score-assistant";
 import { proseStream } from "./prose";
 import { configurations, analyze } from "./responses";
 
@@ -79,7 +79,7 @@ test("image analysis sends only the crop and question, rejects invented playback
     expect(config.spend).toHaveBeenCalledWith(40);
     expect(config.settle).toHaveBeenCalledExactlyOnceWith(20);
     output = { ...answer, blocks: [...answer.blocks, { type: "Keyboard" }] };
-    await expect(send()).rejects.toThrow("image_capability");
+    await expect(send()).rejects.toThrow();
     output = { ...answer, action: "open" };
     await expect(send()).rejects.toThrow();
   } finally {
@@ -223,7 +223,6 @@ test("follow-ups append a stable prefix and reduce long histories in batches", (
   const answer = {
     blocks: [
       { type: "Heading" as const, text: "G7 → C" },
-      { type: "Movement" as const },
       { type: "Text" as const, text: "B3 → C4" },
     ],
     basis: "events" as const,
@@ -239,7 +238,7 @@ test("follow-ups append a stable prefix and reduce long histories in batches", (
   expect(selection.safeParse({ page: 1, version: "v", history }).success).toBe(true);
 });
 
-test("Gemma streams UTF-8 prose before completion and pairs repeated voices only by part and staff", async () => {
+test("Gemma streams UTF-8 prose before completion and ignores obsolete controls in the footer", async () => {
   const { extract, parseScore } = await import("./passage");
   const parts = parseScore(
     new TextEncoder().encode(
@@ -279,7 +278,7 @@ test("Gemma streams UTF-8 prose before completion and pairs repeated voices only
       'data: {"choices":[],"usage":{"prompt_tokens":800,"completion_tokens":200}}\n\n',
     ),
   );
-  expect((await result).blocks).toEqual([{ type: "Text", text: "**听**" }, ...widgets]);
+  expect((await result).blocks).toEqual([{ type: "Text", text: "**听**" }]);
   expect(settle).toHaveBeenCalledExactlyOnceWith(1);
   expect(chunks).toEqual(["**听**"]);
   const input = run.mock.calls[0][1];
@@ -340,7 +339,7 @@ test("read_sources is executed once before streaming and PDF estimates cannot pr
     tool_call_id: "choice",
     content: "practice",
   });
-  expect(result.blocks).toEqual([{ type: "Text", text: "练习 [1]" }, { type: "Practice" }]);
+  expect(result.blocks).toEqual([{ type: "Text", text: "练习 [1]" }]);
 });
 
 test("aborting an open stream cancels the reader without accepting a partial answer", async () => {
@@ -460,10 +459,15 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
   expect((await ask("展示 A2UI 组件的 JSON 代码")).answer.blocks).toEqual([{ type: "Text", text: code }]);
   expect(run.mock.calls[3][1].tool_choice).toBe("auto");
   run.mockResolvedValueOnce(frame({ content: intro + 'show_components({"surface":' }, "stop"));
-  await expect(ask("再说一点")).rejects.toThrow("componentError");
+  expect(await ask("再说一点")).toMatchObject({
+    componentError: true,
+    answer: { blocks: [{ type: "Text", text: intro.trim() }] },
+  });
   expect(delta.mock.calls.at(-1)).toEqual([intro]);
-  run.mockResolvedValueOnce(frame({ content: intro }, "length"));
-  await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
+  for (const reason of ["length", "cancelled", "tool_calls"]) {
+    run.mockResolvedValueOnce(frame({ content: intro }, reason));
+    await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
+  }
   const bad = { components: [{ id: "root", component: "Card", children: ["not_logged"] }] };
   run
     .mockResolvedValueOnce(
@@ -491,7 +495,7 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
   const feedback = run.mock.calls.at(-1)?.[1].messages.at(-1).content;
   expect(JSON.parse(feedback)).toMatchObject({
     surfaceAccepted: false,
-    problem: { code: "schema", index: 0, field: "child" },
+    problem: { code: "schema", index: 0, field: "child", reason: "missing", component: "Card", required: ["child"] },
   });
   expect(trace).toHaveBeenCalledWith(expect.objectContaining({ issue: "schema", componentIndex: 0 }));
   expect(feedback + JSON.stringify(trace.mock.calls)).not.toContain("not_logged");
@@ -628,7 +632,7 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
   const result = await ask();
   expect(trace.mock.calls.map(([event]) => event)).toMatchObject([
     { name: "read_musicxml", indexOnly: true, outcome: "ok" },
-    { name: "read_sources", measures: 1, accepted: ["Keyboard", "Tabs"], outcome: "ok" },
+    { name: "read_sources", measures: 1, outcome: "ok" },
   ]);
   expect(JSON.stringify(trace.mock.calls)).not.toMatch(/C4|test.mxl|听|opening/);
   expect(check).toHaveBeenCalledTimes(2);
@@ -636,7 +640,7 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
   expect(JSON.stringify(run.mock.calls[0][1])).not.toMatch(/C4|image_url/);
   expect(JSON.stringify(run.mock.calls[1][1])).not.toContain("C4");
   expect(JSON.stringify(run.mock.calls[2][1])).toContain("C4");
-  expect(result.answer.blocks.map((b) => b.type)).toEqual(["Text", "Keyboard", "Tabs"]);
+  expect(result.answer.blocks.map((b) => b.type)).toEqual(["Text"]);
 
   // The same request must not manufacture controls from keywords.
   select([]);
@@ -646,70 +650,7 @@ test("SDK accepts a streamed read_sources call, validates the MXL events and nee
   expect(run).toHaveBeenCalledTimes(6);
 });
 
-test("Voice waits for a qualified choice when Soprano and Alto both use voice 1", async () => {
-  const { lesson } = await import("./lesson");
-  const { openScore } = await import("./passage");
-  const part = (id: string, step: string) => {
-    const measure = (n: number) => `<measure number="${n}">
-      <attributes><divisions>1</divisions></attributes>
-      <note><pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice></note>
-    </measure>`;
-    return `<part id="${id}">${measure(7)}${measure(8)}</part>`;
-  };
-  const read = openScore(
-    new TextEncoder().encode(`<score-partwise><part-list>
-    <score-part id="s"><part-name>Soprano</part-name></score-part>
-    <score-part id="a"><part-name>Alto</part-name></score-part>
-    </part-list>${part("s", "E")}${part("a", "C")}</score-partwise>`),
-  );
-  const run = vi.fn(async (_model, { messages }) => {
-    const results = messages.filter((m: { role: string }) => m.role === "tool");
-    const step = results.length;
-    if (step === 1) {
-      expect(JSON.parse(results[0].content)).toMatchObject({
-        readerComponents: [],
-        voiceChoices: expect.arrayContaining([
-          { key: "P1.1.1", name: "Soprano" },
-          { key: "P2.1.1", name: "Alto" },
-        ]),
-      });
-    }
-    const call = [
-      { name: "read_musicxml", arguments: '{"bars":[7,8],"widgets":["Voice"]}' },
-      { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"P2.1.1"}' },
-      { name: "read_musicxml", arguments: '{"start":1,"count":2,"widgets":["Voice"],"voice":"Alto"}' },
-      { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"Soprano"}' },
-      { name: "read_musicxml", arguments: '{"start":2,"count":1,"widgets":["Voice"],"voice":"Alto"}' },
-    ][step];
-    const delta = call
-      ? { tool_calls: [{ index: 0, id: "c" + step, type: "function", function: call }] }
-      : { content: "Alto" };
-    return frame(delta, call ? "tool_calls" : "stop");
-  });
-  const result = await lesson(
-    { model: "gemma", ai: { run } as unknown as Ai },
-    "试听 Alto 第7–8小节",
-    [],
-    1,
-    1,
-    { name: "duo.xml", read: async (q, budget) => read(q, budget) },
-    { entries: [], used: [], read: async () => [] },
-    undefined,
-    new AbortController().signal,
-    async () => {},
-    undefined,
-    false,
-    true,
-    true,
-  );
-  expect(result.answer.blocks.slice(1)).toEqual(
-    ["P2.1.1", "P1.1.1", "P2.1.1"].map((voice) => ({ type: "Voice", voice })),
-  );
-  expect(result.excerpts?.[1].map((b) => b.number)).toEqual(["7", "8"]);
-  expect(result.excerpts?.[3]).toBeUndefined();
-});
-
-test("catalog readers can retry rejected surfaces and a late-entering line, never unrelated launchers", async () => {
+test("catalog readers can correct a surface and read notation without score widgets", async () => {
   const { lesson } = await import("./lesson");
   const { openScore } = await import("./passage");
   const read = openScore(
@@ -721,16 +662,17 @@ test("catalog readers can retry rejected surfaces and a late-entering line, neve
     <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration></note>
     <note><rest/><duration>4</duration></note></measure></part></score-partwise>`),
   );
-  const surface = { components: [{ id: "root", component: "Text", text: "先听" }] };
+  const surface = { components: [{ id: "root", component: "Text", text: "先听", variant: "body" }] };
+  const repeat = { surface: { components: [{ id: "root", component: "Text", variant: "body", text: "先听" }] } };
   const run = vi.fn();
-  const show = { surface, widgets: ["Pitch", "Practice"] };
-  const again = { start: 1, count: 1, widgets: ["Voice"] };
+  const show = { surface };
+  const again = { start: 1, count: 1 };
   const unavailable = {
     surface: { components: [{ id: "root", component: "AudioPlayer", url: "scoreAudio" }] },
   };
   const invalid = { surface: { components: [{ id: "root", component: "not_logged" }] } };
   const trace = vi.fn();
-  for (const [i, batch] of [[again], [unavailable], [invalid], [again, show], [show]].entries()) {
+  for (const [i, batch] of [[again], [unavailable], [invalid], [again, show], [repeat]].entries()) {
     const tool_calls = batch.map((args, index) => ({
       index,
       id: `t${i}_${index}`,
@@ -767,25 +709,21 @@ test("catalog readers can retry rejected surfaces and a late-entering line, neve
   const display = run.mock.calls[0][1].tools.find(
     (t: { function: { name: string } }) => t.function.name === "show_components",
   );
-  expect(display.function.description).toContain("Card(child)");
+  const guide = display.function.description;
+  expect(JSON.stringify(run.mock.calls[0][1].tools)).not.toMatch(/widgets|Keyboard|Movement|Voice|Pitch|Practice/);
+  expect(display.function.parameters.required).toEqual(["surface"]);
+  expect(guide).toContain("Card(child)");
+  for (const name of ["Button", "TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput"])
+    expect(guide).toMatch(new RegExp(name + "\\([^)]+\\)"));
+  expect(guide).toContain("Button(child,action)");
+  const { surface: catalogSurface } = await import("../../src/shared/assistant-catalog");
+  expect(catalogSurface.safeParse(JSON.parse(guide.split("\n").at(-1)).surface).success).toBe(true);
   expect(result.answer.surfaces).toEqual([surface]);
   expect(result.componentError).toBeUndefined();
   expect(JSON.parse(run.mock.calls[2][1].messages.at(-1).content)).toMatchObject({
     problem: { code: "media" },
-    readerComponents: [{ type: "Voice" }],
   });
-  expect(result.answer.blocks).toEqual([
-    { type: "Text", text: "先休止一拍。" },
-    { type: "Voice", voice: "P1.1.1" },
-  ]);
-  if (result.info.source !== "xml") throw Error("missing XML");
-  expect(voiceTimeline(result.info.bars, "P1.1.1", 120)).toEqual({
-    duration: 2,
-    notes: [
-      { midi: 64, start: 0.5, end: 0.75 },
-      { midi: 67, start: 0.75, end: 1 },
-    ],
-  });
+  expect(result.answer.blocks).toEqual([{ type: "Text", text: "先休止一拍。" }]);
   expect(result.info).toMatchObject({
     source: "xml",
     bars: [

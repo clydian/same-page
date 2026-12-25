@@ -715,7 +715,7 @@ function ReaderPageContent() {
         {ScoreAssistant && assistant !== undefined && <ScoreAssistant fileName={score.fileName} user={identity.authenticatedUserId} key={JSON.stringify([assistantScope, score.currentVersion.id])}
           visible={assistant && assistantVisible} online={assistantOnline}
           pdf={document} page={currentPage} version={score.currentVersion.id} path={"/api" + scorePath}
-          onPractice={() => { setAssistant(false); setPlaybackEntryOpen(true); }} onClose={() => setAssistant(false)} />}
+          onClose={() => setAssistant(false)} />}
         </>}
       {!practicing && !editing && <ReaderTools key={workspace.scopeKey}
         compact={compact} chromeVisible={chromeVisible} obscured={guide.visible || playbackEntryOpen}

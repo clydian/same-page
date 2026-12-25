@@ -275,7 +275,7 @@ export async function answerTurn(
     }
     data = await send(call);
   }
-  const { info, answer, used, quota, componentError, excerpts, scorePage, scoreIssue } = reply.parse(data);
+  const { info, answer, used, quota, componentError, scorePage, scoreIssue } = reply.parse(data);
   signal.throwIfAborted();
   if (
     info.source === "xml"
@@ -285,5 +285,5 @@ export async function answerTurn(
   )
     throw Error("denied");
   balance(quota);
-  return { info, answer, used, componentError, excerpts, scorePage, scoreIssue, attachmentPage };
+  return { info, answer, used, componentError, scorePage, scoreIssue, attachmentPage };
 }

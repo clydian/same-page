@@ -79,20 +79,24 @@ export function surfaceIssue({ components, dataModel = {} }: Surface) {
       const field = typeof path === "string" ? path.split("/")[1] : undefined;
       const allowed = [
         "child", "children", "tabs", "label", "value", "text", "action", "options",
-        "name", "trigger", "content", "url",
+        "name", "trigger", "content", "url", "variant", "align", "justify", "min", "max", "steps",
       ];
-      return issue("schema", field && allowed.includes(field) ? field : undefined);
+      return {
+        ...issue("schema", field && allowed.includes(field) ? field : undefined),
+        reason: error.details?.[0]?.code === "missing_field" ? "missing" : "invalid",
+      };
     }
     if (props.posterUrl !== undefined || props.variant === "obscured") return issue("schema");
-    if (component === "Icon" && !icons.some((name) => name === props.name)) return issue("schema");
+    if (component === "Icon" && !icons.some((name) => name === props.name)) return issue("schema", "name");
     if (component === "Button" && !draftAction.safeParse(props.action).success)
       return issue("action", "action");
-    if (component === "DateTimeInput" && !props.enableDate && !props.enableTime) return issue("schema");
+    if (component === "DateTimeInput" && !props.enableDate && !props.enableTime)
+      return issue("schema", "enableDate");
     if (
       component === "Slider" &&
       (Number(props.max) <= Number(props.min ?? 0) || Number(props.steps ?? 1) > 1000)
     )
-      return issue("schema");
+      return issue("schema", Number(props.steps ?? 1) > 1000 ? "steps" : "max");
     for (const [key, v] of Object.entries(props)) {
       if (key === "value" && (!v || typeof v !== "object")) return issue("binding", "value");
       if (v && typeof v === "object" && "@path" in v) {
