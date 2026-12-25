@@ -1,11 +1,11 @@
 import type { ConnectionRoute } from "../../shared/connection";
 import { connections, connectionsEnabled } from "../connection/connection";
-import type { LocalWorkspace } from "../platform/local-workspace";
+import { LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
 import { ReaderSyncError, syncReader } from "./sync-reader";
 
 // Single foreground reader. WebSocket traffic never carries notes or writes.
 // Keep at most one active pull and one trailing intent, including across reconnects.
-export function watchNotes(workspace: LocalWorkspace, sessionId: string) {
+export function watchNotes(workspace: LocalWorkspace, sessionId: string, confirmIdentity: () => Promise<unknown>) {
   const path = `/api/choirs/${encodeURIComponent(workspace.choirId)}/scores/${encodeURIComponent(workspace.scoreId)}/annotations/live?session=${encodeURIComponent(sessionId)}`;
   const attempted = new Set<ConnectionRoute>();
   let currentRoute: ConnectionRoute | undefined;
@@ -28,7 +28,15 @@ export function watchNotes(workspace: LocalWorkspace, sessionId: string) {
         await syncReader(workspace, { signal, push: false, fresh: true, passive: true });
         readFailures = 0;
       } catch (error) {
-        if (!signal.aborted && !(error instanceof ReaderSyncError && [401, 403, 404].includes(error.status))) {
+        if (signal.aborted) return;
+        if (error instanceof LocalWorkspaceOwnerChangedError) {
+          // Retire the entire watcher, including pending reconnects and page
+          // listeners. Only a newly authenticated workspace can subscribe again.
+          stop();
+          await confirmIdentity().catch(() => undefined);
+          return;
+        }
+        if (!(error instanceof ReaderSyncError) || error.state === "service-unavailable") {
           dirty = true;
           readFailures++;
         }
@@ -119,11 +127,13 @@ export function watchNotes(workspace: LocalWorkspace, sessionId: string) {
   window.addEventListener("pageshow", resume);
   document.addEventListener("visibilitychange", resume);
   resume();
-  return () => {
+  return stop;
+
+  function stop() {
     unsubscribe?.();
     window.removeEventListener("pagehide", pause);
     window.removeEventListener("pageshow", resume);
     document.removeEventListener("visibilitychange", resume);
     pause();
-  };
+  }
 }

@@ -33,8 +33,8 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
   const { authenticatedUserId, sessionId, trashed, confirmIdentity } = access;
   useEffect(() => {
     if (workspace && authenticatedUserId && sessionId && workspace.ownerKey === `user:${authenticatedUserId}` &&
-        online && !trashed && typeof WebSocket !== "undefined") return watchNotes(workspace, sessionId);
-  }, [workspace, authenticatedUserId, sessionId, online, trashed]);
+        online && !trashed && typeof WebSocket !== "undefined") return watchNotes(workspace, sessionId, confirmIdentity);
+  }, [workspace, authenticatedUserId, sessionId, online, trashed, confirmIdentity]);
   const actions = useMemo(() => workspace ? new ReaderAnnotationActions(workspace, {
     authenticated: Boolean(authenticatedUserId && sessionId), online, trashed, confirmIdentity,
   }) : null, [workspace, authenticatedUserId, sessionId, online, trashed, confirmIdentity]);

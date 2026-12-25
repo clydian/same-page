@@ -5,7 +5,7 @@ import { applyLayerCapabilities, syncAnnotations, withScoreSyncLock } from "../a
 import { DiagnosticResponseError, diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { untilAborted } from "../platform/abortable";
 import { localDatabase } from "../platform/local-database";
-import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, type LocalWorkspace } from "../platform/local-workspace";
+import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
 import { readingPreferenceVersion } from "./reading-preferences";
 
 export class ReaderExperienceRequiredError extends Error {
@@ -14,6 +14,10 @@ export class ReaderExperienceRequiredError extends Error {
 
 export class ReaderSyncError extends Error {
   constructor(readonly status: number) { super("reader_sync_failed"); }
+  get state() {
+    if (this.status === 401 || this.status === 403) return "permission-denied" as const;
+    return this.status === 404 ? "missing" as const : "service-unavailable" as const;
+  }
 }
 type ReaderSyncState = ReaderSyncResponse | { state: "experience-required" | "permission-denied" | "missing" | "network-unavailable" | "service-unavailable" };
 type ReaderSyncEvent = ReaderSyncState | { state: "score-confirmed"; score: ScoreSummary };
@@ -59,8 +63,9 @@ export async function syncReader(workspace: LocalWorkspace, options: { signal?: 
       try { result = await withScoreSyncLock(workspace, locked => read(locked, signal, score => notify({ state: "score-confirmed", score }), options.passive), { signal }); }
       catch (error) {
         await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
+        if (error instanceof LocalWorkspaceOwnerChangedError) throw error;
         await notify({ state: error instanceof ReaderExperienceRequiredError ? "experience-required" : error instanceof ReaderSyncError
-          ? [401, 403].includes(error.status) ? "permission-denied" : error.status >= 500 ? "service-unavailable" : "missing"
+          ? error.state
           : error instanceof DiagnosticResponseError ? "service-unavailable" : "network-unavailable" });
         throw error;
       }
@@ -97,6 +102,14 @@ async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore
     } }), signal);
     await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
     if (!response.ok) {
+      // Only a confirmed owner mismatch invalidates this workspace. An HTTP
+      // conflict alone says nothing about the account or the score's existence.
+      if (response.status === 409) {
+        const body: unknown = await response.json().catch(() => null);
+        if (body && typeof body === "object" && "error" in body && body.error === "identity_changed") {
+          throw new LocalWorkspaceOwnerChangedError();
+        }
+      }
       if ([401, 403, 404].includes(response.status)) await removeCachedPublications(workspace);
       throw new ReaderSyncError(response.status);
     }

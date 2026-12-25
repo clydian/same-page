@@ -215,7 +215,7 @@ it("coalesces live hints, keeps a trailing pull and ignores late events after cl
   vi.stubGlobal("WebSocket", class { constructor() { return socket; } });
   vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   vi.useFakeTimers();
-  const stop = watchNotes(workspace, "session");
+  const stop = watchNotes(workspace, "session", access.confirmIdentity);
   const change = () => socket.onmessage({ data: "changed" });
   try {
     socket.onopen();
