@@ -94,9 +94,7 @@ export function PageLayout({
   const trackRef = useRef<HTMLDivElement>(null);
   const previewBoundaryRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(containerRef);
-  const scroll = useViewportPosition(containerRef);
-  // A turn restores fit before the viewport emits its scroll reset.
-  const position = zoom > 1 ? scroll : { x: 0, y: 0 };
+  const position = useViewportPosition(containerRef, zoom > 1 && pager.phase !== "idle");
   useReturnViewport(containerRef, "page", size.width > 0);
   const pageRatio = usePdfPageAspectRatio(document, currentPage);
   const fitWidth = calculateFittedPageWidth(
@@ -411,20 +409,19 @@ function samplePageTurnAnimations(track: HTMLElement | null) {
   }
 }
 
-function useViewportPosition(ref: RefObject<HTMLElement | null>) {
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  useLayoutEffect(() => {
-    const viewport = ref.current;
-    if (!viewport) return;
-    const update = () => {
-      const x = viewport.scrollLeft, y = viewport.scrollTop;
-      setPosition(previous => previous.x === x && previous.y === y ? previous : { x, y });
-    };
-    viewport.addEventListener("scroll", update);
-    update();
-    return () => { viewport.removeEventListener("scroll", update); };
-  }, [ref]);
-  return position;
+// A single move can pan to the edge and start a turn before the scroll
+// event arrives. Read the same viewport snapshot for clipping and neighbors.
+function useViewportPosition(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const subscribe = useCallback((notify: () => void) => {
+    const viewport = enabled && ref.current;
+    if (!viewport) return () => {};
+    viewport.addEventListener("scroll", notify);
+    return () => viewport.removeEventListener("scroll", notify);
+  }, [ref, enabled]);
+  return {
+    x: useSyncExternalStore(subscribe, () => enabled ? ref.current?.scrollLeft ?? 0 : 0),
+    y: useSyncExternalStore(subscribe, () => enabled ? ref.current?.scrollTop ?? 0 : 0),
+  };
 }
 
 export function PageNavigatorPanel({
