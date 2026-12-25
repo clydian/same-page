@@ -397,6 +397,10 @@
     "manual": "Ajustar manualmente",
     "done": "Terminar el ajuste",
     "restore": "Restaurar la alineación inicial",
+    "queued": "Por enviar",
+    "submitted": "Resultado enviado",
+    "waiting": "Sin conexión",
+    "sending": "Enviando…",
     "pending": "Puntuación guardada en el dispositivo. Se enviará al recuperar la conexión.",
     "unconfirmed": "No se pudo confirmar que el resultado se guardó.",
     "failed": "No se pudo guardar el resultado."

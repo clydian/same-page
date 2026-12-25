@@ -397,6 +397,10 @@
     "manual": "Ajuster manuellement",
     "done": "Terminer le réglage",
     "restore": "Rétablir l’alignement initial",
+    "queued": "En attente d’envoi",
+    "submitted": "Résultat envoyé",
+    "waiting": "Hors connexion",
+    "sending": "Envoi…",
     "pending": "Résultat enregistré sur cet appareil. Il sera envoyé au retour de la connexion.",
     "unconfirmed": "Impossible de confirmer l’enregistrement du résultat.",
     "failed": "Impossible d’enregistrer le résultat."

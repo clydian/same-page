@@ -2,7 +2,7 @@ import { useSessionRecovery } from "../auth/session-recovery";
 import { connections, connectionsEnabled } from "../connection/connection";
 import { observeNavigationSession } from "../settings/navigation-events";
 import { ReadingPreferenceRecovery } from "../reader/reading-preference-recovery";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { OutboxRecoveryCoordinator } from "../annotations/outbox-recovery-coordinator";
 import { useApplicationIdentity } from "../auth/application-identity";
@@ -13,6 +13,8 @@ import {
 import { notifyReaderIdentityChange } from "../reader/reader-cache-events";
 import { clearDiagnostics } from "../diagnostics/diagnostics";
 import { observeMarkdownDraftLogout } from "../score-library/attachments/markdown-drafts";
+
+const ResultRecovery = lazy<React.ComponentType<{ userId: string }>>(() => import('../sight-singing/result-recovery').catch(() => ({ default: () => null })));
 
 export function LocalIdentityObserver() {
   useEffect(observeMarkdownDraftLogout, []);
@@ -25,14 +27,6 @@ export function LocalIdentityObserver() {
   useLayoutEffect(() => {
     observeNavigationSession(identity.authenticatedUserId ? `${identity.authenticatedUserId}:${identity.authenticatedSessionId ?? ""}` : null, identity.localUserId, identity.onlineState === "checking" || identity.onlineState === "unreachable" || identity.onlineState === "local-unavailable");
   }, [identity.authenticatedUserId, identity.authenticatedSessionId, identity.localUserId, identity.onlineState]);
-  useEffect(() => {
-    if (!userId) return;
-    const controller = new AbortController();
-    void import('../sight-singing/pending-results').then(({ startResultRecovery }) => {
-      if (!controller.signal.aborted) startResultRecovery(userId, controller.signal);
-    }).catch(() => { /* An offline launch can recover on the next authenticated start. */ });
-    return () => controller.abort();
-  }, [userId, identity.authenticatedSessionId]);
   const readerIdentity = useRef(identity.localUserId);
   const [identityState, setIdentityState] = useState<{
     observedUserId: string | undefined;
@@ -73,7 +67,8 @@ export function LocalIdentityObserver() {
   }
 
   return userId && identityState.recoveryOwner ? (
-    <><ReadingPreferenceRecovery key={`preferences:${identityState.activation}`} ownerKey={identityState.recoveryOwner} /><OutboxRecoveryCoordinator
+    <><Suspense><ResultRecovery key={identity.authenticatedSessionId} userId={userId} /></Suspense>
+      <ReadingPreferenceRecovery key={`preferences:${identityState.activation}`} ownerKey={identityState.recoveryOwner} /><OutboxRecoveryCoordinator
       key={identityState.activation}
       ownerKey={identityState.recoveryOwner}
     /></>

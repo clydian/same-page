@@ -163,3 +163,22 @@ body:has(.challenge-run[data-phase='result']) .challenge-latency-setting { displ
 @media (min-width: 40rem) {
   .challenge-run[data-reviewing] .practice-review-panel { inline-size: min(100%, 36rem); margin-inline: auto; }
 }
+
+.icon-button[data-waiting-score] { position: relative; }
+.icon-button[data-waiting-score]::after {
+  content: ""; position: absolute; inset-block-start: 7px; inset-inline-end: 7px;
+  inline-size: 8px; block-size: 8px; background: #e47816; border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface); pointer-events: none;
+}
+.practice-waiting { font-size: .87rem; }
+.practice-waiting > strong { color: #a64e0c; }
+[data-ui-theme="dark"] .practice-waiting > strong { color: #de985d; }
+.practice-waiting ul { list-style: none; margin: .2rem 0 0; padding: 0; max-height: 27dvh; overflow-y: auto; }
+.practice-waiting li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .2rem .65rem;
+  padding-block: .35rem; overflow-wrap: anywhere; border-block-end: 1px solid var(--line);
+}
+.practice-waiting small { display: block; color: var(--muted); font-size: .8rem; }
+.practice-waiting li > small { grid-column: 1 / -1; }
+.practice-waiting li > span { color: var(--muted); }
+.practice-waiting button { min-block-size: 44px; min-inline-size: 44px; font-weight: 600; color: var(--brand); }

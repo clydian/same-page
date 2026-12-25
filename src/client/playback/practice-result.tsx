@@ -16,7 +16,7 @@ export type PracticeBoardAttempt = {
 };
 
 export type PracticeBoard = {
-  open: boolean; close: () => void; title: string;
+  localOnly: boolean; open: boolean; close: () => void; title: string;
   target: RefObject<HTMLButtonElement | null>;
   render: (voiceId: string, completion: boolean, attempt?: PracticeBoardAttempt) => ReactNode;
 };
@@ -38,13 +38,13 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   // Keep the same explicit action if the leaderboard disappears mid-review.
   // A take that never had a cloud preview stays local.
   const [offered, setOffered] = useState<string>();
-  const canConfirm = open && attempt && (board || offered === attempt.id);
+  const canConfirm = open && attempt && (board && !board.localOnly || offered === attempt.id);
   const nextOffer = canConfirm ? attempt.id : undefined;
   if (nextOffer !== offered) setOffered(nextOffer);
   const flight = useRef<Animation>(null);
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;
-  const showBoard = board && (!open || attempt);
+  const showBoard = board && (!open || !board.localOnly && attempt);
   const automatic = delay?.mode === 'auto';
   const alignment = delay?.alignment;
   const aligning = automatic && alignment === 'pending';

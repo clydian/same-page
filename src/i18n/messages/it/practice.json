@@ -397,6 +397,10 @@
     "manual": "Regola manualmente",
     "done": "Termina la regolazione",
     "restore": "Ripristina l’allineamento iniziale",
+    "queued": "Da inviare",
+    "submitted": "Risultato inviato",
+    "waiting": "In attesa di rete",
+    "sending": "Invio…",
     "pending": "Risultato salvato sul dispositivo. Verrà inviato al ritorno della connessione.",
     "unconfirmed": "Impossibile confermare il salvataggio del risultato.",
     "failed": "Impossibile salvare il risultato."

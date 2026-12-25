@@ -397,6 +397,10 @@
     "manual": "手動調整",
     "done": "結束調整",
     "restore": "恢復初始對齊",
+    "queued": "待提交",
+    "submitted": "成績已提交",
+    "waiting": "等待連線",
+    "sending": "提交中…",
     "pending": "成績已暫存，連線後會自動提交。",
     "unconfirmed": "暫時無法確認成績已儲存。",
     "failed": "成績儲存失敗。"
