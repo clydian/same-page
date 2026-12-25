@@ -623,7 +623,7 @@ export default function ScoreAssistant(
       aria-label={t("assistant.title")}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
-          if (dialog.current?.querySelector(":popover-open")) {
+          if (e.currentTarget.querySelector(":popover-open, dialog:modal")) {
             e.stopPropagation();
             return;
           }
