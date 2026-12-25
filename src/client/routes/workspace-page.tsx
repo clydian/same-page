@@ -28,6 +28,12 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
   const t = useMessages("common");
   const practice = useMessages("practice");
   const glossary = useMessages("glossary");
+  const musicTools = [
+    { path: "pitch-monitor", title: practice("pitchMonitor.title"), Icon: PitchTrace },
+    { path: "metronome", title: practice("metronome"), Icon: MechanicalMetronome },
+    { path: "music-glossary", title: glossary("title"), Icon: MusicLookup },
+    { path: "piano", title: practice("piano.title"), Icon: PianoKeys },
+  ];
   const statusId = useId();
   const { search, hash, state } = useLocation();
   const params = new URLSearchParams(search);
@@ -77,22 +83,15 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
               </span>
             </Link>
           </li>}
-          <li><Link className="workspace-tool" to={`${drive}/tools/pitch-monitor${experience ? "?experience=1" : ""}`}>
-            <PitchTrace size={40} strokeWidth={1.6} aria-hidden="true" />
-            <strong>{practice("pitchMonitor.title")}</strong>
-          </Link></li>
-          <li><Link className="workspace-tool" to={`${drive}/tools/metronome${experience ? "?experience=1" : ""}`}>
-            <MechanicalMetronome size={40} strokeWidth={1.6} aria-hidden="true" />
-            <strong>{practice("metronome")}</strong>
-          </Link></li>
-          <li><Link className="workspace-tool" to={`${drive}/tools/music-glossary${experience ? "?experience=1" : ""}`}>
-            <MusicLookup size={40} strokeWidth={1.6} aria-hidden="true" />
-            <strong>{glossary("title")}</strong>
-          </Link></li>
-          <li><Link className="workspace-tool" {...pianoLink} to={`${drive}/tools/piano${experience ? "?experience=1" : ""}`}>
-            <PianoKeys size={40} strokeWidth={1.6} aria-hidden="true" />
-            <strong>{practice("piano.title")}</strong>
-          </Link></li>
+          {musicTools.map(({ path, title, Icon }) => (
+            <li key={path}>
+              <Link className="workspace-tool" {...(path === "piano" ? pianoLink : {})}
+                to={`${drive}/tools/${path}${experience ? "?experience=1" : ""}`}>
+                <Icon size={40} strokeWidth={1.6} aria-hidden="true" />
+                <strong>{title}</strong>
+              </Link>
+            </li>
+          ))}
         </ul>
       </div>
       {/* Consume the request before the dialog adds its Back checkpoint. */}
