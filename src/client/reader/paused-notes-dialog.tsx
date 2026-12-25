@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Modal, ModalOverlay } from "react-aria-components";
 import { useMessages } from "../../i18n";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
+import { privateCopyId } from "../annotations/annotation-state";
 import { Dialog } from "../navigation/overlays";
 import type { LocalAnnotationRecord } from "../platform/local-database";
 import type { LocalWorkspace } from "../platform/local-workspace";
@@ -60,7 +61,7 @@ export function PausedNotesDialog({ workspace, notes, layers, online, onClose, o
             <Button className="primary-button" isDisabled={busy || !online} onPress={() => void resolve(null)}>{t("confirmResolution")}</Button>
           </div>
         </> : <>
-          <p>{t("layerUnavailableForEditing")}</p>
+          <p>{notes.some(privateCopyId) ? t("syncPausedSummary", { permissionErrorCount: notes.length }) : t("layerUnavailableForEditing")}</p>
           {copyable.length > 0 && (targets.length ? <>
             <label>{t("personalOnly")}
               <select value={target ?? ""} disabled={busy} onChange={event => setTarget(event.target.value)}>

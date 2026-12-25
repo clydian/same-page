@@ -79,8 +79,6 @@ export interface LocalAnnotationRecord {
   payload: AnnotationPayload | null;
   state: LocalAnnotationState;
   lastOpId: string | null;
-  // A pending private copy is retried only by the private-copy command.
-  privateCopyId?: string;
   syncErrorCode: AnnotationSyncErrorCode | null;
   updatedAt: number;
 }

@@ -1,5 +1,5 @@
 import { annotationPullResponseSchema, annotationPushResponseSchema, type AnnotationLayerSummary, type AnnotationObjectRecord } from "../../shared/annotations";
-import { fromCanonical } from "../annotations/annotation-state";
+import { fromCanonical, newPrivateCopyOp, privateCopyId } from "../annotations/annotation-state";
 import { refreshLayerCapabilities, withScoreSyncLock } from "../annotations/sync";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { hasValidSnapshotShape } from "../offline/offline-score-verification";
@@ -39,12 +39,12 @@ async function cloudOriginals(workspace: LocalWorkspace, ids: Set<string>, signa
 // A lost response, restart or changed destination must reuse the same object ID.
 async function copyPrivately(workspace: LocalWorkspace, notes: LocalAnnotationRecord[], target: string,
   layers: AnnotationLayerSummary[], cloud: Map<string, AnnotationObjectRecord>, signal: AbortSignal) {
-  const pending = notes.filter(note => !cloud.has(note.privateCopyId!));
+  const pending = notes.filter(note => !cloud.has(privateCopyId(note)!));
   for (let offset = 0; offset < pending.length; offset += 100) {
     const operations = pending.slice(offset, offset + 100).map(note => {
       const layer = layers.find(item => item.id === note.layerId);
       return {
-        opId: note.privateCopyId, annotationId: note.privateCopyId, layerId: target, baseVersion: 0, type: "upsert",
+        opId: privateCopyId(note), annotationId: privateCopyId(note), layerId: target, baseVersion: 0, type: "upsert",
         payload: layer?.kind === "shared" ? { ...note.payload, color: layer.displayColor } : note.payload,
       };
     });
@@ -75,7 +75,10 @@ export async function resolvePausedNotes(workspace: LocalWorkspace, reviewed: Lo
     const layers = await refreshLayerCapabilities(locked, signal);
     const ids = new Set(reviewed.map(note => note.id));
     const lookup = new Set(ids);
-    for (const note of reviewed) if (note.privateCopyId) lookup.add(note.privateCopyId);
+    for (const note of reviewed) {
+      const id = privateCopyId(note);
+      if (id) lookup.add(id);
+    }
     const cloud = await cloudOriginals(locked, lookup, signal);
 
     const transact = (notes: LocalAnnotationRecord[], stage: boolean) => withLocalWorkspaceTransaction(locked, "rw",
@@ -87,7 +90,7 @@ export async function resolvePausedNotes(workspace: LocalWorkspace, reviewed: Lo
         for (const note of notes) {
           const live = await db.annotations.get(note.key);
           if (note.scopeKey !== locked.scopeKey || !live || JSON.stringify(live) !== JSON.stringify(note) ||
-            (!note.privateCopyId && current.some(layer => layer.id === note.layerId && layer.canEdit))) throw new Error("paused_note_changed");
+            (!privateCopyId(note) && current.some(layer => layer.id === note.layerId && layer.canEdit))) throw new Error("paused_note_changed");
           const original = cloud.get(note.id);
           if (layers.some(layer => layer.id === note.layerId) && note.version > 0 &&
             (!original || original.version < note.version)) throw new Error("missing_original");
@@ -95,14 +98,14 @@ export async function resolvePausedNotes(workspace: LocalWorkspace, reviewed: Lo
           await db.annotationOutbox.where("[scopeKey+annotationId]").equals([locked.scopeKey, note.id]).delete();
           if (stage) {
             if (!note.payload || note.deleted) throw new Error("missing_note_payload");
-            const draft: LocalAnnotationRecord = { ...live, privateCopyId: live.privateCopyId ?? crypto.randomUUID(),
-              state: "sync-error", syncErrorCode: "permission_denied", lastOpId: null };
+            const draft: LocalAnnotationRecord = { ...live, lastOpId: privateCopyId(live) ? live.lastOpId : newPrivateCopyOp(),
+              state: "sync-error", syncErrorCode: "permission_denied" };
             await db.annotations.put(draft);
             staged.push(draft);
             continue;
           }
           if (targetId) {
-            const copy = cloud.get(note.privateCopyId!);
+            const copy = cloud.get(privateCopyId(note)!);
             if (!copy || copy.deleted) throw new Error("private_copy_unconfirmed");
             const canonical = fromCanonical(locked, copy);
             const local = await db.annotations.get(canonical.key);

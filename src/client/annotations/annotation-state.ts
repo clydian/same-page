@@ -74,7 +74,7 @@ export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: A
     const ids = new Set(layers.map(layer => layer.id));
     const editable = new Set(layers.filter(layer => layer.canEdit).map(layer => layer.id));
     await localDatabase.annotations.where("scopeKey").equals(workspace.scopeKey)
-      .filter(annotation => !annotation.privateCopyId && annotation.syncErrorCode === "permission_denied" && editable.has(annotation.layerId))
+      .filter(annotation => !privateCopyId(annotation) && annotation.syncErrorCode === "permission_denied" && editable.has(annotation.layerId))
       .modify({ state: "pending", syncErrorCode: null });
     if (layers.some(layer => !previous.some(entry => entry.id === layer.id))) {
       await localDatabase.annotationSyncCursors.delete(workspace.scopeKey);
@@ -142,6 +142,18 @@ function planDeleteBeforeCreateConfirmation(operations: readonly AnnotationOutbo
     operation.baseVersion === 0 && operation.type === "upsert" && operation.attemptedAt !== null);
   const unattemptedIds = operations.filter(operation => operation.attemptedAt === null).map(operation => operation.opId);
   return { attemptedCreate, unattemptedIds };
+}
+
+// A local private-copy operation has no ordinary outbox row. Keep the operation
+// ID on the paused draft so both the draft and its offline snapshot can retry.
+// Ordinary pushes always use an unprefixed UUID.
+export function privateCopyId(note?: LocalAnnotationRecord) {
+  const id = note?.lastOpId;
+  return id?.startsWith("copy:") ? id.slice(5) : null;
+}
+
+export function newPrivateCopyOp() {
+  return "copy:" + crypto.randomUUID();
 }
 
 export async function saveAnnotationDraft(
@@ -212,10 +224,9 @@ export async function saveAnnotationDraft(
         baseVersion: existing?.version ?? 0,
         deleted: deleting,
         payload: input.payload,
-        // Editing an unresolved private draft after a re-grant creates new private content.
-        privateCopyId: existing?.privateCopyId && crypto.randomUUID(),
         state: existing?.state === "sync-error" ? "sync-error" : "draft",
-        lastOpId: null,
+        // An edit after a re-grant is a new revision of the private draft.
+        lastOpId: privateCopyId(existing) ? newPrivateCopyOp() : null,
         syncErrorCode: existing?.syncErrorCode ?? null,
         updatedAt: Date.now(),
       });
@@ -288,7 +299,6 @@ export async function queueScoreDrafts(workspace: LocalWorkspace) {
         .toArray();
       let queued = 0;
       for (const draft of drafts) {
-        if (draft.privateCopyId) continue;
         const relatedOperations = await localDatabase.annotationOutbox
           .where("[scopeKey+annotationId]")
           .equals([workspace.scopeKey, draft.id])
@@ -596,7 +606,7 @@ export async function retryScoreSyncErrors(workspace: LocalWorkspace) {
       const errors = await localDatabase.annotations
         .where("[scopeKey+state]")
         .equals([workspace.scopeKey, "sync-error"])
-        .filter(note => !note.privateCopyId)
+        .filter(note => !privateCopyId(note))
         .toArray();
       await localDatabase.annotations.bulkUpdate(
         errors.map((annotation) => ({
@@ -785,7 +795,7 @@ export async function restoreOfflineAnnotationSnapshot(
           if (annotation.scopeKey !== workspace.scopeKey || annotation.ownerKey !== workspace.ownerKey) continue;
           // Snapshots do not contain outbox/conflict rows. Restore unsynced intent as
           // a draft, never orphan pending/conflict metadata from an older snapshot.
-          await localDatabase.annotations.put(annotation.state === "synced" || annotation.privateCopyId ? annotation : {
+          await localDatabase.annotations.put(annotation.state === "synced" || privateCopyId(annotation) ? annotation : {
             ...annotation, state: "draft", lastOpId: null, syncErrorCode: null,
           });
         }
