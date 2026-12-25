@@ -74,7 +74,13 @@ test("drive materials persist, share references, and merge the ordered folder wi
     await expect(dialog()).toHaveCount(1);
   };
   const save = async () => {
-    await button("保存").click();
+    // Closing follows the write receipt, even while directory reads are held below.
+    const [receipt] = await Promise.all([
+      page.waitForResponse(response => response.url().startsWith(api + "/materials") &&
+        new URL(response.url()).searchParams.get("receipt") === "entry" && response.request().method() !== "GET"),
+      button("保存").click(),
+    ]);
+    assert.ok(receipt.ok(), `Material write returned ${receipt.status()}`);
     await expect(dialog()).toHaveCount(0);
   };
   const upload = async (name, mimeType, buffer) => {
