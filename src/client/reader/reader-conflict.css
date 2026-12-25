@@ -43,3 +43,14 @@
 .conflict-paper > .annotation-overlay .annotation-text { max-width: none; }
 
 .conflict-complete-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+
+/* Leave the page strip and both floating tool rails independently tappable. */
+.reader-shell[data-chrome-visible] .annotation-conflicts {
+  --notice-left: calc(max(16px, var(--safe-left)) + 60px);
+  --notice-right: calc(max(16px, var(--safe-right)) + 60px);
+  right: var(--notice-right);
+  bottom: var(--reader-entry-bottom);
+  max-width: calc(100% - var(--notice-left) - var(--notice-right));
+  max-height: calc(100% - var(--reader-entry-bottom) - var(--safe-top) - 80px);
+  overflow-y: auto;
+}

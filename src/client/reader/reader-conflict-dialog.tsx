@@ -127,7 +127,7 @@ function ConflictComparison({ conflict, document, layers, annotations, online, b
       references={annotations.filter(annotation => annotation.id !== conflict.annotationId && !annotation.deleted)}
       target={preview} /> : <div className="conflict-missing-page" role="status">{page ? t("originalScorePageUnavailable", { page }) : t("noScorePosition")}</div>}
     <div className="conflict-variant-detail" aria-live="polite">
-      <strong>{deleted ? source === "local" ? t("locallyDeletedNote") : t("cloudDeletedNote") : source === "local" ? t("localChangesNotUploaded") : t("cloudVersionAuthor", { value1: conflict.canonical?.updatedByDisplayName ? ` · ${conflict.canonical.updatedByDisplayName}` : "" })}</strong>
+      <strong>{deleted ? source === "local" ? t("locallyDeletedNote") : t("cloudDeletedNote") : source === "local" ? t("localChangesNotUploaded") : t("cloudVersionAuthor", { author: conflict.canonical?.updatedByDisplayName ? ` · ${conflict.canonical.updatedByDisplayName}` : "" })}</strong>
       {source === "cloud" && <span>{conflict.canonical ? t("cloudUpdatedAt", { time: formatConflictTime(locale, conflict.canonical.updatedAt, true) }) : t("cloudSnapshotTimeUnknown")}{!online ? t("reconnectForCloudSnapshot") : ""}</span>}
       {!deleted && payload?.kind === "text" && <span>{payload.text}</span>}
       {!deleted && payload?.kind === "ink" && <span>{payload.brush === "highlighter" ? t("highlighterNote") : t("inkNote")}</span>}

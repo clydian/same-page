@@ -24,6 +24,7 @@ it("previewing a cloud variant preserves the PDF node and does not select or dis
   const canvas = screen.getByTestId("pdf");
   fireEvent.click(screen.getByRole("button", { name: "云端版本 · 第 1 页" }));
   expect(screen.getByTestId("pdf")).toBe(canvas);
+  expect(screen.getByText("云端版本 · 乙")).toBeVisible();
   expect(screen.getByRole("radio", { name: "采用云端版本" })).not.toBeChecked();
   expect(screen.getByRole("button", { name: "确认选择" })).toBeDisabled();
   expect(onResolve).not.toHaveBeenCalled();
