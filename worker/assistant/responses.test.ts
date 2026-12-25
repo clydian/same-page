@@ -670,9 +670,9 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
   const run = vi.fn(async (_model, { messages }) => {
     const results = messages.filter((m: { role: string }) => m.role === "tool");
     const step = run.mock.calls.length - 1;
-    if (step === 5) {
-      // Neither an invalid read nor a later display/index call can reuse the previous excerpt.
-      for (const result of results.slice(-5, -1)) {
+    if (step === 4 || step === 5) {
+      // Both SDK rejection and an early reference error retire the previous excerpt.
+      for (const result of step === 4 ? results.slice(-1) : results.slice(-4, -1)) {
         const feedback = JSON.parse(result.content);
         expect(feedback).toMatchObject({ problem: { code: "widget" }, positions: [[1, 2], [1, 2]] });
         expect(feedback.voiceChoices).toBeUndefined();
@@ -694,12 +694,14 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
       [{ name: "read_musicxml", arguments: '{"start":1,"count":2,"widgets":["Voice"],"voice":"Alto"}' }],
       [
         { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"Soprano"}' },
-        { name: "read_musicxml", arguments: '{"start":-1}' },
+        { name: "read_sources", arguments: '{"bars":"9"}' },
         { name: "show_components", arguments: '{"widgets":["Keyboard"]}' },
       ],
       [
-        { name: "read_musicxml", arguments: '{"bars":[9],"voice":"Soprano","widgets":["Voice","Keyboard"]}' },
-        { name: "show_components", arguments: '{"widgets":["Movement"]}' },
+        { name: "read_musicxml", arguments: '{"bars":[7]}' },
+        { name: "read_sources", arguments: '{"refs":[99],"bars":[9]}' },
+        { name: "show_components", arguments: '{"widgets":["Keyboard"]}' },
+        { name: "read_musicxml", arguments: '{"bars":[9],"voice":"Soprano","widgets":["Voice","Movement"]}' },
         { name: "read_musicxml", arguments: '{"indexOnly":true,"widgets":["Keyboard"]}' },
         { name: "read_musicxml", arguments: '{"start":2,"count":1,"widgets":["Voice"],"voice":"Alto"}' },
       ],

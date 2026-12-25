@@ -101,6 +101,20 @@ const sourceCode =
   /代码|代碼|源码|原始碼|\b(?:code|schema|json|typescript|javascript)\b|コード|코드|código|codice/i;
 const maxSteps = 6;
 
+// Only the dedicated reader implies an opening excerpt without range fields.
+// Use the shared query contract even for rejected (untyped) SDK inputs.
+const rangeFields = scoreQuery.keyof().options;
+function requestsRange(name: string, input: unknown) {
+  if (name === "read_musicxml") return true;
+  if (!input || typeof input !== "object") return false;
+  return rangeFields.some((field) => {
+    if (!Object.hasOwn(input, field)) return false;
+    const value = (input as Record<string, unknown>)[field];
+    if (field === "indexOnly" && value === false) return false;
+    return field !== "bars" || !Array.isArray(value) || value.length > 0;
+  });
+}
+
 export async function lesson(
   config: Config,
   question: string,
@@ -271,14 +285,10 @@ export async function lesson(
     query = undefined;
   }
   async function music(args: z.infer<typeof notation>) {
-    const unavailable = (issue: string) => {
-      closeRange();
-      return { issue };
-    };
-    if (!score) return unavailable("No MusicXML. Use read_page if needed.");
+    if (!score) return { issue: "No MusicXML. Use read_page if needed." };
     const parsed = scoreQuery.safeParse({ ...args, bars: args.bars?.map(String) });
-    if (!parsed.success) return unavailable("Use start and count in document order.");
-    if (remaining < 256) return unavailable("Context full. Explain only the portion read.");
+    if (!parsed.success) return { issue: "Use start and count in document order." };
+    if (remaining < 256) return { issue: "Context full. Explain only the portion read." };
     const excerpt = await score.read(parsed.data, Math.min(remaining, 12000));
     const { bars, ...data } = excerpt;
     const result = {
@@ -287,13 +297,8 @@ export async function lesson(
         "notes = part:staff:voice:onset:duration:pitch; rests omit pitch. Times in quarters. Positions are not printed numbers. Use next as start if truncated.",
     };
     remaining -= JSON.stringify(result).length;
-    if (!bars?.length || excerpt.issue) closeRange();
-    else {
+    if (bars?.length && !excerpt.issue) {
       for (const part of excerpt.index.parts) if (part.name) partNames.set(part.part, part.name);
-      if (
-        state.info.source === "xml" &&
-        !dequal(state.info.bars.map((b) => b.position), bars.map((b) => b.position))
-      ) closeRange();
       query = parsed.data;
       state.info = { source: "xml", bars };
     }
@@ -355,6 +360,10 @@ export async function lesson(
   };
   type ToolArgs = z.infer<typeof sources> & { surface?: unknown };
   async function applyTool(name: string, args: ToolArgs) {
+    // Retire the previous target before any budget, access or reference check.
+    // Only music() can establish a new one after all required reads succeed.
+    const readRange = requestsRange(name, args);
+    if (readRange) closeRange();
     signal.throwIfAborted();
     if (++calls > 12)
       return {
@@ -407,16 +416,8 @@ export async function lesson(
       };
       indices.forEach((i) => used.add(i));
     }
-    const musicData =
-      name === "read_musicxml" ||
-      args.bars?.length ||
-      args.start ||
-      args.end ||
-      args.count ||
-      args.indexOnly
-        ? await music(args)
-        : undefined;
     const data = indices.length && !pdfPage ? await refs(indices) : undefined;
+    const musicData = readRange ? await music(args) : undefined;
     if (musicData?.issue)
       console.warn({ event: "assistant_tool", tool: name, category: "score_unavailable" });
     const { matched, display } = widgets(args);
@@ -545,7 +546,7 @@ export async function lesson(
       for (const part of content) {
         if (part.type !== "tool-call") continue;
         if (part.invalid) {
-          if (part.toolName === "read_musicxml") resetAtEnd = true;
+          if (requestsRange(part.toolName, part.input)) resetAtEnd = true;
         } else if (resetAtEnd) {
           resetBefore.add(part.toolCallId);
           resetAtEnd = false;
