@@ -5,7 +5,7 @@ import { prepareInstallLink } from "./install-transfer";
 import { useEffect, useState } from "react";
 import { Button } from "react-aria-components";
 
-export default function CopyInstallLink({ url, copied }: { url?: string; copied?: string } = {}) {
+export default function CopyInstallLink({ url, copied, label, addressOnFailure }: { url?: string; copied?: string; label?: string; addressOnFailure?: boolean } = {}) {
   const t = useMessages("system");
   const feedback = useFeedbackMessage();
   const { message, setMessage } = feedback;
@@ -25,9 +25,15 @@ export default function CopyInstallLink({ url, copied }: { url?: string; copied?
   }, [url, drive, attempt, setMessage]);
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setMessage("installEntry.copied", { duration: 5000 }); }
-    catch { setMessage("installEntry.copyManually", { duration: 5000 }); }
+    catch { setMessage("installEntry.copyManually", addressOnFailure ? undefined : { duration: 5000 }); }
   };
   if (!link) return <div className="install-copy"><p role="status">{t(message || "installEntry.preparing")}</p>{message && <Button onPress={() => { setMessage(""); setAttempt(value => value + 1); }}>{t("installEntry.retry")}</Button>}</div>;
   const text = message === "installEntry.copied" && copied ? copied : message ? t(message) : null;
-  return <div className="install-copy"><Button className="secondary-button" onPress={() => void copy()}>{t("installEntry.copy")}</Button><input aria-label={t("installEntry.webAddress")} readOnly value={link} onFocus={event => event.target.select()} /><FeedbackMessage feedback={{ ...feedback, message: text }} /></div>;
+  const manual = message === "installEntry.copyManually";
+  return <div className="install-copy">
+    <Button className="secondary-button" onPress={() => void copy()}>{label ?? t("installEntry.copy")}</Button>
+    {addressOnFailure && manual && <p role="status">{text}</p>}
+    {(!addressOnFailure || manual) && <input aria-label={t("installEntry.webAddress")} readOnly value={link} onFocus={event => event.target.select()} />}
+    {!(addressOnFailure && manual) && <FeedbackMessage feedback={{ ...feedback, message: text }} />}
+  </div>;
 }
