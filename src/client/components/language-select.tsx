@@ -34,6 +34,7 @@ export function LanguageSelect({ settings = false }: { settings?: boolean }) {
           aria-label={t("label")}
           aria-describedby={valueId}
           aria-busy={requestedLocale !== null}
+          data-update-busy={requestedLocale ? "true" : undefined}
         >
           <Globe size={18} aria-hidden="true" />
           {settings && <span>{t("label")}</span>}

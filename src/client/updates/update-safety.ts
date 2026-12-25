@@ -13,7 +13,11 @@ export function holdUpdate() {
 export function noteUpdateInteraction() { lastInteraction = Date.now(); }
 export function setUpdateRoute(path: string) { pathname = path; noteUpdateInteraction(); }
 function operationBlocker(assetOnly = false) {
-  const candidate = pathname === "/" || pathname === appLaunchPath || pathname === "/drives" || pathname === "/about" || /^\/choirs\/[^/]+$/.test(pathname);
+  // Opt in browsing surfaces only. A workspace link does not imply that its
+  // destination (reader, practice, recorder, management, etc.) can reload.
+  const candidate = pathname === "/" || pathname === appLaunchPath || pathname === "/about" || pathname === "/appearance"
+    || /^(?:\/choirs\/[^/]+)?\/(?:drives|mine|mine\/product|tools|tools\/music-glossary)$/.test(pathname)
+    || /^\/choirs\/[^/]+(?:\/materials(?:\/[^/]+)?)?$/.test(pathname);
   // An idle install guide using the asset router can approve the first full
   // shell in another window, even if the release changed since icon creation.
   if (!candidate && !(assetOnly && /^\/install\/?$/.test(pathname))) return "updateSafety.leaveEditor";
@@ -26,7 +30,7 @@ export function pageReloadBlocker() {
   return document.visibilityState !== 'visible' ? "updateSafety.foreground" : operationBlocker();
 }
 export function canAcceptUpdate(requested = false, assetOnly = false) {
-  return !operationBlocker(assetOnly) && navigator.onLine && (requested || Date.now() - lastInteraction >= 1000);
+  return !operationBlocker(assetOnly) && navigator.onLine && (requested || (Date.now() - lastInteraction >= 1000 && !document.querySelector("details[open]")));
 }
 
 export function canApplyUpdate(requested = false) {

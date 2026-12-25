@@ -70,7 +70,7 @@ export function FeatureAnimation({ illustration, animation, label, inlineControl
   const [failedIllustration, setFailedIllustration] = useState<string>();
   const image = source ?? illustration;
   return (
-    <div ref={container} className="home-demo home-demo--illustration" style={{ visibility: !source && failedIllustration === illustration ? "hidden" : undefined }}>
+    <div ref={container} className="home-demo home-demo--illustration" data-update-busy={requested ? "true" : undefined} style={{ visibility: !source && failedIllustration === illustration ? "hidden" : undefined }}>
       <img
         key={image}
         src={image}

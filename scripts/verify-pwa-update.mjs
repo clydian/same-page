@@ -129,6 +129,7 @@ try {
     (expected) => document.documentElement.dataset.buildId === expected,
     buildIds.second,
   );
+  await expect(page.locator(".feedback-toast")).toHaveText("已更新至 " + await page.locator(".app-version-heading span").innerText());
   assert.equal(
     await page.evaluate(() => document.documentElement.dataset.buildId),
     buildIds.second,

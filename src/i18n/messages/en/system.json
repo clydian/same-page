@@ -25,6 +25,7 @@
     "inverted": "reverse color"
   },
   "reloadPrompt": {
+    "updated": "Updated to {version}",
     "updateNow": "Update now",
     "confirmUpdate": "Update Same Page now?",
     "reloadWarning": "Updating reloads Same Page. If you’re taking notes, tap Done first.",

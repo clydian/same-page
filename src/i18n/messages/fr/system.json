@@ -25,6 +25,7 @@
     "inverted": "couleur inversée"
   },
   "reloadPrompt": {
+    "updated": "Mise à jour vers {version} effectuée",
     "updateNow": "Mettre à jour maintenant",
     "confirmUpdate": "Mettre à jour Same Page maintenant ?",
     "reloadWarning": "La mise à jour rechargera Same Page. Si vous prenez des notes, touchez d’abord « Terminé ».",

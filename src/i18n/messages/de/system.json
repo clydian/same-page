@@ -25,6 +25,7 @@
     "inverted": "umgekehrte Farbe"
   },
   "reloadPrompt": {
+    "updated": "Auf {version} aktualisiert",
     "updateNow": "Jetzt aktualisieren",
     "confirmUpdate": "Same Page jetzt aktualisieren?",
     "reloadWarning": "Beim Aktualisieren wird Same Page neu geladen. Wenn du gerade Notizen machst, tippe zuerst auf „Fertig“.",

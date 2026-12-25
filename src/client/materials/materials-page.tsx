@@ -268,7 +268,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const backgroundFailure = directory?.items.length && loadIssue !== null && loadIssue >= 500;
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
-    <main className="page-shell file-library materials-library">
+    <main className="page-shell file-library materials-library" data-update-busy={reordering || task || busy ? "true" : undefined}>
       {folderId && <div className="material-folder-header">
         <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
           <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>

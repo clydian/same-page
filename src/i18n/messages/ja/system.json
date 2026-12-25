@@ -25,6 +25,7 @@
     "inverted": "色を反転"
   },
   "reloadPrompt": {
+    "updated": "{version} に更新しました",
     "updateNow": "今すぐ更新",
     "confirmUpdate": "Same Page を今すぐ更新しますか？",
     "reloadWarning": "更新すると Same Page が再読み込みされます。メモを書いている場合は、先に「完了」をタップしてください。",

@@ -301,7 +301,7 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
                 ) : null}
               </>
   );
-  if (inline) return <div ref={viewportRef} className="join-drive-panel">{content(() => undefined)}</div>;
+  if (inline) return <div ref={viewportRef} className="join-drive-panel" data-update-busy={joinCode || joinCodeComposing ? "true" : undefined}>{content(() => undefined)}</div>;
   return <ModalOverlay ref={viewportRef} className="modal-overlay join-drive-overlay" isOpen={open && !(invitation && location.hash)}
     onOpenChange={open => { if (!open) dismissJoinDialog(); }} isDismissable>
     <Modal className="app-modal"><Dialog className="app-dialog">{({ close }) => content(close)}</Dialog></Modal>
