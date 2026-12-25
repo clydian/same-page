@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useId, useLayoutEffect, useState } from "react";
 import { Drum, FileMusic, Link2, Mic } from "lucide-react";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
 import { IdentityNotice } from "../auth/local-entry";
@@ -29,10 +29,17 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
   const practice = useMessages("practice");
   const glossary = useMessages("glossary");
   const statusId = useId();
-  const { search } = useLocation();
-  const experience = new URLSearchParams(search).get("experience") === "1";
+  const { search, hash, state } = useLocation();
+  const params = new URLSearchParams(search);
+  const experience = params.get("experience") === "1";
   const showPractice = choirId && !experience;
-  const [share, setShare] = useState(() => search === "?share=invalid" ? "invalid" : search === "?share=paste" ? "paste" : null);
+  const request = params.get("share");
+  const consume = request === "invalid" || request === "paste";
+  const [share, setShare] = useState<"invalid" | "paste" | null>(null);
+  if (consume) {
+    params.delete("share");
+    if (share !== request) setShare(request);
+  }
   const drive = choirId ? `/choirs/${choirId}` : "";
   return <div className="app-page workspace-page" data-no-native-selection>
     <main className="page-shell workspace-main">
@@ -88,7 +95,8 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
           </Link></li>
         </ul>
       </div>
-      {share && <Suspense fallback={null}>
+      {/* Consume the request before the dialog adds its Back checkpoint. */}
+      {consume ? <Navigate replace to={{ search: params.toString(), hash }} state={state} /> : share && <Suspense fallback={null}>
         <PracticeLinkDialog invalid={share === "invalid"} onClose={() => setShare(null)} />
       </Suspense>}
     </main>
