@@ -1205,7 +1205,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
             <select id={id + '-piece'} disabled={saving} value={destination} onChange={event => setDestination(event.target.value)}>
               {saved && <option value="">{currentPiece?.name ?? t('sight.unfiled')}</option>}
               {groups.map(group =>
-                <option key={group.id} value={group.id}>{group.name} · {group.items[0].title}</option>)}
+                <option key={group.id} value={group.id}>{group.name}</option>)}
               <option value="new">{t('sight.newPiece')}</option>
               {(!saved || currentPiece) && <option value="none">{t('sight.unfiled')}</option>}
             </select>
