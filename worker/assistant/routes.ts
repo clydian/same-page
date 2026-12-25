@@ -12,7 +12,6 @@ import { signHmac, verifyHmac, encodeBase64Url, decodeBase64Url } from "../secur
 import { assistantStreamMs, selection, type Evidence, type Checkpoint } from "../../src/shared/score-assistant";
 import { materialVersions, authorize, catalog, readMaterials, SourceDenied } from "./materials";
 import {
-  validateWidgets,
   analyze,
   configurations,
   freeAllocationExhausted,
@@ -443,7 +442,6 @@ assistantRoutes.post(
               .slice(0, 2);
             result.info = bars.length ? { source: "xml", bars } : { source: "materials" };
             if (!bars.length) result.answer.basis = "insufficient";
-            result.answer.blocks = validateWidgets(result.answer.blocks, result.info, true);
           }
           return c.json({ ...result, quota, used: reading.used });
         }

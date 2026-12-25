@@ -18,7 +18,6 @@ export type Turn = {
   scoreIssue?: "parse" | "invalid";
   question: string;
   answer?: Answer;
-  excerpts?: Record<string, Bars>;
   partial?: string;
   failed?:
     | "stopped"
@@ -70,7 +69,7 @@ export function planTurn(
       if (!t.answer) return items;
       // Record only the accepted types, never form values or a claim that they mounted.
       const accepted = new Set([
-        ...t.answer.blocks.flatMap((b) => ("text" in b ? [] : [b.type])),
+        ...t.answer.blocks.flatMap((b) => (b.type === "Tabs" ? [b.type] : [])),
         ...(t.answer.surfaces ?? []).flatMap((s) => s.components.map((c) => c.component)),
       ]);
       const evidence = [

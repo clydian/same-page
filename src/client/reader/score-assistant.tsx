@@ -94,7 +94,6 @@ export default function ScoreAssistant(
     visible: boolean;
     online: boolean;
     onClose: () => void;
-    onPractice: () => void;
   },
 ) {
   const { pdf, version, path, page, onClose, visible, online } = props;
@@ -447,7 +446,7 @@ export default function ScoreAssistant(
         if (record) record.outcome = "contextChanged";
         return;
       }
-      const { info, answer, used, componentError, excerpts, scorePage, scoreIssue, attachmentPage } = await answerTurn(
+      const { info, answer, used, componentError, scorePage, scoreIssue, attachmentPage } = await answerTurn(
         target,
         access,
         model,
@@ -490,7 +489,6 @@ export default function ScoreAssistant(
       update({
         ...turn,
         answer,
-        excerpts,
         failed: componentError ? "componentError" : undefined,
         scorePage,
         scoreIssue,
@@ -839,9 +837,6 @@ export default function ScoreAssistant(
                               [draft, message].filter(Boolean).join(" ").slice(0, questionLimit),
                             );
                         }}
-                        bars={turn.bars}
-                        excerpts={turn.excerpts}
-                        onPractice={props.onPractice}
                       />
                     )}
                     {(!turn.answer || turn.failed) && (
