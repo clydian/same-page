@@ -82,7 +82,7 @@ test('both tools publish a range, reuse the source group and rename it without t
     await page.locator('select[name="score"]').selectOption(scoreId);
     await next();
     await expect(page.getByLabel('所属曲目')).toHaveValue(question.piece.id);
-    await expect(page.getByLabel('所属曲目').locator('option:checked')).toContainText('春日练习');
+    await expect(page.getByLabel('所属曲目').locator('option:checked')).toHaveText('春日练习');
 
     // A previous piece's ranking must not open every piece in the catalog.
     const another = await request.put(base + '/questions/' + crypto.randomUUID(), {
