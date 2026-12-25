@@ -45,8 +45,10 @@ for (const engine of [chromium, webkit]) test(`${engine.name()}: pitch monitor r
   const restart = button('重新监听');
   const note = page.locator('.pitch-monitor-note');
   await expect(page.locator('.pitch-monitor-page')).toBeVisible();
-  if (await button('开始监听').isVisible()) await button('开始监听').click();
+  // Entering from Tools starts capture automatically. The initial idle button
+  // can disappear between Playwright's visibility check and click.
   await expect(restart).toBeVisible({ timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.probe.calls), 1);
   await expect(hold).toBeDisabled();
   await restart.click();
   await expect(note).toContainText('A4');
