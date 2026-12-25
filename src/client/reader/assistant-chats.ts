@@ -68,9 +68,16 @@ export function planTurn(
   const history: History = (previous ? turns.slice(0, turns.indexOf(previous)) : turns).reduce<History>(
     (items, t) => {
       if (!t.answer) return items;
+      // Record only the accepted types, never form values or a claim that they mounted.
+      const accepted = new Set([
+        ...t.answer.blocks.flatMap((b) => ("text" in b ? [] : [b.type])),
+        ...(t.answer.surfaces ?? []).flatMap((s) => s.components.map((c) => c.component)),
+      ]);
       const evidence = [
         "asked on PDF page " + t.page,
         t.scorePage && "viewed PDF page " + t.scorePage,
+        t.failed && "partial answer",
+        accepted.size && "accepted UI " + [...accepted].join(","),
         t.bars && "MusicXML " + t.bars.map((bar) => bar.number).join(","),
         t.attached && "user image",
       ]

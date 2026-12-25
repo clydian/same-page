@@ -1,3 +1,4 @@
+import { dequal } from "dequal/lite";
 import { isStepCount, streamText, tool, type UserContent } from "ai";
 import { createAI } from "agents/models/ai-sdk";
 import { createOpenAI } from "@ai-sdk/openai";
@@ -203,23 +204,23 @@ export async function lesson(
     const keys = [...new Set(bars.flatMap((b) => b.notes.map(voiceKey)))];
     const voiceChoices = keys.map((key) => ({ key, name: partNames.get(key.split(".")[0]) }));
     const blocks: Answer["blocks"] = [];
+    const named = voiceChoices.filter(
+      (c) => c.name && c.name.toLowerCase() === voice?.trim().toLowerCase(),
+    );
+    const selectedVoice =
+      keys.includes(voice ?? "")
+        ? voice
+        : named.length === 1
+          ? named[0].key
+          : !voice && keys.length === 1
+            ? keys[0]
+            : undefined;
     let line = 0;
     for (const type of requested) {
       if (type === "Tabs") {
         if (!catalog) blocks.push({ type, steps: steps ?? [] });
       } else if (type === "Voice") {
-        const named = voiceChoices.filter(
-          (c) => c.name && c.name.toLowerCase() === voice?.trim().toLowerCase(),
-        );
-        const selected =
-          choices[line] ??
-          (keys.includes(voice ?? "")
-            ? voice
-            : named.length === 1
-              ? named[0].key
-              : !voice && keys.length === 1
-                ? keys[0]
-                : undefined);
+        const selected = choices[line] ?? selectedVoice;
         if (selected && keys.includes(selected)) {
           if (catalog && choices.slice(0, line).includes(selected)) continue;
           if (catalog) choices[line] = selected;
@@ -231,17 +232,23 @@ export async function lesson(
     // A repeated alias resolves to an existing line. Keep only distinct slots for PDF continuation.
     if (catalog && requested.filter((n) => n === "Voice").length > line)
       requested.splice(requested.lastIndexOf("Voice"), 1);
-    layout = validateWidgets(blocks, state.info, true, catalog);
+    const current = validateWidgets(blocks, state.info, true, catalog);
     if (feedback) {
       // The existing 24-block answer schema includes the Markdown block.
-      for (const block of layout) {
+      for (const block of current) {
         const excerpt = ["Voice", "Keyboard", "Movement"].includes(block.type) ? bars : undefined;
         const key = JSON.stringify([block, excerpt?.map((b) => b.position ?? b.number)]);
-        if (accepted.size < 23) accepted.set(key, { block, bars: excerpt });
+        if (accepted.size < 23 || accepted.has(key)) accepted.set(key, { block, bars: excerpt });
       }
       layout = Array.from(accepted.values(), (v) => v.block);
-    }
-    return { ...status(), voiceChoices: keys.length ? voiceChoices : undefined };
+    } else layout = current;
+    // An earlier excerpt or a different part cannot satisfy this call.
+    const matched = current.some((block) =>
+      layout.includes(block) &&
+      args.widgets?.some((type) => type === block.type) &&
+      (block.type !== "Voice" || !args.voice || block.voice === selectedVoice),
+    );
+    return { matched, display: { ...status(), voiceChoices: keys.length ? voiceChoices : undefined } };
   }
   async function music(args: z.infer<typeof notation>) {
     if (!score) return { issue: "No MusicXML. Use read_page if needed." };
@@ -314,7 +321,7 @@ export async function lesson(
         attachmentPage: resume.pdfPage,
         sources: data,
         notation: notationData,
-        ...widgets(resume),
+        ...widgets(resume).display,
       }),
     });
   }
@@ -348,7 +355,7 @@ export async function lesson(
         )
           ? { code: "media" as const }
           : undefined);
-      const duplicate = surfaces.some((s) => JSON.stringify(s) === JSON.stringify(candidate));
+      const duplicate = !problem && surfaces.some((s) => dequal(s, candidate));
       const failure =
         problem ?? (!duplicate && surfaces.length >= 4 ? { code: "budget" as const } : undefined);
       surfaceFailed = !!failure;
@@ -395,10 +402,10 @@ export async function lesson(
     const data = indices.length && !pdfPage ? await refs(indices) : undefined;
     if (musicData?.issue)
       console.warn({ event: "assistant_tool", tool: name, category: "score_unavailable" });
-    const display = widgets(args);
-    const missing = name === "show_components" && !args.surface &&
-      !args.widgets?.some(type => layout.some(block => block.type === type));
-    if (name === "show_components" || args.widgets?.length) widgetFailed = missing;
+    const { matched, display } = widgets(args);
+    const requestedDisplay = name === "show_components" || !!args.widgets?.length;
+    const missing = requestedDisplay && !args.surface && !matched;
+    if (requestedDisplay) widgetFailed = missing;
     return {
       ...(missing
         ? {
@@ -587,14 +594,8 @@ export async function lesson(
     (catalog && (surfaceFailed || widgetFailed || (attemptedDisplay && !layout.length && !surfaces.length)));
   if (componentError && (!feedback || !text.trim() || (suppressed && finish !== "stop")))
     throw Error("componentError");
-  if (
-    !text.trim() ||
-    finish === "interrupted" ||
-    finish === "error" ||
-    finish === "length" ||
-    finish === "content-filter"
-  )
-    throw Error("incomplete");
+  // Only a terminal stop confirms completion. A final tool call still needs a reply.
+  if (!text.trim() || finish !== "stop") throw Error("incomplete");
   reading.used = [...used];
   for (const [, ref] of text.matchAll(/\[(\d+)\]/g))
     if (!used.has(Number(ref) - 1)) throw Error("invalid citation");

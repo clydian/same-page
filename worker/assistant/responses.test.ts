@@ -465,8 +465,10 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
     answer: { blocks: [{ type: "Text", text: intro.trim() }] },
   });
   expect(delta.mock.calls.at(-1)).toEqual([intro]);
-  run.mockResolvedValueOnce(frame({ content: intro }, "length"));
-  await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
+  for (const reason of ["length", "cancelled", "tool_calls"]) {
+    run.mockResolvedValueOnce(frame({ content: intro }, reason));
+    await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
+  }
   const bad = { components: [{ id: "root", component: "Card", children: ["not_logged"] }] };
   run
     .mockResolvedValueOnce(
@@ -671,6 +673,7 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
     if (step === 1) {
       expect(JSON.parse(results[0].content)).toMatchObject({
         readerComponents: [],
+        problem: { code: "widget" },
         voiceChoices: expect.arrayContaining([
           { key: "P1.1.1", name: "Soprano" },
           { key: "P2.1.1", name: "Alto" },
@@ -705,6 +708,7 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
     true,
     true,
   );
+  expect(result.componentError).toBeUndefined();
   expect(result.answer.blocks.slice(1)).toEqual(
     ["P2.1.1", "P1.1.1", "P2.1.1"].map((voice) => ({ type: "Voice", voice })),
   );
@@ -724,7 +728,8 @@ test("catalog readers can retry rejected surfaces and a late-entering line, neve
     <note><pitch><step>G</step><octave>4</octave></pitch><duration>1</duration></note>
     <note><rest/><duration>4</duration></note></measure></part></score-partwise>`),
   );
-  const surface = { components: [{ id: "root", component: "Text", text: "先听" }] };
+  const surface = { components: [{ id: "root", component: "Text", text: "先听", variant: "body" }] };
+  const repeat = { surface: { components: [{ id: "root", component: "Text", variant: "body", text: "先听" }] } };
   const run = vi.fn();
   const show = { surface, widgets: ["Pitch", "Practice"] };
   const again = { start: 1, count: 1, widgets: ["Voice"] };
@@ -733,7 +738,7 @@ test("catalog readers can retry rejected surfaces and a late-entering line, neve
   };
   const invalid = { surface: { components: [{ id: "root", component: "not_logged" }] } };
   const trace = vi.fn();
-  for (const [i, batch] of [[again], [unavailable], [invalid], [again, show], [show]].entries()) {
+  for (const [i, batch] of [[again], [unavailable], [invalid], [again, show], [repeat]].entries()) {
     const tool_calls = batch.map((args, index) => ({
       index,
       id: `t${i}_${index}`,
