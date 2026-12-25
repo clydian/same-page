@@ -1,6 +1,5 @@
-import { useLiveQuery } from "dexie-react-hooks";
 import { SettingsPreview, type InfoPreview } from "../drives/drive-info-preview";
-import { readDriveInfo } from "../drives/drive-usage-summary";
+import { useLocalDriveInfo } from "../drives/use-local-drive-info";
 import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import { lazy, Suspense, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -31,11 +30,10 @@ export type DriveManagementProps = {
 };
 
 function useSettingsPreview(userId: string | null, choirId: string): InfoPreview | undefined {
-  const local = useLiveQuery(() => userId ? readDriveInfo(userId, choirId).catch(() => null) : null, [userId, choirId]);
-  // A live query can return its previous result while the new key is loading.
+  const local = useLocalDriveInfo(userId, choirId);
   if (!userId) return;
   const name = cachedDriveName(driveCacheOwnerKey(userId, choirId), choirId);
-  if (local?.userId === userId && local.choirId === choirId) return { name: name ?? local.name, usage: local.usage, settings: local.settings };
+  if (local) return { ...local, name: name ?? local.name };
   return name ? { name } : undefined;
 }
 
