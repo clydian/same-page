@@ -77,6 +77,9 @@
 .drive-context-row > h1 { min-width: 0; flex: 1; margin: 0; font-size: 1.2rem; line-height: 1.5; }
 .drive-switch-trigger { display: flex; align-items: center; gap: .5rem; min-width: 0; max-width: 100%; min-height: 44px; padding: .3rem .4rem; border: 0; border-radius: .5rem; background: transparent; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .drive-switch-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drive-switch-trigger > span:empty { width: 6em; height: .8em; border-radius: .25rem; background: var(--line); }
+.drive-header[aria-busy] .drive-switch-trigger { cursor: default; letter-spacing: normal; }
+.drive-header[aria-busy] .drive-context-row { padding-inline-end: calc(44px + .5rem); }
 .drive-switch-trigger > svg { flex-shrink: 0; color: var(--muted); }
 .drive-switch-trigger[data-focus-visible], .drive-settings-entry[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: 2px; }
 .drive-settings-entry.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; height: 44px; background: transparent; color: var(--muted); text-decoration: none; }

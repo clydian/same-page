@@ -9,7 +9,9 @@ import { DriveSwitcher } from "../score-library/drive-switcher";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { useWorkspaceDriveAccess } from "../score-library/use-drive-library";
 
-export default function DriveHomeHeader({ choirId, identity }: { choirId: string; identity: ApplicationIdentity }) {
+export default function DriveHomeHeader({ choirId, identity, previewName }: {
+  choirId: string; identity: ApplicationIdentity; previewName?: string;
+}) {
   const t = useMessages("library");
   const settingsHint = useId();
   const { search } = useLocation();
@@ -23,13 +25,14 @@ export default function DriveHomeHeader({ choirId, identity }: { choirId: string
   const opened = access.kind === "opened" && !access.retained ? access : null;
   const localOnly = !online || Boolean(opened?.local) || (!authenticatedUserId && onlineState !== "signed-out");
   const loading = restoring || access.kind === "loading";
-  const choirName = ("choir" in access ? access.choir?.name : undefined) ?? t("drive");
+  const choirName = access.kind === "loading" ? access.choir?.name ?? previewName
+    : "choir" in access ? access.choir.name : t("drive");
 
   return <>
     <ConnectionHelp />
     <header className="drive-header">
       <div className="drive-context-row">
-        <h1 aria-label={choirName}>
+        <h1 aria-label={choirName ?? t("driveSwitcherSwitchCloudDisk")}>
           <DriveSwitcher choirId={choirId} choirName={choirName} identity={identity} localOnly={localOnly} loading={loading} />
         </h1>
         {opened && <span className="drive-settings-control">

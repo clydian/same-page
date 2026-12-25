@@ -13,7 +13,7 @@ import type { ApplicationIdentity } from "../auth/application-identity";
 import { loginHref } from "../auth/login-return";
 
 export function DriveSwitcher({ choirId, choirName, identity, localOnly, loading }: {
-  choirId: string; choirName: string; identity: ApplicationIdentity; localOnly: boolean; loading: boolean;
+  choirId: string; choirName: string | undefined; identity: ApplicationIdentity; localOnly: boolean; loading: boolean;
 }) {
   const t = useMessages("library");
   const [open, setOpen] = useState(false);
@@ -55,7 +55,8 @@ export function DriveSwitcher({ choirId, choirName, identity, localOnly, loading
       restorePagePosition();
     });
   }}>
-    <Button ref={triggerRef} className="drive-switch-trigger" isDisabled={loading && !userId} aria-label={t("driveSwitcherSwitchCloudDisk2", { choirName: String(choirName) })}><span>{choirName}</span><ChevronDown size={17} aria-hidden="true" /></Button>
+    <Button ref={triggerRef} className="drive-switch-trigger" isDisabled={loading && !userId}
+      aria-label={choirName ? t("driveSwitcherSwitchCloudDisk2", { choirName }) : t("driveSwitcherSwitchCloudDisk")}><span>{choirName}</span><ChevronDown size={17} aria-hidden="true" /></Button>
     {narrow ? <ModalOverlay className="drive-switch-overlay" isDismissable><Modal className="drive-switch-sheet">{content}</Modal></ModalOverlay>
       : <Popover className="drive-switch-popover" placement="bottom start">{content}</Popover>}
   </DialogTrigger>
