@@ -27,7 +27,9 @@ describe("reader sync status", () => {
 
   it("keeps conflicts and revoked grants actionable even during other sync", () => {
     expect(deriveReaderSyncStatus({ ...quiet, conflictCount: 1, syncing: true }).kind).toBe("conflict");
-    expect(deriveReaderSyncStatus({ ...quiet, syncErrorCount: 1, permissionErrorCount: 1 }).message).toContain("编辑权已撤销");
+    const paused = deriveReaderSyncStatus({ ...quiet, syncErrorCount: 1, permissionErrorCount: 1 });
+    expect(paused.kind).toBe("paused");
+    expect(paused.message).toContain("编辑权已撤销");
     expect(deriveReaderSyncStatus({ ...quiet, outcome: "failed" }).message).toBe("本机操作未完成，请重试。");
     expect(deriveReaderSyncStatus({ ...quiet, syncErrorCount: 1, online: false })).toMatchObject({
       kind: "failed", message: "本机笔记已保存，云端未接受部分修改。", dismissible: true,

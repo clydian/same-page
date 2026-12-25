@@ -460,6 +460,7 @@
   "syncFailed": "Le note sono salvate su questo dispositivo. Il server ha rifiutato alcune modifiche.",
   "syncNotesDescription": "Ricevi le ultime note dai membri e carica le mie modifiche",
   "syncNow": "Sincronizza ora",
+  "syncPausedSummary": "Annotazioni salvate sul dispositivo ma non ancora sincronizzate: {permissionErrorCount}. Riprova quando potrai modificare il livello originale.",
   "syncStatusExplanation": "Lo stato del caricamento si riferisce solo alle tue modifiche; fare clic su \"Sincronizza\" per ottenere le ultime note dei membri.",
   "syncWhenOnline": "Offline, può essere sincronizzato dopo la connessione a Internet",
   "synchronizing": "Sincronizzazione…",

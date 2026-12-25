@@ -460,6 +460,7 @@
   "syncFailed": "Notes are saved on this device. The server rejected some changes.",
   "syncNotesDescription": "Get the latest notes from members and upload my changes",
   "syncNow": "Sync now",
+  "syncPausedSummary": "Notes saved on this device but not yet synced: {permissionErrorCount}. Retry when you can edit the original layer again.",
   "syncStatusExplanation": "Upload status shows your changes. Select Sync to get the latest notes from members.",
   "syncWhenOnline": "Offline · Reconnect to sync",
   "synchronizing": "Syncing…",

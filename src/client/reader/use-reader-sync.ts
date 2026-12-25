@@ -100,7 +100,7 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
     syncErrorCount: annotationState?.syncErrorCount ?? 0,
   }, locale);
   const canRetry = !localOnly && online && !syncing && !access.trashed && actions !== null;
-  const retrySuggested = status.kind === "failed" || status.kind === "unavailable" ||
+  const retrySuggested = status.kind === "paused" || status.kind === "failed" || status.kind === "unavailable" ||
     status.kind === "risk" && cloudAvailability === "denied" ||
     status.kind === "pending" && (activity === "failed" || outcome === "sync-attempt-failed" || cloudAvailability === "unavailable");
 

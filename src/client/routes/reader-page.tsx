@@ -807,10 +807,10 @@ function ReaderPageContent() {
       {!editing && conflictOpen && <ReaderConflictDialog key={`${workspace.scopeKey}:${workspace.sessionEpoch}:${score.currentVersion.id}`}
         conflicts={conflicts} document={document} layers={layers} annotations={annotations} online={online}
         onRefresh={refreshConflicts} onResolve={resolveConflict} syncStatus={syncStatus} canRetry={sync.canRetry} onRetry={manualSync} onClose={() => setConflictOpen(false)} />}
-      {!editing && (syncStatus.kind === "failed" || syncStatus.kind === "risk") &&
+      {!editing && (syncStatus.kind === "paused" || syncStatus.kind === "failed" || syncStatus.kind === "risk") &&
         (uploadNoticeKey === null || uploadNoticeKey !== dismissedUploadNotice) ? (
-        <aside className="annotation-conflicts" aria-label={t("noteSyncProblems")}>
-          <strong>{syncStatus.message}</strong>
+        <aside className="annotation-conflicts" data-kind={syncStatus.kind} aria-label={t("noteSyncProblems")}>
+          {syncStatus.summary ?? <strong>{syncStatus.message}</strong>}
           <div>
             {!guestExperience && <Button isDisabled={!sync.canRetry} onPress={() => void manualSync()}>
               {online ? t("retrySynchronization") : t("syncWhenOnline")}

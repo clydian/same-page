@@ -460,6 +460,7 @@
   "syncFailed": "Las notas están guardadas en este dispositivo. El servidor rechazó algunos cambios.",
   "syncNotesDescription": "Obtenga las últimas notas de los miembros y cargue mis modificaciones",
   "syncNow": "Sincronizar ahora",
+  "syncPausedSummary": "Notas guardadas en este dispositivo sin sincronizar: {permissionErrorCount}. Vuelve a intentarlo cuando puedas editar la capa original.",
   "syncStatusExplanation": "El estado de carga sólo se refiere a sus modificaciones; haga clic en \"Sincronizar\" para obtener las últimas notas de los miembros.",
   "syncWhenOnline": "Sin conexión, se puede sincronizar después de conectarse a Internet",
   "synchronizing": "Sincronizando…",

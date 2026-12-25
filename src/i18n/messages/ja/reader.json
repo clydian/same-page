@@ -460,6 +460,7 @@
   "syncFailed": "書き込みはこの端末に保存されています。一部の変更がサーバーに拒否されました。",
   "syncNotesDescription": "メンバーの最新の書き込みを取得し、自分の変更をアップロードします",
   "syncNow": "今すぐ同期",
+  "syncPausedSummary": "メモ{permissionErrorCount}件は端末に保存済みですが、まだ同期されていません。元のレイヤーを編集できるようになったら再試行してください。",
   "syncStatusExplanation": "アップロード状況は自分の変更を示します。「同期」でメンバーの最新の書き込みを取得します。",
   "syncWhenOnline": "オフライン · 接続後に同期",
   "synchronizing": "同期中…",

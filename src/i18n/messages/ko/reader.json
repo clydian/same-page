@@ -460,6 +460,7 @@
   "syncFailed": "메모는 이 기기에 저장되었습니다. 서버에서 일부 변경 사항을 거부했습니다.",
   "syncNotesDescription": "회원들로부터 최신 메모를 받고 내 수정 사항을 업로드하세요.",
   "syncNow": "지금 동기화",
+  "syncPausedSummary": "메모 {permissionErrorCount}개가 기기에 저장되었지만 아직 동기화되지 않았습니다. 원래 레이어를 다시 편집할 수 있을 때 재시도하세요.",
   "syncStatusExplanation": "업로드 상태는 수정 사항만 나타냅니다. 회원들의 최신 메모를 받으려면 \"동기화\"를 클릭하세요.",
   "syncWhenOnline": "오프라인, 인터넷 연결 후 동기화 가능",
   "synchronizing": "동기화 중…",

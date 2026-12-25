@@ -54,3 +54,26 @@
   max-height: calc(100% - var(--reader-entry-bottom) - var(--safe-top) - 80px);
   overflow-y: auto;
 }
+
+.annotation-conflicts[data-kind="paused"] {
+  text-wrap: balance;
+  width: min(22rem, calc(100% - 2rem));
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--reader-ink);
+  background: var(--reader-surface);
+  border-color: var(--reader-line);
+  box-shadow: var(--reader-shadow);
+}
+
+.annotation-conflicts[data-kind="paused"] button {
+  font-weight: 500;
+  color: inherit;
+  background: transparent;
+  border-color: transparent;
+}
+
+.annotation-conflicts[data-kind="paused"] button:is(:first-child, [data-hovered], [data-pressed]) {
+  background: var(--reader-selected);
+}

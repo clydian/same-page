@@ -460,6 +460,7 @@
   "syncFailed": "本机笔记已保存，云端未接受部分修改。",
   "syncNotesDescription": "获取成员最新笔记，并上传我的修改",
   "syncNow": "立即同步",
+  "syncPausedSummary": "{permissionErrorCount} 条笔记已存本机，暂未同步。原图层恢复编辑后再试。",
   "syncStatusExplanation": "上传状态仅指你的修改；点“同步”获取成员最新笔记。",
   "syncWhenOnline": "离线，联网后可同步",
   "synchronizing": "正在同步…",

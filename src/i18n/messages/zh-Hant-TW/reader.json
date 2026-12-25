@@ -460,6 +460,7 @@
   "syncFailed": "本機筆記已儲存，雲端未接受部分修改。",
   "syncNotesDescription": "取得會員最新筆記，並上傳我的修改",
   "syncNow": "立即同步",
+  "syncPausedSummary": "{permissionErrorCount} 則筆記已儲存在本機，尚未同步。等原圖層恢復編輯後再試。",
   "syncStatusExplanation": "上傳狀態僅指你的修改；點「同步」取得成員最新筆記。",
   "syncWhenOnline": "離線，連網後可同步",
   "synchronizing": "正在同步…",

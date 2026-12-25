@@ -460,6 +460,7 @@
   "syncFailed": "Les notes sont enregistrées sur cet appareil. Le serveur a refusé certaines modifications.",
   "syncNotesDescription": "Recevez les dernières notes des membres et téléchargez mes modifications",
   "syncNow": "Synchronisez maintenant",
+  "syncPausedSummary": "Annotations enregistrées sur cet appareil en attente de synchronisation : {permissionErrorCount}. Réessayez quand vous pourrez modifier le calque d’origine.",
   "syncStatusExplanation": "Le statut de téléchargement ne fait référence qu'à vos modifications ; cliquez sur \"Sync\" pour obtenir les dernières notes des membres.",
   "syncWhenOnline": "Hors ligne, peut être synchronisé après la connexion à Internet",
   "synchronizing": "Synchronisation…",

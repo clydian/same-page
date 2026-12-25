@@ -460,6 +460,7 @@
   "syncFailed": "Die Notizen sind auf diesem Gerät gespeichert. Der Server hat einige Änderungen abgelehnt.",
   "syncNotesDescription": "Erhalten Sie die neuesten Notizen von Mitgliedern und laden Sie meine Änderungen hoch",
   "syncNow": "Jetzt synchronisieren",
+  "syncPausedSummary": "Lokal gespeichert, noch nicht synchronisiert: {permissionErrorCount}. Versuche es erneut, sobald du die ursprüngliche Ebene wieder bearbeiten kannst.",
   "syncStatusExplanation": "Der Upload-Status bezieht sich nur auf Ihre Änderungen; Klicken Sie auf „Synchronisieren“, um die neuesten Notizen der Mitglieder zu erhalten.",
   "syncWhenOnline": "Offline, kann nach Verbindung mit dem Internet synchronisiert werden",
   "synchronizing": "Synchronisierung…",

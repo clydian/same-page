@@ -16,6 +16,7 @@ export type ReaderSyncStatusKind =
   | "quiet"
   | "draft"
   | "pending"
+  | "paused"
   | "syncing"
   | "unavailable"
   | "failed"
@@ -26,6 +27,7 @@ export interface ReaderSyncStatus {
   kind: ReaderSyncStatusKind;
   message: string | null;
   dismissible?: true;
+  summary?: string;
 }
 
 export function deriveReaderSyncStatus({
@@ -53,7 +55,11 @@ export function deriveReaderSyncStatus({
   if (!loaded) return { kind: "risk", message: t("annotationStateUnknown") };
   if (localOnly) return { kind: outcome === "failed" ? "failed" : "quiet", message: outcome === "failed" ? t("localActionFailed") : t("localPreviewNotesOnly") };
   if (conflictCount > 0) return { kind: "conflict", message: t("pendingConflicts", { conflictCount }) };
-  if (permissionErrorCount > 0) return { kind: "failed", message: t("syncBlockedByPermission", { permissionErrorCount }) };
+  if (permissionErrorCount > 0) return {
+    kind: "paused",
+    summary: t("syncPausedSummary", { permissionErrorCount }),
+    message: t("syncBlockedByPermission", { permissionErrorCount }),
+  };
   if (cloudAvailability === "denied") return { kind: "risk", message: t("cloudNotesAccessDenied") };
   if (outcome === "failed") return { kind: "failed", message: t("localActionFailed") };
   if (syncErrorCount > 0) return { kind: "failed", message: t("syncFailed"), dismissible: true };
