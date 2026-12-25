@@ -1,3 +1,4 @@
+import { observeSingingReview } from './singing-review-audio.mjs';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   const context = await browser.newContext({
     locale: 'zh-CN', viewport: { width: 430, height: 920 }, colorScheme: 'light', serviceWorkers: 'block',
   });
+  await context.addInitScript(observeSingingReview);
   await context.addInitScript(() => {
     const Worklet = AudioWorkletNode;
     window.AudioWorkletNode = class extends Worklet {
@@ -137,14 +139,16 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await expect(longHeads.and(run.locator('[aria-description]'))).toHaveCount(0);
   await expect(alto.and(run.locator('[aria-description]'))).toHaveCount(0);
   if (evidence) await page.screenshot({ path: join(evidence, 'result.png') });
-  const answer = await run.locator('audio').evaluate(async player => {
-    const wav = new DataView(await (await fetch(player.src)).arrayBuffer());
-    const sampleRate = wav.getUint32(24, true);
+  await page.waitForFunction(() => window.reviewStems);
+  const answer = await page.evaluate(() => {
+    const { piano } = window.reviewStems;
+    const samples = piano.getChannelData(0);
+    const sampleRate = piano.sampleRate;
     const peak = time => {
       let level = 0;
       const first = Math.round(time * sampleRate);
       for (let index = first; index < first + sampleRate / 10; index++) {
-        level = Math.max(level, Math.abs(wav.getInt16(44 + index * 2, true)));
+        level = Math.max(level, Math.abs(samples[index]));
       }
       return level;
     };
@@ -160,7 +164,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await expect(grade).toHaveText(/9[45]/);
   await resultSheet.getByText('自动调整延迟', { exact: true }).click();
   const publication = page.waitForResponse(response => response.url() === results && response.request().method() === 'POST');
-  await button('知道了').click();
+  await button('确认成绩').click();
   await expect(button('最佳成绩')).toBeFocused();
   await button('最佳成绩').click();
   const board = page.getByRole('dialog', { name: '最佳成绩', exact: true });
@@ -175,11 +179,13 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await expect(board.locator('[data-own=true]')).toHaveCount(1);
   await board.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(button('回听')).toBeEnabled();
+  await page.getByRole('button', { name: '练习设置', exact: true }).click();
   await scope.selectOption('part');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(sharp).toHaveAttribute('aria-description', /\+2[45]/);
   await expect(alto).toHaveCount(0);
   await sharp.click();
-  await expect(run.locator('.challenge-note-detail')).toHaveText(/G4.*\+2[45]/);
+  await expect(run.locator('.challenge-note-detail')).toHaveText(/G4.*偏高 2[45]/);
   await button('再试一次').click();
   const published = await publication;
   assert.equal(published.status(), 200, await published.text());
@@ -195,7 +201,7 @@ test('sight singing selects one part and reviews the actual sung line', { timeou
   await sing('extra');
   await expect(grade).toHaveText('100.00 分');
   await expect(resultSheet).toContainText('唱准 3 / 3 个音');
-  await button('知道了').click();
+  await button('确认成绩').click();
   await button('再试一次').click();
   await sing('long');
   await expect(grade).toHaveText('100.00 分');

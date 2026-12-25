@@ -27,6 +27,7 @@ try {
   await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   const path = "/choirs/" + choirId + "/scores/" + scoreId;
   const sent = [];
+  let attempts = 0;
   let revoked = false;
   let changeDuringSend = false;
   await page.route("**/assistant", async (route) => {
@@ -39,13 +40,14 @@ try {
       return route.fulfill({ status: 403, json: { category: "contextChanged" } });
     }
     sent.push(body);
-    if (body.question === "新草稿")
+    if (body.question === "新草稿" && ++attempts !== 2)
       return route.fulfill({
         json: {
+          componentError: attempts === 1 ? true : undefined,
           info: { source: "pdf", reason: "region" },
           answer: {
             basis: "visual",
-            blocks: [{ type: "Text", text: "从第二段开始" }],
+            blocks: [{ type: "Text", text: attempts === 1 ? "从第二段开始" : "从第三段开始" }],
             surfaces: [
               {
                 dataModel: { note: "" },
@@ -199,14 +201,24 @@ try {
   await dialog.getByLabel("想追问什么").fill("如何起拍");
   await dialog.getByText("填入追问").click();
   await expect(input).toHaveValue("如何起拍");
-  assert.equal(sent.length, 3);
+  // A failed retry must leave the usable answer and its edited control mounted.
+  await retry.click();
+  await expect(dialog.getByText("回答超时")).toBeVisible();
+  await expect(dialog.getByText("从第二段开始")).toBeVisible();
+  await expect(dialog.getByLabel("想追问什么")).toHaveValue("如何起拍");
+  await retry.click();
+  await expect(dialog.getByText("从第三段开始")).toBeVisible();
+  await expect(dialog.getByText("从第二段开始")).toHaveCount(0);
+  await expect(retry).toHaveCount(0);
+  await expect(dialog.getByLabel("想追问什么")).toHaveCount(1);
+  await expect(input).toHaveValue("如何起拍");
   await input.fill("取消授权");
   revoked = true;
   await input.press("Enter");
   await expect(dialog.getByText("无法访问此谱版或附件。")).toBeVisible();
   await expect(input).toHaveCount(0);
   await expect(image).toHaveCount(0);
-  assert.equal(sent.length, 3);
+  assert.equal(sent.length, 5);
   console.log(
     "Verified keyboard crop, original-image retry, draft preservation, Markdown recovery and denied access.",
   );

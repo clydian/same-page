@@ -431,6 +431,7 @@ assistantRoutes.post(
             row.file_name,
             input.data.protocol === 2,
             supportsCatalog,
+            supportsCatalog && c.req.header("X-Assistant-Feedback") === "1",
           );
           // Deployed v2 readers only decode two complete, numbered measures.
           if (input.data.protocol === 2 && result.info.source === "xml") {

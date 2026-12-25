@@ -26,13 +26,18 @@ export const scoreQuery = z.object({
   indexOnly: z.boolean().optional(),
 });
 export type ScoreQuery = z.infer<typeof scoreQuery>;
+const rangeControls = {
+  voices: z.array(z.string().max(26)).max(6),
+  widgets: z.array(z.enum(componentNames)).max(6),
+};
 export const sourceCall = z.strictObject({
+  earlier: z.array(z.strictObject({ query: scoreQuery, ...rangeControls })).max(12).optional(),
   surfaces,
   query: scoreQuery.optional(),
   round: z.number().int().min(1).max(5).optional(),
   scorePage: z.number().int().positive().max(10000).nullable().optional(),
-  voices: z.array(z.string().max(26)).max(6).optional(),
-  widgets: z.array(z.enum(componentNames)).max(6).optional(),
+  voices: rangeControls.voices.optional(),
+  widgets: rangeControls.widgets.optional(),
   steps: z.array(z.string().trim().min(1).max(100)).max(4).optional(),
   bars: scoreQuery.shape.bars,
   voice: z.string().max(26).nullable().optional(),
@@ -196,6 +201,8 @@ export const answer = z.strictObject({
 export type Answer = z.infer<typeof answer>;
 
 export const reply = z.strictObject({
+  componentError: z.literal(true).optional(),
+  excerpts: z.record(z.string().regex(/^\d+$/), z.array(passage).min(1)).optional(),
   checkpoint: checkpoint.optional(),
   quota: pointBalance.optional(),
   answer,

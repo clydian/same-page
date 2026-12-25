@@ -1,3 +1,4 @@
+import { recordPdfLoadEvidence } from './pdf-load-evidence.mjs';
 import { closePractice } from './practice-controls.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -192,7 +193,11 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   assert.equal((await viewer.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
     headers: { origin: fixture.origin }, data: { email: account.email, password: account.password },
   })).status(), 200);
+  const evidence = await recordPdfLoadEvidence(viewer);
   const readerView = await viewer.newPage();
+  readerView.on('response', response => {
+    if (new URL(response.url()).pathname.endsWith('/sync')) evidence.mark(`sync-${response.status()}`);
+  });
   await readerView.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
   await readerView.goto(library);
   await readerView.getByRole('button', { name: '本地链路测试 更多操作' }).click();
@@ -202,17 +207,24 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   const { attachments: rows } = await saved.json();
   const uploaded = rows.find(row => row.name === '合成新版本.musicxml');
   assert.equal((await context.request.delete(`${base}/${uploaded.id}?expectedRevision=1`)).status(), 204);
-  await readerView.goto(reader);
-  // This viewer opens the PDF cold. Document load can finish while the
-  // reader is still downloading the score and cannot paint a canvas yet.
-  await readerView.locator('.reader-shell').filter({ hasNot: readerView.locator('.reader-loading') }).waitFor();
-  await expect(readerView.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
+  const viewerPicker = readerView.getByRole('dialog', { name: '练习谱', exact: true });
+  // Keep the viewer's live session and stale library state across the deletion.
+  // A document reload here discards both the picker and the in-memory directory.
+  await readerView.keyboard.press('Escape');
+  await expect(viewerPicker).toHaveCount(0);
+  await readerView.getByRole('link', { name: '本地链路测试', exact: true }).click();
+  await expect(readerView).toHaveURL(reader);
+  try {
+    await readerView.locator('canvas[data-pdf-canvas-active]').first().waitFor({ state: 'visible' });
+  } catch (error) {
+    t.diagnostic(JSON.stringify(evidence.events));
+    throw error;
+  }
   const entry = readerView.getByRole('button', { name: '练习谱', exact: true });
   if (await readerView.locator('.reader-shell').getAttribute('data-chrome-visible') === null) {
     await readerView.locator('.page-reader__viewport').click();
   }
   await entry.click();
-  const viewerPicker = readerView.getByRole('dialog', { name: '练习谱', exact: true });
   await expect(viewerPicker.getByText(emptyMessage)).toBeVisible();
   await expect(viewerPicker.getByText('请联系有上传权限的成员添加 MusicXML 附件。')).toBeVisible();
   await expect(viewerPicker.getByRole('button', { name: '上传 MusicXML 附件' })).toHaveCount(0);

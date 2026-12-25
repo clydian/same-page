@@ -24,7 +24,7 @@ export function usePracticeResult(panelOpen: boolean) {
     sheet: !panelOpen && (view === 'sheet' || view === 'return'),
     returning: view === 'return',
     adjusting: view === 'adjust',
-    reviewing: view === 'review',
+    reviewing: view !== undefined && view !== 'adjust',
     complete: () => setView('sheet'),
     adjust: () => setView('adjust'),
     backToSheet: () => setView('return'),

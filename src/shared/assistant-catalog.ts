@@ -1,3 +1,6 @@
+import { Catalog } from "@a2ui/web_core/catalog";
+import { A2uiValidationError } from "@a2ui/web_core/errors";
+import { getComponentReferences, PayloadValidator } from "@a2ui/web_core/validation";
 import { z } from "zod";
 // The public barrel also initializes Lit (HTMLElement is absent in workerd).
 // Use the pinned SDK’s generated schemas until it exports a DOM-free entry.
@@ -13,7 +16,9 @@ const scalar = z.union([
   z.number().finite(),
   z.array(z.string().max(120)).max(20),
 ]);
-const names = BASIC_COMPONENTS.map((c) => c.name);
+export const assistantCatalog = new Catalog("urn:samepage:score-assistant:1", "1.0", BASIC_COMPONENTS, []);
+const validator = new PayloadValidator(assistantCatalog);
+const names = [...assistantCatalog.components.keys()];
 export const surfaceInput = z.strictObject({
   components: z
     .array(z.looseObject({ id: identifier, component: z.enum(names) }))
@@ -34,8 +39,14 @@ const draftAction = z.strictObject({
 
 // Narrow the published v1 schemas to local, typed fields and a bounded tree.
 // No templates, function calls, arbitrary URLs, shared subtrees or external events.
-export function validSurface({ components, dataModel = {} }: Surface) {
-  if (JSON.stringify([components, dataModel]).length > 12000) return false;
+export function surfaceIssue({ components, dataModel = {} }: Surface) {
+  let index = -1;
+  const issue = (code: "budget" | "tree" | "binding" | "schema" | "media" | "action", field?: string) => ({
+    code,
+    index: index < 0 ? undefined : index,
+    field,
+  });
+  if (JSON.stringify([components, dataModel]).length > 12000) return issue("budget");
   const children = new Map<string, string[]>();
   function safe(value: unknown, depth = 0): boolean {
     if (depth > 6) return false;
@@ -50,21 +61,40 @@ export function validSurface({ components, dataModel = {} }: Surface) {
         : !["call", "path", "catalogId"].includes(k) && identifier.safeParse(k).success && safe(v, depth + 1),
     );
   }
-  for (const { id, component, ...props } of components) {
-    const api = BASIC_COMPONENTS.find((c) => c.name === component);
-    if (!api || children.has(id) || !safe(props) || !api.schema.safeParse(props).success) return false;
-    if (Object.hasOwn(media, component) && props.url !== media[component as keyof typeof media]) return false;
-    if (props.posterUrl !== undefined || props.variant === "obscured") return false;
-    if (component === "Icon" && !icons.some((name) => name === props.name)) return false;
-    if (component === "Button" && !draftAction.safeParse(props.action).success) return false;
-    if (component === "DateTimeInput" && !props.enableDate && !props.enableTime) return false;
+  for (const node of components) {
+    const { id, component, ...props } = node;
+    index++;
+    if (children.has(id)) return issue("tree", "id");
+    if (!safe(props)) return issue("binding");
+    if (Object.hasOwn(media, component) && props.url !== media[component as keyof typeof media])
+      return issue("media", "url");
+    // The protocol also accepts envelope mixins. This reader only accepts component props.
+    if ("metadata" in props || "checks" in props || "accessibility" in props) return issue("schema");
+    try {
+      validator.validateComponent(node);
+    } catch (error) {
+      if (!(error instanceof A2uiValidationError)) throw error;
+      // Multiple issues have individual JSON Pointers. Never forward raw paths, values or messages.
+      const path = error.path ?? error.details?.[0]?.path;
+      const field = typeof path === "string" ? path.split("/")[1] : undefined;
+      const allowed = [
+        "child", "children", "tabs", "label", "value", "text", "action", "options",
+        "name", "trigger", "content", "url",
+      ];
+      return issue("schema", field && allowed.includes(field) ? field : undefined);
+    }
+    if (props.posterUrl !== undefined || props.variant === "obscured") return issue("schema");
+    if (component === "Icon" && !icons.some((name) => name === props.name)) return issue("schema");
+    if (component === "Button" && !draftAction.safeParse(props.action).success)
+      return issue("action", "action");
+    if (component === "DateTimeInput" && !props.enableDate && !props.enableTime) return issue("schema");
     if (
       component === "Slider" &&
       (Number(props.max) <= Number(props.min ?? 0) || Number(props.steps ?? 1) > 1000)
     )
-      return false;
+      return issue("schema");
     for (const [key, v] of Object.entries(props)) {
-      if (key === "value" && (!v || typeof v !== "object")) return false;
+      if (key === "value" && (!v || typeof v !== "object")) return issue("binding", "value");
       if (v && typeof v === "object" && "@path" in v) {
         const field = dataModel[String(v["@path"]).slice(1)];
         if (
@@ -77,16 +107,16 @@ export function validSurface({ components, dataModel = {} }: Surface) {
                   ? "number"
                   : "string")
         )
-          return false;
+          return issue("binding");
       }
     }
-    if (props.children && !Array.isArray(props.children)) return false;
-    const refs =
-      props.children ??
-      (props.tabs as { child: string }[] | undefined)?.map((t) => t.child) ??
-      (props.child ? [props.child] : props.trigger ? [props.trigger, props.content] : []);
-    if ((props.children || props.tabs) && !(refs as string[]).length) return false;
-    children.set(id, refs as string[]);
+    if (props.children && !Array.isArray(props.children)) return issue("schema");
+    const refs = Array.from(
+      getComponentReferences(node, assistantCatalog.componentRefMap),
+      ([child]) => child,
+    );
+    if ((props.children || props.tabs) && !refs.length) return issue("tree");
+    children.set(id, refs);
   }
   function visit(id: string, depth: number): boolean {
     const refs = children.get(id);
@@ -94,7 +124,8 @@ export function validSurface({ components, dataModel = {} }: Surface) {
     children.delete(id);
     return refs.every((ref) => visit(ref, depth + 1));
   }
-  return visit("root", 0) && !children.size;
+  index = -1;
+  if (!visit("root", 0) || children.size) return issue("tree");
 }
-export const surface = surfaceInput.refine(validSurface);
+export const surface = surfaceInput.refine((value) => !surfaceIssue(value));
 export const surfaces = z.array(surface).max(4).optional();

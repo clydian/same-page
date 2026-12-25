@@ -3,6 +3,7 @@ import type { assessNotes } from './pitch-feedback';
 
 export type NotationFeedback = {
   bar: number; beatIndex: number; visit: number; midi?: number | null;
+  sung?: number | null; unrecorded?: boolean;
   status: ReturnType<typeof assessNotes>[number]['status']; cents: number | null;
 };
 export type NotationResult = NotationFeedback & { continuation?: number[] };

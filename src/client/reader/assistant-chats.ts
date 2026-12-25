@@ -18,6 +18,7 @@ export type Turn = {
   scoreIssue?: "parse" | "invalid";
   question: string;
   answer?: Answer;
+  excerpts?: Record<string, Bars>;
   partial?: string;
   failed?:
     | "stopped"

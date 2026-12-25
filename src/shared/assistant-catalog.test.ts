@@ -59,6 +59,7 @@ test("reject external media, capabilities, invalid paths and non-tree references
     { id: "time", value: path("__proto__") },
     { id: "done", value: path("speed") },
     { id: "card", child: "root" },
+    { id: "card", metadata: {} },
     { id: "row", children: ["title", "title"] },
   ])
     expect(

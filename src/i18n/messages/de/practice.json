@@ -364,6 +364,16 @@
     "showBeatLines": "Taktlinien anzeigen",
     "play": "Aufnahme abspielen"
   },
+  "reviewPlayback": {
+    "resume": "Fortsetzen",
+    "rawTaps": "Keine gleichmäßige Verzögerung erkannt. Die ursprünglichen Anschläge wurden bewertet.",
+    "muted": "Stumm",
+    "confirm": "Punktzahl bestätigen",
+    "unrecorded": "Nicht aufgenommen",
+    "low": "{n} Cent zu tief",
+    "high": "{n} Cent zu hoch",
+    "noTaps": "Keine Schläge erkannt"
+  },
   "resultSheet": {
     "personalBest": "Persönliche Bestleistung",
     "sungNotes": "{matched} von {total} Tönen getroffen",
@@ -376,7 +386,7 @@
     "aligning": "Versatz für diesen Durchgang wird ermittelt…",
     "alignmentFailure": {
       "insufficientRhythmEvents": "weniger als 6 Notenansätze oder verwertbare Schläge",
-      "unclear": "die Schläge ließen sich nicht zuverlässig der Partitur zuordnen",
+      "unclear": "Keine gleichmäßige Verzögerung erkannt. Die aktuellen Einstellungen wurden für die Bewertung verwendet.",
       "outOfRange": "der geschätzte Versatz liegt außerhalb des Einstellbereichs",
       "insufficientPitch": "zu wenig erkennbare Gesangstonhöhe in der Aufnahme",
       "noPitchMatch": "die gesungenen Töne ließen sich nicht der Partitur zuordnen",
@@ -401,6 +411,10 @@
     "space": "Leertaste",
     "start": "Rhythmus starten",
     "result": "{hits} von {total} im Takt",
+    "mark": {
+      "early": "Früh",
+      "late": "Spät"
+    },
     "early": "Zu früh",
     "late": "Zu spät",
     "missed": "Verpasst",
@@ -411,11 +425,7 @@
     "delayAuto": "Automatisch",
     "delayFixed": "Fester Ausgleich",
     "delayAutoHelp": "Schätzt den Anschlagversatz nach jedem Versuch. Bei unsicherem Ergebnis gilt der gespeicherte Ausgleich.",
-    "autoAligned": "Automatisch ausgerichtet",
-    "restoreAuto": "Automatische Ausrichtung wiederherstellen",
     "adjustReplayAlignment": "Wiedergabe ausrichten",
-    "closeReplayAdjustment": "Anpassung schließen",
-    "shiftReviewOnly": "Manuelles Verschieben gilt nur für die Auswertung",
     "shiftEarlier": "Früher",
     "shiftLater": "Später",
     "milliseconds": "{ms} ms",
@@ -434,7 +444,6 @@
         "description": "Volle Punkte für jeden Zielschlag, ohne zusätzliche Schläge. Sogar das Metronom macht sich Notizen."
       }
     },
-    "rankSubmitted": "Ergebnis automatisch eingereicht. Die Rangliste zeigt dein bestes Ergebnis für diese Stimme.",
     "rankZero": "Dieser Versuch hat 0 Punkte und dient nur zur Auswertung.",
     "track": "Zeitachse für Vorlage und Anschläge",
     "scoreLane": "Vorlage",
@@ -622,11 +631,6 @@
     "review": "Auswertung",
     "sustainedTonic": "Gehaltene Tonika",
     "dismissAudioHint": "Kopfhörerhinweis schließen",
-    "stopReplay": "Wiedergabe stoppen",
-    "matchedNotes": "{matched}/{total} Töne richtig",
-    "allNotesMatched": "Alle Töne richtig",
-    "allNotesInWrittenOctave": "Alle Töne in der notierten Oktave richtig",
-    "intonationScore": "Intonation · {score}",
     "bestResults": "Bestleistungen",
     "resultVersionFilter": "Aufgabenversion",
     "allVersions": "Alle Versionen",
@@ -648,9 +652,6 @@
     "latency": {
       "title": "Stimme ausrichten",
       "listen": "Abspielen",
-      "problem": "Verzögerung bemerkt?",
-      "adjust": "Verzögerung anpassen",
-      "done": "Fertig",
       "help": "Erhöhe den Ausgleich, wenn deine Stimme zu spät klingt. Verringere ihn, wenn sie zu früh klingt. Bleib beim Test leise, damit das Mikrofon die Testtöne hört.",
       "autoAlign": "Nach jeder Aufnahme automatisch ausrichten",
       "autoHelp": "Die Intonationsbewertung vergleicht eine begrenzte Auswahl an Versatzwerten und findet meist einen passenden Wert. Die automatische und manuelle Anpassung in der Auswertung gilt nur für die aktuelle Aufnahme.",
