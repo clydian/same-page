@@ -1,3 +1,6 @@
+import { Catalog } from "@a2ui/web_core/catalog";
+import { A2uiValidationError } from "@a2ui/web_core/errors";
+import { getComponentReferences, PayloadValidator } from "@a2ui/web_core/validation";
 import { z } from "zod";
 // The public barrel also initializes Lit (HTMLElement is absent in workerd).
 // Use the pinned SDK’s generated schemas until it exports a DOM-free entry.
@@ -13,7 +16,9 @@ const scalar = z.union([
   z.number().finite(),
   z.array(z.string().max(120)).max(20),
 ]);
-const names = BASIC_COMPONENTS.map((c) => c.name);
+export const assistantCatalog = new Catalog("urn:samepage:score-assistant:1", "1.0", BASIC_COMPONENTS, []);
+const validator = new PayloadValidator(assistantCatalog);
+const names = [...assistantCatalog.components.keys()];
 export const surfaceInput = z.strictObject({
   components: z
     .array(z.looseObject({ id: identifier, component: z.enum(names) }))
@@ -56,36 +61,27 @@ export function surfaceIssue({ components, dataModel = {} }: Surface) {
         : !["call", "path", "catalogId"].includes(k) && identifier.safeParse(k).success && safe(v, depth + 1),
     );
   }
-  for (const { id, component, ...props } of components) {
+  for (const node of components) {
+    const { id, component, ...props } = node;
     index++;
     if (children.has(id)) return issue("tree", "id");
     if (!safe(props)) return issue("binding");
     if (Object.hasOwn(media, component) && props.url !== media[component as keyof typeof media])
       return issue("media", "url");
-    const api = BASIC_COMPONENTS.find((c) => c.name === component);
-    const parsed = api?.schema.safeParse(props);
-    if (!parsed?.success) {
-      // Never echo arbitrary keys, ids, values or provider error messages.
-      const field = parsed?.error.issues[0]?.path[0];
-      return issue(
-        "schema",
-        typeof field === "string" &&
-          [
-            "child",
-            "children",
-            "tabs",
-            "label",
-            "value",
-            "text",
-            "action",
-            "options",
-            "name",
-            "trigger",
-            "content",
-          ].includes(field)
-          ? field
-          : undefined,
-      );
+    // The protocol also accepts envelope mixins. This reader only accepts component props.
+    if ("metadata" in props || "checks" in props || "accessibility" in props) return issue("schema");
+    try {
+      validator.validateComponent(node);
+    } catch (error) {
+      if (!(error instanceof A2uiValidationError)) throw error;
+      // Multiple issues have individual JSON Pointers. Never forward raw paths, values or messages.
+      const path = error.path ?? error.details?.[0]?.path;
+      const field = typeof path === "string" ? path.split("/")[1] : undefined;
+      const allowed = [
+        "child", "children", "tabs", "label", "value", "text", "action", "options",
+        "name", "trigger", "content", "url",
+      ];
+      return issue("schema", field && allowed.includes(field) ? field : undefined);
     }
     if (props.posterUrl !== undefined || props.variant === "obscured") return issue("schema");
     if (component === "Icon" && !icons.some((name) => name === props.name)) return issue("schema");
@@ -115,12 +111,12 @@ export function surfaceIssue({ components, dataModel = {} }: Surface) {
       }
     }
     if (props.children && !Array.isArray(props.children)) return issue("schema");
-    const refs =
-      props.children ??
-      (props.tabs as { child: string }[] | undefined)?.map((t) => t.child) ??
-      (props.child ? [props.child] : props.trigger ? [props.trigger, props.content] : []);
-    if ((props.children || props.tabs) && !(refs as string[]).length) return issue("tree");
-    children.set(id, refs as string[]);
+    const refs = Array.from(
+      getComponentReferences(node, assistantCatalog.componentRefMap),
+      ([child]) => child,
+    );
+    if ((props.children || props.tabs) && !refs.length) return issue("tree");
+    children.set(id, refs);
   }
   function visit(id: string, depth: number): boolean {
     const refs = children.get(id);
