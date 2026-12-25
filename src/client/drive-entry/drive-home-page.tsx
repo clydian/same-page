@@ -1,4 +1,4 @@
-import { ChevronDown, Megaphone } from "lucide-react";
+import { Megaphone } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -19,11 +19,7 @@ export default function DriveHomePage() {
   // Keep announcements and navigation usable while loading the drive switcher.
   return <div key={choirId} className="app-page drive-home-page" data-no-native-selection>
     <Suspense fallback={<header className="drive-header" aria-busy="true">
-      <div className="drive-context-row">
-        <h1 aria-hidden={!previewName}>
-          <span className="drive-switch-trigger"><span>{previewName}</span><ChevronDown size={17} aria-hidden="true" /></span>
-        </h1>
-      </div>
+      <h1 aria-hidden={!previewName}>{previewName}</h1>
     </header>}>
       <DriveHomeHeader key={identity.localUserId ?? undefined} choirId={choirId} identity={identity} previewName={previewName} />
     </Suspense>
