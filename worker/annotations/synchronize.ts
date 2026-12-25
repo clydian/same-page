@@ -16,7 +16,7 @@ export interface PushResult {
 }
 
 // One row per distinct layer, evaluated inside the same D1 transaction as writes.
-const inputCte = `WITH input AS (SELECT value AS op FROM json_each(?)),
+const inputCte = (privateCopy: boolean) => `WITH input AS (SELECT value AS op FROM json_each(?)),
   scope AS (SELECT ? AS choir, ? AS score, ? AS actor),
   permission AS MATERIALIZED (
     SELECT l.id, l.kind, l.owner_user_id,
@@ -29,7 +29,8 @@ const inputCte = `WITH input AS (SELECT value AS op FROM json_each(?)),
     JOIN scores s ON s.id = scope.score AND s.choir_id = c.id AND s.trashed_at IS NULL
     LEFT JOIN memberships m ON m.user_id = scope.actor AND m.choir_id = c.id AND m.status = 'active'
     LEFT JOIN effective_shared_layer_permissions g ON g.choir_id = c.id AND g.membership_id = m.id AND g.slot = l.default_slot
-    WHERE l.deleted_at IS NULL AND l.choir_id = c.id AND l.score_id = s.id
+    WHERE l.deleted_at IS NULL ${privateCopy ? "AND l.kind = 'personal' AND l.sharing = 0" : ""}
+      AND l.choir_id = c.id AND l.score_id = s.id
       AND l.id IN (SELECT json_extract(op, '$.layerId') FROM input UNION SELECT json_extract(op, '$.sourceLayerId') FROM input)
       AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = scope.actor)
   )`;
@@ -42,7 +43,8 @@ const identity = `o.choir_id = scope.choir AND o.score_id = scope.score AND o.ac
 // Reserve headroom below D1's 2,000,000-byte string limit, after JSON escaping.
 const maxInputBytes = 1_900_000;
 
-export async function synchronizeOperations(db: D1Database, scope: Scope, operations: Operation[]): Promise<PushResult[]> {
+export async function synchronizeOperations(db: D1Database, scope: Scope, operations: Operation[], privateCopy = false): Promise<PushResult[]> {
+  const cte = inputCte(privateCopy);
   const prepared = await Promise.all(operations.map(async op => {
     const payloadJson = op.payload === null ? null : JSON.stringify(op.payload);
     const hash = await sha256(`${op.type}:${payloadJson ?? ""}`);
@@ -70,7 +72,7 @@ export async function synchronizeOperations(db: D1Database, scope: Scope, operat
   if (wave.length) waves.push(`[${wave.join(",")}]`);
   const statements: D1PreparedStatement[] = [];
   for (const json of waves) {
-    const query = (sql: string) => db.prepare(`${inputCte} ${sql}`).bind(json, scope.choirId, scope.scoreId, scope.userId);
+    const query = (sql: string) => db.prepare(`${cte} ${sql}`).bind(json, scope.choirId, scope.scoreId, scope.userId);
     statements.push(
       query(`INSERT OR IGNORE INTO annotation_sync_operations
         (op_id, choir_id, score_id, layer_id, annotation_id, actor_user_id, base_version, operation_type, payload_json, payload_hash, status, created_at, source_layer_id)

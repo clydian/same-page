@@ -20,10 +20,11 @@ type Props = {
 export function PausedNotesDialog({ workspace, notes, layers, online, onClose, onLater, onManage }: Props) {
   const t = useMessages("reader");
   const targets = layers.filter(privateTarget);
-  const [target, setTarget] = useState(targets[0]?.id);
+  const [selected, setTarget] = useState<string>();
+  const target = targets.find(layer => layer.id === selected)?.id ?? targets[0]?.id;
   const [discarding, setDiscarding] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"layerRefreshed" | "resolveConflictFailed">();
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => active.current?.abort(), []);
   const copyable = notes.filter(note => note.payload && !note.deleted);
@@ -33,13 +34,13 @@ export function PausedNotesDialog({ workspace, notes, layers, online, onClose, o
     const controller = new AbortController();
     active.current = controller;
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
       await resolvePausedNotes(workspace, destination ? copyable : notes, destination,
         AbortSignal.any([controller.signal, AbortSignal.timeout(60_000)]));
       if (!controller.signal.aborted) onClose();
-    } catch {
-      if (!controller.signal.aborted) setFailed(true);
+    } catch (error) {
+      if (!controller.signal.aborted) setFailed(error instanceof Error && error.message === "private_layer_unavailable" ? "layerRefreshed" : "resolveConflictFailed");
     } finally {
       active.current = null;
       setBusy(false);
@@ -77,7 +78,7 @@ export function PausedNotesDialog({ workspace, notes, layers, online, onClose, o
         </>}
         {!online && <p role="status">{t("syncWhenOnline")}</p>}
         {busy && <p role="status">{t("processing")}</p>}
-        {failed && <p role="alert">{t("resolveConflictFailed")}</p>}
+        {failed && <p role="alert">{t(failed)}</p>}
       </Dialog>
     </Modal>
   </ModalOverlay>;

@@ -74,7 +74,7 @@ export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: A
     const ids = new Set(layers.map(layer => layer.id));
     const editable = new Set(layers.filter(layer => layer.canEdit).map(layer => layer.id));
     await localDatabase.annotations.where("scopeKey").equals(workspace.scopeKey)
-      .filter(annotation => annotation.syncErrorCode === "permission_denied" && editable.has(annotation.layerId))
+      .filter(annotation => !annotation.privateCopyId && annotation.syncErrorCode === "permission_denied" && editable.has(annotation.layerId))
       .modify({ state: "pending", syncErrorCode: null });
     if (layers.some(layer => !previous.some(entry => entry.id === layer.id))) {
       await localDatabase.annotationSyncCursors.delete(workspace.scopeKey);
@@ -212,6 +212,8 @@ export async function saveAnnotationDraft(
         baseVersion: existing?.version ?? 0,
         deleted: deleting,
         payload: input.payload,
+        // Editing an unresolved private draft after a re-grant creates new private content.
+        privateCopyId: existing?.privateCopyId && crypto.randomUUID(),
         state: existing?.state === "sync-error" ? "sync-error" : "draft",
         lastOpId: null,
         syncErrorCode: existing?.syncErrorCode ?? null,
@@ -270,7 +272,7 @@ export async function cleanupUncreatedDeleteConflicts(
   );
 }
 
-export async function queueScoreDrafts(workspace: LocalWorkspace, only?: ReadonlySet<string>) {
+export async function queueScoreDrafts(workspace: LocalWorkspace) {
   await assertLocalWorkspaceActive(workspace);
   if (!workspace.ownerKey.startsWith("user:")) return 0;
   return localDatabase.transaction(
@@ -286,7 +288,7 @@ export async function queueScoreDrafts(workspace: LocalWorkspace, only?: Readonl
         .toArray();
       let queued = 0;
       for (const draft of drafts) {
-        if (only && !only.has(draft.id)) continue;
+        if (draft.privateCopyId) continue;
         const relatedOperations = await localDatabase.annotationOutbox
           .where("[scopeKey+annotationId]")
           .equals([workspace.scopeKey, draft.id])
@@ -594,6 +596,7 @@ export async function retryScoreSyncErrors(workspace: LocalWorkspace) {
       const errors = await localDatabase.annotations
         .where("[scopeKey+state]")
         .equals([workspace.scopeKey, "sync-error"])
+        .filter(note => !note.privateCopyId)
         .toArray();
       await localDatabase.annotations.bulkUpdate(
         errors.map((annotation) => ({
@@ -782,7 +785,7 @@ export async function restoreOfflineAnnotationSnapshot(
           if (annotation.scopeKey !== workspace.scopeKey || annotation.ownerKey !== workspace.ownerKey) continue;
           // Snapshots do not contain outbox/conflict rows. Restore unsynced intent as
           // a draft, never orphan pending/conflict metadata from an older snapshot.
-          await localDatabase.annotations.put(annotation.state === "synced" ? annotation : {
+          await localDatabase.annotations.put(annotation.state === "synced" || annotation.privateCopyId ? annotation : {
             ...annotation, state: "draft", lastOpId: null, syncErrorCode: null,
           });
         }

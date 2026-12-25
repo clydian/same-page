@@ -174,10 +174,24 @@ test("annotation commands retain offline and in-flight edits with real Worker/D1
   await expect(notice).toContainText("暂未同步，已存本机");
   await expect(notice.getByRole("button", { name: "反馈问题" })).toHaveCount(0);
   await notice.getByRole("button", { name: "处理", exact: true }).click();
-  await page.getByRole("button", { name: /转存为个人笔记/ }).click();
+  // Drop the real receipt after commit. A fresh reader must reconcile the same copy.
+  await page.route("**/annotations/private-copy", async route => {
+    await route.fetch();
+    await route.abort();
+  }, { times: 1 });
+  const transfer = page.getByRole("button", { name: /转存为个人笔记/ });
+  await transfer.click();
+  await expect(page.locator(".paused-notes-modal [role=alert]")).toBeVisible();
+  const copies = async () => (await readCloud()).filter(o => o.payload?.text === "blocked again");
+  const committed = await copies();
+  assert.equal(committed.length, 1);
+  assert.equal(committed[0].layerId, personalId);
+  await page.reload();
+  await notice.getByRole("button", { name: "处理", exact: true }).click();
+  await transfer.click();
+  await expect(page.locator(".paused-notes-modal")).toHaveCount(0);
   await expect(notice).toHaveCount(0);
-  await expect.poll(async () => (await readCloud()).find(o => o.payload?.text === "blocked again")?.layerId,
-    { timeout: 15_000 }).toBe(personalId);
+  assert.deepEqual(await copies(), committed);
   } catch (error) { console.error(error); throw error; }
 
 });
