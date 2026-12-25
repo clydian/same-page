@@ -332,11 +332,12 @@
   "advancedSettings": "Configuración avanzada",
   "practiceTrial": "Aún en desarrollo · Pruébalo",
   "musicTools": "Herramientas musicales",
+  "pasteLinkAction": "Pegar enlace",
   "openLink": "Abrir enlace de ejercicio",
   "pasteLink": "Pega un enlace de ejercicio de lectura cantada o ritmo",
   "invalidLink": "No se encontró un enlace válido de ejercicio de Same Page. Verifica el enlace e inténtalo de nuevo.",
   "openExercise": "Abrir ejercicio",
-  "openInApp": "¿Ya instalaste Same Page? Copia el enlace y pégalo en Herramientas → Abrir enlace de ejercicio.",
+  "openInApp": "¿Ya instalaste Same Page? Copia el enlace y pégalo en Herramientas → Pegar enlace.",
   "sightPractice": "Práctica de lectura cantada",
   "rhythmPractice": "Práctica de ritmo",
   "pitchMode": {

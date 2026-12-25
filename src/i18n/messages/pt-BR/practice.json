@@ -332,11 +332,12 @@
   "advancedSettings": "Configurações avançadas",
   "practiceTrial": "Em ajustes · Experimente",
   "musicTools": "Ferramentas musicais",
+  "pasteLinkAction": "Colar link",
   "openLink": "Abrir link de exercício",
   "pasteLink": "Cole o link de um exercício de solfejo ou ritmo",
   "invalidLink": "Nenhum link válido de exercício do Same Page encontrado. Confira o link e tente de novo.",
   "openExercise": "Abrir exercício",
-  "openInApp": "Já instalou o Same Page? Copie o link e cole em Ferramentas → Abrir link de exercício.",
+  "openInApp": "Já instalou o Same Page? Copie o link e cole em Ferramentas → Colar link.",
   "sightPractice": "Prática de solfejo",
   "rhythmPractice": "Prática rítmica",
   "pitchMode": {

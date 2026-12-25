@@ -48,7 +48,7 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
         <div className="workspace-group-heading">
           <h2>{practice(showPractice ? "practice" : "musicTools")}</h2>
           <button type="button" className="text-button" onClick={() => setShare("paste")}>
-            <Link2 size={18} aria-hidden="true" />{practice("openLink")}
+            <Link2 size={16} aria-hidden="true" />{practice("pasteLinkAction")}
           </button>
         </div>
         {showPractice && <>

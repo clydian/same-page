@@ -332,11 +332,12 @@
   "advancedSettings": "Advanced settings",
   "practiceTrial": "Still refining · Try it now",
   "musicTools": "Music tools",
+  "pasteLinkAction": "Paste link",
   "openLink": "Open exercise link",
   "pasteLink": "Paste a sight-singing or rhythm exercise link",
   "invalidLink": "No valid Same Page exercise link found. Check the link and try again.",
   "openExercise": "Open exercise",
-  "openInApp": "Already installed Same Page? Copy the link and paste it in Tools → Open exercise link.",
+  "openInApp": "Already installed Same Page? Copy the link and paste it in Tools → Paste link.",
   "sightPractice": "Sight-singing practice",
   "rhythmPractice": "Rhythm practice",
   "pitchMode": {

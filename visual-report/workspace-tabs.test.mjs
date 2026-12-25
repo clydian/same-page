@@ -91,7 +91,7 @@ for (const [name, engine, viewport] of [
   await expect(rhythm).toHaveAttribute("href", "/app" + primary + "/rhythm");
   const groups = page.locator(".workspace-tools");
   await expect(groups).toHaveCount(2);
-  const openLink = page.getByRole("button", { name: "打开题目链接", exact: true });
+  const openLink = page.getByRole("button", { name: "粘贴链接", exact: true });
   const pitch = page.getByRole("link", { name: "音高仪", exact: true });
   const metronome = page.getByRole("link", { name: "节拍器", exact: true });
   await expect(metronome).toHaveAttribute("href", "/app" + primary + "/tools/metronome");

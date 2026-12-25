@@ -332,11 +332,12 @@
   "advancedSettings": "进阶设置",
   "practiceTrial": "开发未完 · 练习先行",
   "musicTools": "音乐工具",
+  "pasteLinkAction": "粘贴链接",
   "openLink": "打开题目链接",
   "pasteLink": "粘贴视唱或节奏练习链接",
   "invalidLink": "未识别到有效的合谱题目链接，请检查后重试。",
   "openExercise": "打开题目",
-  "openInApp": "已安装合谱？复制链接后，在合谱「工具 → 打开题目链接」中粘贴。",
+  "openInApp": "已安装合谱？复制链接后，打开合谱，点「工具 → 粘贴链接」。",
   "sightPractice": "视唱练习",
   "rhythmPractice": "节奏练习",
   "pitchMode": {
