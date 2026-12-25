@@ -74,9 +74,16 @@
 /* Drive scope, file controls, and personal actions have separate entry points. */
 .drive-header { display: grid; gap: .65rem; padding-block: .75rem; }
 .drive-context-row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
-.drive-context-row > h1 { min-width: 0; flex: 1; margin: 0; font-size: 1.2rem; line-height: 1.5; }
+.drive-home-page .drive-header h1 { min-width: 0; flex: 1; margin: 0; font-size: 1.2rem; line-height: 1.5; }
 .drive-switch-trigger { display: flex; align-items: center; gap: .5rem; min-width: 0; max-width: 100%; min-height: 44px; padding: .3rem .4rem; border: 0; border-radius: .5rem; background: transparent; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .drive-switch-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drive-switch-trigger > span:empty, .drive-header[aria-busy] > h1:empty::before { content: ""; display: block; width: 6em; height: .8em; border-radius: .25rem; background: var(--line); }
+.drive-header[aria-busy] > h1 {
+  /* Leave room for the settings button, chevron and both gaps before they mount. */
+  min-height: 44px; align-content: center; padding: .3rem .4rem;
+  margin-inline-end: calc(44px + 17px + 1rem);
+  font-weight: 600; letter-spacing: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .drive-switch-trigger > svg { flex-shrink: 0; color: var(--muted); }
 .drive-switch-trigger[data-focus-visible], .drive-settings-entry[data-focus-visible] { outline: 2px solid var(--brand); outline-offset: 2px; }
 .drive-settings-entry.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 44px; min-width: 44px; height: 44px; background: transparent; color: var(--muted); text-decoration: none; }
@@ -143,7 +150,7 @@
 .pull-refresh-status > * { flex-shrink: 0; }
 .pull-refresh-status[data-refreshing] > svg { animation: library-refresh-spin .8s linear infinite; }
 @keyframes library-refresh-spin { to { transform: rotate(360deg); } }
-@media (max-width: 680px) { .drive-context-row > h1 { font-size: 1.1rem; } }
+@media (max-width: 680px) { .drive-home-page .drive-header h1 { font-size: 1.1rem; } }
 @media (prefers-reduced-motion: reduce) { .pull-refresh-status[data-refreshing] > svg { animation: none; } }
 
 .drive-settings-control { position: relative; display: inline-flex; }

@@ -9,7 +9,9 @@ import { DriveSwitcher } from "../score-library/drive-switcher";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
 import { useWorkspaceDriveAccess } from "../score-library/use-drive-library";
 
-export default function DriveHomeHeader({ choirId, identity }: { choirId: string; identity: ApplicationIdentity }) {
+export default function DriveHomeHeader({ choirId, identity, previewName }: {
+  choirId: string; identity: ApplicationIdentity; previewName?: string;
+}) {
   const t = useMessages("library");
   const settingsHint = useId();
   const { search } = useLocation();
@@ -17,19 +19,22 @@ export default function DriveHomeHeader({ choirId, identity }: { choirId: string
   const drive = `/choirs/${encodeURIComponent(choirId)}`;
   const online = useNetworkStatus();
   const { localUserId, authenticatedUserId, onlineState, restoring } = identity;
-  const access = useWorkspaceDriveAccess(choirId, identity);
-  useRememberOpenedDrive(localUserId, choirId, access);
+  const current = useWorkspaceDriveAccess(choirId, identity);
+  useRememberOpenedDrive(localUserId, choirId, current);
 
-  const opened = access.kind === "opened" && !access.retained ? access : null;
+  // A remembered account can open an empty local shell before the session resolves.
+  const access = current.kind === "opened" && current.placeholder && onlineState === "checking" ? null : current;
+  const opened = access?.kind === "opened" && !access.retained ? access : null;
   const localOnly = !online || Boolean(opened?.local) || (!authenticatedUserId && onlineState !== "signed-out");
-  const loading = restoring || access.kind === "loading";
-  const choirName = ("choir" in access ? access.choir?.name : undefined) ?? t("drive");
+  const loading = restoring || !access || access.kind === "loading";
+  const choirName = !access || access.kind === "loading" ? access?.choir?.name ?? previewName
+    : "choir" in access ? access.choir.name : t("drive");
 
   return <>
     <ConnectionHelp />
     <header className="drive-header">
       <div className="drive-context-row">
-        <h1 aria-label={choirName}>
+        <h1 aria-label={choirName ?? t("driveSwitcherSwitchCloudDisk")}>
           <DriveSwitcher choirId={choirId} choirName={choirName} identity={identity} localOnly={localOnly} loading={loading} />
         </h1>
         {opened && <span className="drive-settings-control">

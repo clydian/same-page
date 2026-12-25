@@ -3,7 +3,10 @@ import { lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { useApplicationIdentity } from "../auth/application-identity";
+import { useLocalDriveInfo } from "../drives/use-local-drive-info";
 import { BottomNavigation } from "../components/bottom-navigation";
+import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
+import "../score-library/library-ux.css";
 import "./drive-entry.css";
 
 const DriveHomeHeader = lazy(() => import("./drive-home-header"));
@@ -13,10 +16,15 @@ export default function DriveHomePage() {
   const identity = useApplicationIdentity();
   const t = useMessages("library");
   const common = useMessages("common");
+  const cachedName = identity.restoring ? undefined : cachedDriveName(driveCacheOwnerKey(identity.localUserId, choirId), choirId);
+  const local = useLocalDriveInfo(cachedName ? null : identity.localUserId, choirId);
+  const previewName = cachedName ?? local?.name;
   // Keep announcements and navigation usable while loading the drive switcher.
   return <div key={choirId} className="app-page drive-home-page" data-no-native-selection>
-    <Suspense fallback={<header className="drive-header"><h1>{t("drive")}</h1></header>}>
-      <DriveHomeHeader key={identity.localUserId ?? undefined} choirId={choirId} identity={identity} />
+    <Suspense fallback={<header className="drive-header" aria-busy="true">
+      <h1 aria-hidden={!previewName}>{previewName}</h1>
+    </header>}>
+      <DriveHomeHeader key={identity.localUserId ?? undefined} choirId={choirId} identity={identity} previewName={previewName} />
     </Suspense>
     <main className="page-shell drive-home-main" aria-label={common("home")}>
       <section className="drive-home-announcement">
