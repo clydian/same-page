@@ -473,10 +473,11 @@ export class DriveLibrary {
     }
     // A missing row is not a known empty directory during a first online visit.
     if (!directory && this.authenticated) return null;
-    return { kind: "opened", local: true, isMember: false,
+    const choir = directory?.choir ?? readDriveSummary(this.ownerKey, this.choirId);
+    return { kind: "opened", local: true, isMember: false, placeholder: !choir,
       rememberedMembership: directory?.membership ?? false,
       managementVisible: hasManagement(directory?.capabilities ?? noCapabilities()), rememberedCapabilities: directory?.capabilities,
-      choir: directory?.choir ?? readDriveSummary(this.ownerKey, this.choirId) ?? { id: this.choirId, name: t("drive"), guestAdmissionMode: "invite" },
+      choir: choir ?? { id: this.choirId, name: t("drive"), guestAdmissionMode: "invite" },
       result: { scores: directory?.scores ?? [], storage: directory?.storage ?? { usedBytes: 0, limitBytes: 1 }, permissions: { capabilities: noCapabilities() } },
     };
   }

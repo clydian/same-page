@@ -7,7 +7,7 @@ import type { ScoreFileChange } from "./score-file-change";
 
 export type DriveLibraryAccess =
   | { kind: "loading"; choir?: ChoirSummary }
-  | { kind: "opened"; choir: ChoirSummary; result: ScoreListResponse; isMember: boolean; local?: boolean; retained?: boolean; rememberedMembership?: boolean; managementVisible?: boolean; rememberedCapabilities?: DriveCapabilities }
+  | { kind: "opened"; choir: ChoirSummary; result: ScoreListResponse; isMember: boolean; local?: boolean; placeholder?: boolean; retained?: boolean; rememberedMembership?: boolean; managementVisible?: boolean; rememberedCapabilities?: DriveCapabilities }
   | { kind: "join-required"; choir: ChoirSummary }
   | { kind: "denied"; admissionBlocked?: boolean }
   | { kind: "not-found" }

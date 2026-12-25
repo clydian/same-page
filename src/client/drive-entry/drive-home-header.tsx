@@ -19,13 +19,15 @@ export default function DriveHomeHeader({ choirId, identity, previewName }: {
   const drive = `/choirs/${encodeURIComponent(choirId)}`;
   const online = useNetworkStatus();
   const { localUserId, authenticatedUserId, onlineState, restoring } = identity;
-  const access = useWorkspaceDriveAccess(choirId, identity);
-  useRememberOpenedDrive(localUserId, choirId, access);
+  const current = useWorkspaceDriveAccess(choirId, identity);
+  useRememberOpenedDrive(localUserId, choirId, current);
 
-  const opened = access.kind === "opened" && !access.retained ? access : null;
+  // A remembered account can open an empty local shell before the session resolves.
+  const access = current.kind === "opened" && current.placeholder && onlineState === "checking" ? null : current;
+  const opened = access?.kind === "opened" && !access.retained ? access : null;
   const localOnly = !online || Boolean(opened?.local) || (!authenticatedUserId && onlineState !== "signed-out");
-  const loading = restoring || access.kind === "loading";
-  const choirName = access.kind === "loading" ? access.choir?.name ?? previewName
+  const loading = restoring || !access || access.kind === "loading";
+  const choirName = !access || access.kind === "loading" ? access?.choir?.name ?? previewName
     : "choir" in access ? access.choir.name : t("drive");
 
   return <>
