@@ -50,6 +50,11 @@ test("Tools opens the music glossary on its first offline visit", { timeout: 90_
   await expect(search).toHaveValue("rall. al Fine");
   await expect(titles).toHaveText(["Fine", "rallentando"]);
 
+  await search.fill("A");
+  await expect(titles.first()).toHaveText("alto");
+  await expect(titles.filter({ hasText: /^ad libitum$/ })).toHaveCount(1);
+  await expect(titles.filter({ hasText: /^[^a]/i })).toHaveCount(0);
+
   for (const [query, expected] of [
     ["  Rit. ", ["ritardando", "ritenuto"]],
     ["riten", ["ritenuto"]],
@@ -67,7 +72,12 @@ test("Tools opens the music glossary on its first offline visit", { timeout: 90_
     ["A little legato", ["legato", "poco"]],
     ["Poco a poco cresc.", ["crescendo", "poco a poco"]],
     ["un poco accel. e cresc.", ["accelerando", "crescendo", "poco"]],
+    ["AD", ["ad libitum", "adagietto", "adagio"]],
+    ["lib", ["ad libitum", "librement"]],
     ["ad lib.", ["ad libitum"]],
+    ["AdLib", ["ad libitum"]],
+    ["aD-Líb", ["ad libitum"]],
+    ["bitum", ["ad libitum"]],
     ["低音", ["bass"]],
     ["女中", ["mezzo-soprano"]],
     ["念白", ["spoken"]],
