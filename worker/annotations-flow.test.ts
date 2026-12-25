@@ -414,24 +414,11 @@ describe("annotation layers and object synchronization", () => {
     const layers = await (await callWorker(`${base}/layers`, { headers: { cookie: author.cookie } })).json() as { layers: { id: string; kind: string }[] };
     const personal = layers.layers.find(layer => layer.kind === "personal")!;
     const DB = new Proxy(env.DB, { get(db, key) {
-      if (key === "prepare") return (sql: string) => {
-        const statement = db.prepare(sql);
-        if (!sql.startsWith("UPDATE annotation_layers SET\n    name")) return statement;
-        return new Proxy(statement, { get(statement, key) {
-          if (key === "bind") return (...values: unknown[]) => {
-            const bound = statement.bind(...values);
-            return new Proxy(bound, { get(bound, key) {
-              if (key === "run") return async () => {
-                const path = `/api/choirs/${fixture.choirId}/memberships/${author.membershipId}`;
-                expect((await callWorker(path, jsonRequest(fixture.adminCookie, { action: "remove", expectedRevision: 0 }))).status).toBe(204);
-                expect((await callWorker(path, jsonRequest(fixture.adminCookie, { action: "restore", expectedRevision: 1 }))).status).toBe(204);
-                return bound.run();
-              };
-              const value = Reflect.get(bound, key); return typeof value === "function" ? value.bind(bound) : value;
-            } });
-          };
-          const value = Reflect.get(statement, key); return typeof value === "function" ? value.bind(statement) : value;
-        } });
+      if (key === "batch") return async (statements: D1PreparedStatement[]) => {
+        const path = `/api/choirs/${fixture.choirId}/memberships/${author.membershipId}`;
+        expect((await callWorker(path, jsonRequest(fixture.adminCookie, { action: "remove", expectedRevision: 0 }))).status).toBe(204);
+        expect((await callWorker(path, jsonRequest(fixture.adminCookie, { action: "restore", expectedRevision: 1 }))).status).toBe(204);
+        return db.batch(statements);
       };
       const value = Reflect.get(db, key); return typeof value === "function" ? value.bind(db) : value;
     } });
@@ -1529,4 +1516,49 @@ it("pages repeated edits before deduplication and skips settled history on reade
   expect(settled.annotations).toEqual({ objects: [], hasMore: false, cursor: last.annotations.cursor });
   expect(pullReads).toBeGreaterThan(0);
   expect(pullReads).toBeLessThan(500);
+});
+
+it("signals committed shared edits only to still-authorized sessions", async () => {
+  const fixture = await createFixture();
+  const member = await createMember(fixture.joinCode!, "live@example.test", "读者");
+  const path = `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}`;
+  const session = await env.DB.prepare("SELECT id FROM session WHERE user_id = ?").bind(member.userId).first<string>("id");
+  const open = (origin: string) => callWorker(`${path}/annotations/live?session=${session}`, {
+    headers: { cookie: member.cookie, origin, upgrade: "websocket" },
+  });
+  expect((await open("https://untrusted.test")).status).toBe(403);
+  const response = await open("https://same-page.test");
+  expect(response.status).toBe(101);
+  const socket = response.webSocket!;
+  socket.accept();
+  const messages: unknown[] = [];
+  socket.addEventListener("message", event => { messages.push(event.data); });
+  const barrier = async () => {
+    const pong = new Promise<void>(resolve => {
+      const receive = (event: MessageEvent) => {
+        if (event.data === "pong") { socket.removeEventListener("message", receive); resolve(); }
+      };
+      socket.addEventListener("message", receive);
+    });
+    socket.send("ping");
+    await pong;
+  };
+  try {
+    const personal = await env.DB.prepare("SELECT id FROM annotation_layers WHERE score_id = ? AND owner_user_id = ?")
+      .bind(fixture.scoreId, fixture.ownerUserId).first<string>("id");
+    const edit = operation(crypto.randomUUID(), fixture.layerId, 0, "合唱");
+    expect((await push(fixture, [operation(crypto.randomUUID(), personal!, 0, "私人")])).status).toBe(200);
+    await barrier();
+    expect(messages).toEqual(["pong"]);
+    expect((await push(fixture, [edit])).status).toBe(200);
+    await push(fixture, [edit]);
+    await push(fixture, [{ ...edit, opId: crypto.randomUUID() }]);
+    await barrier();
+    expect(messages).toEqual(["pong", "changed", "pong"]);
+    await env.DB.prepare("UPDATE memberships SET status = 'removed' WHERE id = ?").bind(member.membershipId).run();
+    expect((await push(fixture, [operation(crypto.randomUUID(), fixture.layerId, 0, "撤权后")])).status).toBe(200);
+    await barrier();
+    expect(messages).toEqual(["pong", "changed", "pong", "pong"]);
+    expect((await open("https://same-page.test")).status).toBe(403);
+  } finally { socket.close(); }
 });

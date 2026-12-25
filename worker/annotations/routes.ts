@@ -1,3 +1,4 @@
+import { notifyReaders, subscribe } from "./live";
 import { z } from "zod";
 import { memberCapabilities, requireOperation, type PermissionMember } from "../permissions/access";
 import { readSharedLayerAvailability, readSharedLayerManagement } from "./shared-layer-state";
@@ -44,15 +45,21 @@ function scoreLayerReader({ choirId, scoreId, principal, membership, experience 
 // The layer list and incremental pull must agree on access. Only the layer
 // list can include the reader's deleted personal layers for recovery.
 // Bind the reader's membership ID directly so SQLite can filter the grants
-// view by primary key before materializing it.
+// view by primary key before materializing it. Disjoint scans keep other
+// members' private layers out of both queries. Without the partial index hint
+// SQLite may scan every personal layer for the publication branch.
 function selectReadableScoreLayers(columns: string, preferenceJoins = "") {
   return `SELECT ${columns}
-    FROM annotation_layers AS layers JOIN reader
+    FROM (
+      SELECT * FROM annotation_layers WHERE score_id = ?2 AND kind = 'shared'
+      UNION ALL
+      SELECT * FROM annotation_layers WHERE score_id = ?2 AND kind = 'personal' AND owner_user_id = ?3
+      UNION ALL
+      SELECT * FROM annotation_layers INDEXED BY annotation_layers_published_score WHERE score_id = ?2 AND kind = 'personal'
+        AND sharing = 1 AND deleted_at IS NULL AND owner_user_id <> ?3
+    ) AS layers JOIN reader
     LEFT JOIN choir_shared_layer_settings AS settings
       ON settings.choir_id = layers.choir_id AND settings.slot = layers.default_slot
-    LEFT JOIN effective_shared_layer_permissions AS grants
-      ON grants.slot = layers.default_slot AND grants.membership_id = ?4
-     AND grants.choir_id = layers.choir_id
     LEFT JOIN memberships AS owner
       ON owner.user_id = layers.owner_user_id AND owner.choir_id = layers.choir_id AND owner.status = 'active'
     ${preferenceJoins}
@@ -64,6 +71,13 @@ function selectReadableScoreLayers(columns: string, preferenceJoins = "") {
           AND EXISTS (SELECT 1 FROM memberships WHERE id = reader.membership_id AND status = 'active')
           AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = layers.owner_user_id)))`;
 }
+
+annotationRoutes.get("/choirs/:choirId/scores/:scoreId/annotations/live", async context => {
+  const access = await resolveScoreAccess(context);
+  if (access instanceof Response) return access;
+  if (!access.membership || access.experience) return context.body(null, 403);
+  return subscribe(context, access);
+});
 
 annotationRoutes.get("/choirs/:choirId/scores/:scoreId/layers", async (context) => {
   const access = await resolveScoreAccess(context);
@@ -113,7 +127,10 @@ export async function readScoreNotes(context: Context<AppEnvironment>, access: R
               WHEN layers.kind = 'shared' AND grants.id IS NOT NULL THEN 1
               ELSE 0
             END AS can_edit`,
-      `LEFT JOIN user_drive_layer_preferences AS drive_preferences
+      `LEFT JOIN effective_shared_layer_permissions AS grants
+         ON grants.slot = layers.default_slot AND grants.membership_id = ?4
+        AND grants.choir_id = layers.choir_id
+       LEFT JOIN user_drive_layer_preferences AS drive_preferences
          ON drive_preferences.user_id = reader.user_id AND drive_preferences.choir_id = layers.choir_id
         AND drive_preferences.slot = layers.default_slot
        LEFT JOIN user_score_layer_preferences AS score_preferences
@@ -385,7 +402,9 @@ annotationRoutes.put("/choirs/:choirId/scores/:scoreId/personal-layers/:layerId"
   if (!parsed.success) return context.json({ error: "invalid_personal_layer" }, 400);
   const data = parsed.data;
   const now = Date.now();
-  const result = await context.env.DB.prepare(`UPDATE annotation_layers SET
+  const [before, result] = await context.env.DB.batch<{ sharing: number }>([
+    context.env.DB.prepare("SELECT sharing FROM annotation_layers WHERE id = ?").bind(context.req.param("layerId")),
+    context.env.DB.prepare(`UPDATE annotation_layers SET
     name = COALESCE(?, name), sharing = COALESCE(?, sharing),
     deleted_at = CASE WHEN ? = 'delete' THEN ? WHEN ? = 'restore' THEN NULL ELSE deleted_at END,
     revision = revision + 1, updated_at = ?
@@ -397,8 +416,10 @@ annotationRoutes.put("/choirs/:choirId/scores/:scoreId/personal-layers/:layerId"
         EXISTS (SELECT 1 FROM memberships WHERE id = ? AND lifecycle_revision = ? AND choir_id = choirs.id AND user_id = annotation_layers.owner_user_id AND status = 'active'))`)
     .bind(data.name ?? null, data.sharing === undefined ? null : Number(data.sharing), data.action ?? '', now, data.action ?? '', now,
       context.req.param("layerId"), access.choirId, access.scoreId, access.principal.userId, data.expectedRevision,
-      data.action ?? '', now - RECOVERY_PERIOD_MS, data.action ?? '', access.membership.id, access.membership.lifecycleRevision).run();
+      data.action ?? '', now - RECOVERY_PERIOD_MS, data.action ?? '', access.membership.id, access.membership.lifecycleRevision),
+  ]);
   if (!result.meta.changes) return context.json({ error: "personal_layer_changed" }, 409);
+  if (before.results[0]?.sharing || data.sharing) notifyReaders(context, access);
   return context.json({ revision: data.expectedRevision + 1 });
 });
 
@@ -459,9 +480,10 @@ async function pushAnnotationOperations(context: Context<AppEnvironment>, comman
   ))) return context.json({ error: "invalid_operations" }, 400);
 
   try {
-    const results = await synchronizeOperations(context.env.DB, {
+    const { results, sharedChange } = await synchronizeOperations(context.env.DB, {
       choirId: access.choirId, scoreId: access.scoreId, userId: access.principal.userId,
     }, parsed.data.operations, command === "private-copy");
+    if (sharedChange) notifyReaders(context, access);
     return context.json({ results });
   } catch (error) {
     if (error instanceof AnnotationScopeAccessError) return context.json({ error: error.message }, error.status);
@@ -486,7 +508,7 @@ function scoreAnnotationQuery(db: D1Database, bindings: ReturnType<typeof scoreL
   // checkpoint while its notes stay out of the incremental pull.
   return db.prepare(
     `${scoreLayerReaderCte},
-     listed AS MATERIALIZED (${selectReadableScoreLayers("layers.id, layers.owner_user_id, layers.deleted_at, grants.id AS grant_id")}),
+     listed AS MATERIALIZED (${selectReadableScoreLayers("layers.id, layers.owner_user_id, layers.deleted_at, layers.default_slot")}),
      readable AS (SELECT * FROM listed WHERE deleted_at IS NULL),
      checkpoint AS (
        SELECT CASE
@@ -499,12 +521,15 @@ function scoreAnnotationQuery(db: D1Database, bindings: ReturnType<typeof scoreL
        COALESCE(current.id, previous.id, source.id) AS layer_id, objects.version,
        CASE WHEN current.id IS NULL THEN 1 ELSE objects.deleted END AS deleted,
        CASE WHEN current.id IS NULL THEN NULL ELSE objects.payload_json END AS payload_json,
-       CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.created_by_display_name ELSE '' END AS created_by_display_name,
-       CASE WHEN current.owner_user_id = reader.user_id OR current.grant_id IS NOT NULL THEN objects.updated_by_display_name ELSE '' END AS updated_by_display_name,
+       CASE WHEN current.owner_user_id = reader.user_id OR grants.id IS NOT NULL THEN objects.created_by_display_name ELSE '' END AS created_by_display_name,
+       CASE WHEN current.owner_user_id = reader.user_id OR grants.id IS NOT NULL THEN objects.updated_by_display_name ELSE '' END AS updated_by_display_name,
        objects.updated_at
      FROM annotation_sync_operations operations JOIN reader
      JOIN annotation_objects objects ON objects.id = operations.annotation_id
      LEFT JOIN readable current ON current.id = objects.layer_id
+     LEFT JOIN effective_shared_layer_permissions AS grants
+       ON grants.slot = current.default_slot AND grants.membership_id = ?4
+      AND grants.choir_id = reader.choir_id
      LEFT JOIN readable previous ON previous.id = operations.layer_id
      LEFT JOIN readable source ON source.id = operations.source_layer_id
      WHERE operations.score_id = ?2 AND operations.choir_id = reader.choir_id

@@ -37,7 +37,7 @@ export function subscribeReaderSync(workspace: LocalWorkspace, listener: (result
 
 // Only explicit read intents enter here. Outbox recovery invokes this after a
 // successful batch; merely becoming online or visible never schedules a read.
-export async function syncReader(workspace: LocalWorkspace, options: { signal?: AbortSignal; push?: boolean; fresh?: boolean } = {}) {
+export async function syncReader(workspace: LocalWorkspace, options: { signal?: AbortSignal; push?: boolean; fresh?: boolean; passive?: boolean } = {}) {
   workspace = await captureLocalWorkspaceSession(workspace);
   options.signal?.throwIfAborted();
   const key = keyFor(workspace);
@@ -56,7 +56,7 @@ export async function syncReader(workspace: LocalWorkspace, options: { signal?: 
       signal.throwIfAborted();
       const notify = (result: ReaderSyncEvent) => Promise.all([...listeners.get(workspace.scopeKey) ?? []].map(listener => listener(result, workspace)));
       let result: ReaderSyncResponse | undefined;
-      try { result = await withScoreSyncLock(workspace, locked => read(locked, signal, score => notify({ state: "score-confirmed", score })), { signal }); }
+      try { result = await withScoreSyncLock(workspace, locked => read(locked, signal, score => notify({ state: "score-confirmed", score }), options.passive), { signal }); }
       catch (error) {
         await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
         await notify({ state: error instanceof ReaderExperienceRequiredError ? "experience-required" : error instanceof ReaderSyncError
@@ -82,7 +82,7 @@ export async function syncReader(workspace: LocalWorkspace, options: { signal?: 
   finally { if (--observed.observers === 0) observed.controller.abort(); }
 }
 
-async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore: (score: ScoreSummary) => Promise<unknown>): Promise<ReaderSyncResponse> {
+async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore: (score: ScoreSummary) => Promise<unknown>, passive = false): Promise<ReaderSyncResponse> {
   const checkpoint = await localDatabase.annotationSyncCursors.get(workspace.scopeKey);
   let cursor = checkpoint?.cursor ?? 0, layerIds = checkpoint?.layerIds ?? [];
   let confirmedVersion: string | undefined;
@@ -91,7 +91,10 @@ async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore
     const preferenceVersion = await readingPreferenceVersion(workspace);
     const query = new URLSearchParams({ cursor: String(cursor), layerIds: JSON.stringify(layerIds) });
     if (workspace.ownerKey.startsWith("experience:")) query.set("experience", "1");
-    const response = await untilAborted(diagnosticFetch(`${base}?${query}`, { signal, headers: { "X-Same-Page-Attachments": "2" } }), signal);
+    const response = await untilAborted(diagnosticFetch(`${base}?${query}`, { signal, headers: {
+      "X-Same-Page-Attachments": "2",
+      ...(passive ? { "X-Same-Page-Passive": "1", "X-Same-Page-Owner-User-Id": workspace.ownerKey.slice(5) } : {}),
+    } }), signal);
     await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
     if (!response.ok) {
       if ([401, 403, 404].includes(response.status)) await removeCachedPublications(workspace);

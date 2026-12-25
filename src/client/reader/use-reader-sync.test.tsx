@@ -204,3 +204,35 @@ it("does not carry a previous owner session's failed request into a reopened sco
   expect(view.result.current.lastCheckedAt).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
 });
+
+it("coalesces live hints, keeps a trailing pull and ignores late events after closing", async () => {
+  const { watchNotes } = await import("./live-notes");
+  const reader = await import("./sync-reader");
+  let release!: () => void;
+  const first = new Promise<void>(resolve => { release = resolve; });
+  const pull = vi.spyOn(reader, "syncReader").mockImplementationOnce(async () => { await first; return response().json(); }).mockResolvedValue(await response().json());
+  const socket = { close: vi.fn(), onopen: vi.fn(), onmessage: vi.fn() };
+  vi.stubGlobal("WebSocket", class { constructor() { return socket; } });
+  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  vi.useFakeTimers();
+  const stop = watchNotes(workspace, "session");
+  const change = () => socket.onmessage({ data: "changed" });
+  try {
+    socket.onopen();
+    change();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(pull).toHaveBeenCalledExactlyOnceWith(workspace, expect.objectContaining({ push: false, fresh: true, passive: true }));
+    change();
+    change();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(pull).toHaveBeenCalledTimes(1);
+    release();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(pull).toHaveBeenCalledTimes(2);
+    window.dispatchEvent(new Event("pagehide"));
+    change();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(socket.close).toHaveBeenCalledOnce();
+    expect(pull).toHaveBeenCalledTimes(2);
+  } finally { stop(); vi.useRealTimers(); }
+});

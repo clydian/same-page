@@ -43,7 +43,7 @@ const identity = `o.choir_id = scope.choir AND o.score_id = scope.score AND o.ac
 // Reserve headroom below D1's 2,000,000-byte string limit, after JSON escaping.
 const maxInputBytes = 1_900_000;
 
-export async function synchronizeOperations(db: D1Database, scope: Scope, operations: Operation[], privateCopy = false): Promise<PushResult[]> {
+export async function synchronizeOperations(db: D1Database, scope: Scope, operations: Operation[], privateCopy = false): Promise<{ results: PushResult[]; sharedChange: boolean }> {
   const cte = inputCte(privateCopy);
   const prepared = await Promise.all(operations.map(async op => {
     const payloadJson = op.payload === null ? null : JSON.stringify(op.payload);
@@ -99,7 +99,12 @@ export async function synchronizeOperations(db: D1Database, scope: Scope, operat
           ELSE excluded.payload_json END,
           updated_by_user_id = excluded.updated_by_user_id, updated_by_display_name = excluded.updated_by_display_name, updated_at = excluded.updated_at`),
       query(`UPDATE annotation_sync_operations AS o SET status = CASE WHEN resulting_version IS NULL THEN 'conflict' ELSE 'accepted' END, payload_json = NULL
-        WHERE status = 'processing' AND EXISTS (SELECT 1 FROM input i JOIN scope WHERE o.op_id = json_extract(i.op, '$.opId') AND ${identity})`),
+        WHERE status = 'processing' AND EXISTS (SELECT 1 FROM input i JOIN scope WHERE o.op_id = json_extract(i.op, '$.opId') AND ${identity})
+        RETURNING status = 'accepted' AND EXISTS (
+          SELECT 1 FROM annotation_layers l
+          WHERE l.id IN (annotation_sync_operations.layer_id, annotation_sync_operations.source_layer_id)
+            AND (l.kind = 'shared' OR l.sharing = 1)
+        ) AS shared_change`),
       query(`SELECT json_extract(i.op, '$.opId') AS opId,
         CASE WHEN COALESCE(p.editable, 0) = 0 OR (json_extract(i.op, '$.sourceLayerId') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM permission source WHERE source.id = json_extract(i.op, '$.sourceLayerId') AND source.editable = 1)) THEN 'permission_denied'
           WHEN o.op_id IS NULL OR NOT (${identity}) THEN 'op_id_reused' ELSE o.status END AS status,
@@ -117,16 +122,19 @@ export async function synchronizeOperations(db: D1Database, scope: Scope, operat
     WHEN EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = ?) THEN 403
     WHEN EXISTS (SELECT 1 FROM memberships WHERE choir_id = ? AND user_id = ? AND status = 'active') THEN 200
     ELSE 403 END AS scope_status`).bind(scope.scoreId, scope.choirId, scope.userId, scope.choirId, scope.userId));
-  const batches = await db.batch<{ opId: string; status: PushResult["status"]; scope_status?: number; object_json: string | null }>(statements);
+  const batches = await db.batch<{ opId: string; status: PushResult["status"]; scope_status?: number; shared_change?: number; object_json: string | null }>(statements);
   const scopeStatus = batches.pop()?.results[0]?.scope_status;
   if (scopeStatus === 403 || scopeStatus === 404) throw new AnnotationScopeAccessError(scopeStatus);
-  return batches.flatMap((batch, index) => index % 5 === 4 ? batch.results.map(row => {
+  // RETURNING only covers newly finalized rows, never accepted retries.
+  const sharedChange = batches.some((batch, index) => index % 5 === 3 && batch.results.some(row => row.shared_change));
+  const results = batches.flatMap((batch, index) => index % 5 === 4 ? batch.results.map(row => {
     const object = row.object_json ? JSON.parse(row.object_json) as AnnotationObjectRecord : null;
     if (object?.payload) object.payload = annotationPayloadSchema.parse(object.payload);
     return row.status === "op_id_reused" || row.status === "permission_denied"
       ? { opId: row.opId, status: row.status }
       : { opId: row.opId, status: row.status, object };
   }) : []);
+  return { results, sharedChange };
 }
 
 async function sha256(value: string) {
