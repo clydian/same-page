@@ -16,7 +16,7 @@ export class ShellRecovery {
   private requested = false;
   private verifyingReload = false;
   private offlineFailed = false;
-  constructor(private reload: () => void) {}
+  constructor(private reload: (explicitRecovery: boolean) => void) {}
 
   // Explicitly reopen this page under the active worker. This never activates
   // a waiting update, and the same editor/operation vetoes still apply.
@@ -88,7 +88,7 @@ export class ShellRecovery {
     } catch { return this.unavailable(); }
     this.pending = null;
     if (this.requested) setPageRecoveryStatus({ phase: 'reloading', message: "", messageKey: "shellRecovery.reloading" });
-    this.reload();
+    this.reload(this.requested);
   };
 
   private async reloadOffline() {
@@ -109,7 +109,7 @@ export class ShellRecovery {
       if (blocker) { setPageRecoveryStatus({ phase: 'waiting', message: "", messageKey: blocker }); return; }
       this.pending = null;
       setPageRecoveryStatus({ phase: 'reloading', message: "", messageKey: "shellRecovery.verified" });
-      this.reload();
+      this.reload(this.requested);
     } finally { this.verifyingReload = false; }
   }
 

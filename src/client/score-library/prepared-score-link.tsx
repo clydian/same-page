@@ -2,6 +2,7 @@ import { useMessages } from "../../i18n";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { readerHref } from "../reader/reader-entry";
+import { holdUpdate } from "../updates/update-safety";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
@@ -92,7 +93,9 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
     const abort = new AbortController();
     let cancelled = false;
     const release = () => { lease?.release(); if (task) void task.destroy().catch(() => undefined); };
+    const releaseUpdate = holdUpdate();
     const finish = () => {
+      releaseUpdate();
       if (selection?.request === current) selection = null;
       if (openings.get(target) !== current) return;
       openings.delete(target);

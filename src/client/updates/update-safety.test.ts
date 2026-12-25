@@ -46,3 +46,32 @@ it('lets an idle asset-only install guide vote without reloading it or bypassing
   try { expect(canAcceptUpdate(true, true)).toBe(false); }
   finally { release(); }
 });
+
+it('allows idle browsing in both workspaces without admitting active tools or arbitrary descendants', () => {
+  for (const scope of ['', '/choirs/demo']) {
+    for (const page of ['mine', 'mine/product', 'tools', 'tools/music-glossary', 'drives']) {
+      setUpdateRoute(scope + '/' + page);
+      vi.advanceTimersByTime(1000);
+      expect(canApplyUpdate(), page).toBe(true);
+    }
+    for (const page of ['tools/pitch-monitor', 'tools/metronome', 'tools/piano', 'mine/unknown']) {
+      setUpdateRoute(scope + '/' + page);
+      expect(canAcceptUpdate(true), page).toBe(false);
+    }
+  }
+  for (const page of ['scores/id', 'sight-singing', 'rhythm', 'tools/transcription', 'settings', 'materials/id/edit']) {
+    setUpdateRoute('/choirs/demo/' + page);
+    expect(canAcceptUpdate(true), page).toBe(false);
+  }
+});
+
+it('blocks even a manual vote while a folder has unfinished work', () => {
+  setUpdateRoute('/choirs/demo/materials/folder');
+  vi.advanceTimersByTime(1000);
+  const editor = document.createElement('div');
+  editor.dataset.updateBusy = 'true';
+  document.body.append(editor);
+  try { expect(canAcceptUpdate(true)).toBe(false); }
+  finally { editor.remove(); }
+  expect(canApplyUpdate()).toBe(true);
+});

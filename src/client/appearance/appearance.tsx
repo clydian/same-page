@@ -46,7 +46,7 @@ export function AppearanceSettings() {
   const { preferences, owner, dark } = useAppearance();
   const [error, setError] = useState(false);
   const change = (patch: Partial<AppearancePreferences>) => setError(!saveAppearance(owner, { ...readAppearance(owner), ...patch }));
-  return <section className="appearance-settings" aria-label={t("appearance.settings")}>
+  return <section className="appearance-settings" data-update-busy={error ? "true" : undefined} aria-label={t("appearance.settings")}>
     <header className="appearance-heading">
       <p>{owner.startsWith("experience:") ? t("appearance.guestAppearance") : t("appearance.deviceScope")}</p>
     </header>

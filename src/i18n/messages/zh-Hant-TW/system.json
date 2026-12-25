@@ -25,6 +25,7 @@
     "inverted": "反色"
   },
   "reloadPrompt": {
+    "updated": "已更新至 {version}",
     "updateNow": "立即更新",
     "confirmUpdate": "立即更新合譜？",
     "reloadWarning": "更新會重新載入合譜。如果你正在寫筆記，建議先點「完成」。",

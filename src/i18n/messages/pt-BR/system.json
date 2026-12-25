@@ -25,6 +25,7 @@
     "inverted": "cor reversa"
   },
   "reloadPrompt": {
+    "updated": "Atualizado para {version}",
     "updateNow": "Atualizar agora",
     "confirmUpdate": "Atualizar o Same Page agora?",
     "reloadWarning": "A atualização vai recarregar o Same Page. Se estiver fazendo anotações, toque primeiro em “Concluir”.",

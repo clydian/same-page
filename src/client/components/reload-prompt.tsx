@@ -4,6 +4,8 @@ import { useNetworkStatus } from "../platform/use-network-status";
 import { useReleaseChannel } from "../updates/release-channel";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { TemporaryFeedback } from "./feedback-toast";
+import { useFeedbackMessage } from "./use-feedback-message";
 import { ConfirmDialog } from "../settings/confirm-dialog";
 import { useLocation, useMatch } from "react-router-dom";
 
@@ -21,19 +23,46 @@ declare const __SAME_PAGE_RELEASE_CHANNELS__: boolean;
 // Evaluate promptly after the one-second idle threshold.
 const updateTickMs = 250;
 
+const updateReloadKey = "same-page:update-reload";
+
+function UpdateFeedback() {
+  const t = useMessages("system");
+  const common = useMessages("common");
+  const feedback = useFeedbackMessage();
+  const { setMessage } = feedback;
+  useEffect(() => {
+    try {
+      const marker = sessionStorage.getItem(updateReloadKey);
+      if (!marker) return;
+      sessionStorage.removeItem(updateReloadKey);
+      // Match the next reload, even if its resources took a long time to load.
+      const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      const [previous, timestamp] = marker.split(":");
+      const delay = performance.timeOrigin - Number(timestamp);
+      if (navigation?.type === "reload" && delay >= -1 && delay < 10000 &&
+          /^[a-f0-9]{7,40}$/.test(previous) && previous !== buildId && buildId !== "development") {
+        setMessage(t("reloadPrompt.updated", { version: buildVersion }), { duration: 5000 });
+      }
+    } catch { /* Feedback is optional when session storage is unavailable. */ }
+  }, [setMessage, t]);
+  return <TemporaryFeedback feedback={feedback} closeLabel={common("closeFeedback")} />;
+}
+
 export function ReloadPrompt() {
   const [attempt, setAttempt] = useState(0);
   const [schedule] = useState(() => new UpdateCheckSchedule());
   const retryRegistration = useCallback(() => setAttempt(value => value + 1), []);
-  const { reload, checkShell } = usePageRecovery();
+  const requested = useRef(false);
+  const { reload, checkShell } = usePageRecovery(requested);
   return <>
-    <RegisteredReloadPrompt key={attempt} reload={reload} checkShell={checkShell} retryRegistration={retryRegistration} schedule={schedule} />
+    <UpdateFeedback />
+    <RegisteredReloadPrompt requested={requested} key={attempt} reload={reload} checkShell={checkShell} retryRegistration={retryRegistration} schedule={schedule} />
     <UpdateNotice />
   </>;
 }
 
-function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedule }: {
-  reload(): void; checkShell(): void; retryRegistration(): void; schedule: UpdateCheckSchedule;
+function RegisteredReloadPrompt({ requested, reload, checkShell, retryRegistration, schedule }: {
+  requested: React.RefObject<boolean>; reload(): void; checkShell(): void; retryRegistration(): void; schedule: UpdateCheckSchedule;
 }) {
   const { pathname } = useLocation();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
@@ -41,7 +70,6 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
   // Entering the App starts offline preparation, including via client navigation.
   const deferOffline = Boolean(useMatch("/install")) && !registration;
   const pending = useRef(false);
-  const requested = useRef(false);
   const [registrationError, setRegistrationError] = useState(false);
   const reloadWhenSafe = useCallback((manual = false) => {
     if (!pending.current || !canApplyUpdate(manual)) return;
@@ -52,7 +80,7 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
     pending.current = true;
     // Activation may come from another window. Recheck after the worker's probe.
     reloadWhenSafe(requested.current);
-  }, [reloadWhenSafe]);
+  }, [reloadWhenSafe, requested]);
   const onRegisteredSW = useCallback((_url: string, value?: ServiceWorkerRegistration) => setRegistration(value), []);
   useEffect(() => {
     if (deferOffline || !("serviceWorker" in navigator)) return;
@@ -81,7 +109,7 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
       window.removeEventListener("same-page-check-update", controller.check);
       window.removeEventListener("same-page-apply-update", controller.apply);
     };
-  }, [deferOffline, registration, registrationError, retryRegistration, schedule, checkShell]);
+  }, [deferOffline, registration, registrationError, retryRegistration, schedule, checkShell, requested]);
   useEffect(() => {
     const events = ["pointerdown", "pointerup", "keydown", "input", "focusin", "wheel", "scroll"] as const;
     events.forEach(event => document.addEventListener(event, noteUpdateInteraction, true));
@@ -97,19 +125,23 @@ function RegisteredReloadPrompt({ reload, checkShell, retryRegistration, schedul
     // Only complete an already-authorized handover; idle time never starts one.
     const timer = window.setInterval(reloadWhenSafe, updateTickMs);
     return () => { clearInterval(timer); events.forEach(event => document.removeEventListener(event, noteUpdateInteraction, true)); navigator.serviceWorker?.removeEventListener("message", probe); };
-  }, [reloadWhenSafe]);
+  }, [reloadWhenSafe, requested]);
   return <ReleaseChannelMonitor />;
 }
 
-function usePageRecovery() {
+function usePageRecovery(requested: React.RefObject<boolean>) {
   // A late controllerchange and a shell audit can finish together. A second
   // reload would cancel the first navigation in WebKit.
   const reloading = useRef(false);
-  const reload = useCallback(() => {
+  const reload = useCallback((explicitRecovery = false) => {
     if (reloading.current) return;
     reloading.current = true;
+    if (!requested.current && !explicitRecovery) {
+      try { sessionStorage.setItem(updateReloadKey, buildId + ":" + Date.now()); }
+      catch { /* Never block an approved reload for a toast. */ }
+    }
     window.location.reload();
-  }, []);
+  }, [requested]);
   const { pathname } = useLocation();
   const current = useRef<ShellRecovery | null>(null);
   const check = useCallback(() => { if (!reloading.current) void current.current?.check(); }, [reloading]);

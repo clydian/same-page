@@ -25,6 +25,7 @@
     "inverted": "역색상"
   },
   "reloadPrompt": {
+    "updated": "{version}(으)로 업데이트했습니다",
     "updateNow": "지금 업데이트",
     "confirmUpdate": "지금 Same Page를 업데이트할까요?",
     "reloadWarning": "업데이트하면 Same Page를 다시 불러옵니다. 메모를 작성 중이라면 먼저 ‘완료’를 누르세요.",

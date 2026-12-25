@@ -2,6 +2,7 @@ import { useMessages } from "../../i18n";
 import { currentLocalOwnerKey } from "../platform/local-workspace";
 import { useRef, useState, type ReactNode } from "react";
 import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { holdUpdate } from "../updates/update-safety";
 import { Dialog } from "../navigation/overlays";
 import { authClient } from "./auth-client";
 import { clearPrivateLocalDataAfterLogout, getLogoutLocalSummary, type LogoutLocalSummary } from "./logout-local-data";
@@ -23,8 +24,10 @@ function useLogoutController() {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const request = async () => {
+    const release = holdUpdate();
     try { setSummary(await getLogoutLocalSummary()); setMessage(null); }
     catch { setMessage(t("logout.checkError")); }
+    finally { release(); }
   };
   const finish = async () => {
     if (running.current) return;

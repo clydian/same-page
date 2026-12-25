@@ -35,7 +35,7 @@ export default function MusicGlossaryPage() {
   const results = useGlossarySearch(query);
   const backTo = `${choirId ? `/choirs/${choirId}` : ""}/tools${search}`;
 
-  return <div className="app-page music-glossary">
+  return <div className="app-page music-glossary" data-update-busy={query || sort !== "alphabetical" ? "true" : undefined}>
     <TaskHeader title={t("title")} backTo={backTo} />
     <main className="page-shell music-glossary-main">
       <div className="music-glossary-controls">
