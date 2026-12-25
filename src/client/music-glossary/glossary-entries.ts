@@ -226,7 +226,8 @@ const alphabet = new Intl.Collator("en", { sensitivity: "base", ignorePunctuatio
 export const glossaryEntries = terms.map(([id, term, aliases, category, language]) => ({
   id, term, category, language,
   displayAliases: aliases.filter(alias => !/\p{Script=Han}/u.test(alias)),
-  searchableTerms: [term, ...aliases, ...(importedNames[id] ?? [])].map(normalizeGlossaryText),
+  searchableTerms: [term, ...aliases].map(normalizeGlossaryText),
+  translations: (importedNames[id] ?? []).map(normalizeGlossaryText),
 })).sort((a, b) => alphabet.compare(a.term, b.term));
 
 type GlossaryEntry = (typeof glossaryEntries)[number];
@@ -234,7 +235,7 @@ type GlossaryEntry = (typeof glossaryEntries)[number];
 const termIndex = new Map<string, Set<EntryId>>();
 let longestTerm = 1;
 for (const entry of glossaryEntries) {
-  for (const term of entry.searchableTerms) {
+  for (const term of [...entry.searchableTerms, ...entry.translations]) {
     const ids = termIndex.get(term) ?? new Set<EntryId>();
     ids.add(entry.id);
     termIndex.set(term, ids);
@@ -273,13 +274,40 @@ export function searchGlossary<Entry extends GlossaryEntry & { searchableDescrip
 ) {
   const query = normalizeGlossaryText(input);
   if (!query) return entries;
-  const notation = notationMatches(query);
-  if (notation) return entries.filter(entry => notation.has(entry.id));
+  // Voice initials (A, S, T, B) also start many names. Keep single-letter
+  // dynamics p/f and complete markings such as "rall. al Fine" unambiguous.
+  const initial = /^[a-z]$/.test(query);
+  const compact = query.replaceAll(" ", "");
+  const notation = notationMatches(query) ?? termIndex.get(compact);
+  if (notation && (!initial || query === "p" || query === "f")) {
+    return entries.filter(entry => notation.has(entry.id));
+  }
 
-  // Initials and short dynamic marks are only useful as exact lookups.
-  if (/^[a-z]{1,2}$/.test(query)) return [];
-  return entries.filter(entry => entry.searchableTerms.some(term => term.includes(query))
-    || (/[a-z]/.test(query)
-      ? ` ${entry.searchableDescription}`.includes(` ${query}`)
-      : entry.searchableDescription.includes(query)));
+  const short = /^[a-z]{1,2}$/.test(compact);
+  const joined = /^[a-z]{3,}$/.test(compact);
+  // Each entry lands in its best group, retaining alphabetical order within it.
+  const wholeWords: Entry[] = [], prefixes: Entry[] = [];
+  const fragments: Entry[] = [], translations: Entry[] = [];
+  for (const entry of entries) {
+    const names = entry.searchableTerms;
+    if (notation?.has(entry.id)) wholeWords.push(entry);
+    else if (initial) {
+      if (names[0].startsWith(query)) prefixes.push(entry);
+    } else if (names.some(name => ` ${name} `.includes(` ${query} `))) {
+      wholeWords.push(entry);
+    } else if (names.some(name => ` ${name}`.includes(` ${query}`)
+      || (joined && name.replaceAll(" ", "").startsWith(compact)))) {
+      prefixes.push(entry);
+    } else if (!short && names.some(name => name.includes(query))) {
+      fragments.push(entry);
+    } else if (!short && entry.translations.some(name => name.includes(query))) {
+      translations.push(entry);
+    }
+  }
+  const matches = [...wholeWords, ...prefixes, ...fragments, ...translations];
+  if (matches.length || short) return matches;
+
+  return entries.filter(entry => /[a-z]/.test(query)
+    ? ` ${entry.searchableDescription}`.includes(` ${query}`)
+    : entry.searchableDescription.includes(query));
 }
