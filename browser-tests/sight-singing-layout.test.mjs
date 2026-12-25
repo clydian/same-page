@@ -385,7 +385,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   await expect(ranking.locator('li[data-own]')).toHaveCount(1);
   if (reviewEvidence) await page.screenshot({ path: join(reviewEvidence, 'sight-phone-ranking.png') });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await ranking.getByRole('button', { name: '知道了' }).click();
+  await ranking.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(trophy).toBeFocused();
   assert.deepEqual(await page.evaluate(() => [window.resultMotion.flights, window.resultMotion.pulses]), [1, 1]);
   await page.emulateMedia({ reducedMotion: null });

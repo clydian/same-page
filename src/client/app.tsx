@@ -69,7 +69,7 @@ export function AppRoutes() {
   const location = useLocation();
   return (
     <>
-      <FeedbackToastProvider><ConnectionHelpProvider><NavigationProvider><LogoutProvider><InstallProvider><AppearanceProvider>
+      <ConnectionHelpProvider><NavigationProvider><LogoutProvider><InstallProvider><AppearanceProvider>
       <RouteScrollReset />
       <DriveVisitReporter />
 
@@ -139,7 +139,7 @@ export function AppRoutes() {
             element={<PreloadedRoute key={location.pathname} route={readerRoute} />}
           />
         </Routes>
-      <PlaybackGate /></AppearanceProvider></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider></FeedbackToastProvider>
+      <PlaybackGate /></AppearanceProvider></InstallProvider></LogoutProvider></NavigationProvider></ConnectionHelpProvider>
 
     </>
   );
@@ -183,9 +183,9 @@ function AppContent() {
   }, [leavingJoin]);
   if (leavingJoin) return null;
 
-  return <>
+  return <FeedbackToastProvider>
     <LocalIdentityObserver />
     <AppRoutes />
     <ReloadPrompt />
-  </>;
+  </FeedbackToastProvider>;
 }

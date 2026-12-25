@@ -1,5 +1,5 @@
 import { ArrowLeft, RotateCcw, X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
 import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
@@ -16,7 +16,7 @@ export type PracticeBoardAttempt = {
 };
 
 export type PracticeBoard = {
-  open: boolean; close: () => void; title: string;
+  localOnly: boolean; open: boolean; close: () => void; title: string;
   target: RefObject<HTMLButtonElement | null>;
   render: (voiceId: string, completion: boolean, attempt?: PracticeBoardAttempt) => ReactNode;
 };
@@ -27,21 +27,29 @@ export type PracticeAutomaticAlignment = number | 'pending' | 'insufficientRhyth
   | 'insufficientPitch' | 'noPitchMatch' | 'unavailable';
 
 export function PracticeResultSheet({ open, returning, grade, board, voiceId, attempt, delay,
-  onDismiss, onAcknowledge }: {
+  onDismiss, onConfirm }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
   board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
   delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; rawTaps?: boolean; onAdjust: () => void };
-  onDismiss: () => void; onAcknowledge: () => void;
+  onDismiss: () => void; onConfirm: () => void;
 }) {
   const t = useMessages('practice');
   const modal = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
+  // Keep the same explicit action if the leaderboard disappears mid-review.
+  // A take that never had a cloud preview stays local.
+  const [offered, setOffered] = useState<string>();
+  const canConfirm = open && attempt && (board && !board.localOnly || offered === attempt.id);
+  const nextOffer = canConfirm ? attempt.id : undefined;
+  if (nextOffer !== offered) setOffered(nextOffer);
   const flight = useRef<Animation>(null);
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;
-  const showBoard = board && (!open || attempt);
+  const showBoard = board && (!open || !board.localOnly && attempt);
   const automatic = delay?.mode === 'auto';
   const alignment = delay?.alignment;
   const aligning = automatic && alignment === 'pending';
+  // Product decision: confirmation commits a score. Read-only views use × alone so closing never implies submission.
+  const canClose = !canConfirm && !aligning;
   const offset = typeof alignment === 'number'
     ? t(alignment < 0 ? 'resultSheet.earlier' : alignment > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(alignment) })
     : alignment === 'pending' ? t('resultSheet.aligning')
@@ -52,10 +60,12 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     flight.current?.cancel();
     flight.current = null;
     restoreFocus.current = confirmed || !open ? board?.target.current ?? null : null;
-    if (confirmed) onAcknowledge(); else onDismiss();
+    onDismiss();
   };
   const acknowledge = () => {
-    if (flight.current || aligning) return;
+    if (!canConfirm || flight.current || aligning) return;
+    // Persist on the gesture, before the animation or a possible page exit.
+    onConfirm();
     const target = board?.target.current, card = modal.current;
     if (!card || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dismiss(true); return; }
     const from = card.getBoundingClientRect(), to = target.getBoundingClientRect();
@@ -92,12 +102,12 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     return () => cancelAnimationFrame(frame);
   }, [visible]);
   return <ModalOverlay ref={overlay} className="modal-overlay practice-result-overlay" isOpen={visible}
-    isKeyboardDismissDisabled={open} onOpenChange={next => { if (!next && !open) dismiss(false); }}>
+    isKeyboardDismissDisabled={!canClose} onOpenChange={next => { if (!next && canClose) dismiss(false); }}>
     <Modal ref={modal} className="app-modal practice-result-modal">
-      <Dialog exitDisabled={open} className="app-dialog practice-result-sheet">
+      <Dialog exitDisabled={!canClose} className="app-dialog practice-result-sheet">
         <div className="practice-result-heading">
           <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
-          {!open && <Button className="icon-button" aria-label={t('close')}
+          {canClose && <Button className="icon-button" autoFocus={!returning || board?.open} aria-label={t('close')}
             onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>}
         </div>
         {open && grade && <div className="practice-result-summary">
@@ -124,9 +134,9 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
           </div>
           {board.render(voiceId, open, attempt)}
         </section>}
-        <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} isDisabled={aligning} onPress={acknowledge}>
-          {t(open && attempt && board ? 'reviewPlayback.confirm' : 'resultSheet.dismiss')}
-        </Button>
+        {canConfirm && <Button className="primary-button practice-result-dismiss" autoFocus={!returning} isDisabled={aligning} onPress={acknowledge}>
+          {t('reviewPlayback.confirm')}
+        </Button>}
       </Dialog>
     </Modal>
   </ModalOverlay>;

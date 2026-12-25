@@ -6,12 +6,27 @@ import {
 } from '../../shared/sight-singing-results';
 import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnostics';
 import { SettingsRequestError } from '../settings/settings-request';
+import { revalidateReadResources } from '../settings/read-resource';
 import { readSightSinging } from './read';
 
-export type PracticeResultSaveStatus = 'saved' | 'unconfirmed' | 'failed';
+export const leaderboardVariant = (kind: PracticeQuestionType) => kind === 'rhythm' ? 'rhythm-leaderboard' : 'leaderboard';
+
+export function revalidatePracticeResults({ owner, choirId }: { owner: string; choirId: string }, questionId: string, kind: PracticeQuestionType) {
+  const board = leaderboardVariant(kind);
+  // Fence pre-write reads for the aggregate and every filter on this question.
+  revalidateReadResources(key => key.owner === owner && key.driveId === choirId && key.kind === 'sight-singing'
+    && (key.variant === board || key.subjectId === questionId && (kind !== 'rhythm' || key.variant?.startsWith('rhythm:') === true)));
+}
+
+export type PracticeResultSaveStatus = 'pending' | 'saved' | 'unconfirmed' | 'failed';
 
 const resultPath = (choirId: string, questionId: string, kind: PracticeQuestionType = 'sight-singing') =>
   `/api/choirs/${encodeURIComponent(choirId)}/${kind}/questions/${encodeURIComponent(questionId)}/results`;
+
+async function submissionError(response: Response) {
+  const body = await response.json().catch(() => null) as { error?: unknown } | null;
+  return new SettingsRequestError(response.status, typeof body?.error === 'string' ? body.error : undefined);
+}
 
 export async function savePracticeResult(choirId: string, questionId: string, userId: string,
   result: SightSingingResultSubmission | RhythmResultSubmission, lifetime: AbortSignal) {
@@ -23,22 +38,32 @@ export async function savePracticeResult(choirId: string, questionId: string, us
       method: 'POST', signal: AbortSignal.any([lifetime, AbortSignal.timeout(30_000)]), keepalive: rhythm,
       headers: { ...owner, 'content-type': 'application/json' }, body: JSON.stringify(result),
     });
-    if (!response.ok) throw new SettingsRequestError(response.status);
+    if (!response.ok) throw await submissionError(response);
     if (!rhythm) await parseDiagnosticResponse(response, sightSingingResultResponseSchema);
     return true;
   } catch (error) {
     lifetime.throwIfAborted();
-    if (error instanceof SettingsRequestError && error.status < 500) throw error;
+    if (error instanceof SettingsRequestError && error.status < 500 && ![408, 429].includes(error.status)) throw error;
   }
-  // Only this attempt's receipt proves the save. A ranking may omit it even
-  // when the server accepted it, and neither case warrants posting again.
+  return await practiceReceipt(choirId, questionId, userId, result, lifetime) === 'saved';
+}
+
+// An absent rank says nothing about this take. Only retry a pending write
+// when the server confirms this exact receipt is missing.
+export async function practiceReceipt(choirId: string, questionId: string, userId: string,
+  result: SightSingingResultSubmission | RhythmResultSubmission, lifetime: AbortSignal) {
+  const path = resultPath(choirId, questionId, 'delay' in result ? 'rhythm' : 'sight-singing');
   const query = new URLSearchParams({ version: String(result.version) });
   const receipt = await diagnosticFetch(`${path}/${encodeURIComponent(result.id)}?${query}`, {
-    headers: owner, cache: 'no-store', signal: AbortSignal.any([lifetime, AbortSignal.timeout(9_000)]),
+    headers: { 'x-same-page-owner-user-id': userId }, cache: 'no-store',
+    signal: AbortSignal.any([lifetime, AbortSignal.timeout(9_000)]),
   }).catch(() => null);
   lifetime.throwIfAborted();
-  if (receipt?.status === 401 || receipt?.status === 403) throw new SettingsRequestError(receipt.status);
-  return receipt?.status === 204;
+  if (receipt?.status === 204) return 'saved';
+  if (!receipt || ![400, 401, 403, 404].includes(receipt.status)) return 'unknown';
+  const error = await submissionError(receipt);
+  if (error.status === 404 && error.code === 'result_receipt_not_found') return 'missing';
+  throw error;
 }
 
 export type SightSingingResultFilters = { version?: number; partName?: string; partId?: string; speed?: SightSingingResultSubmission['speed'] };

@@ -2,7 +2,7 @@ import { useSessionRecovery } from "../auth/session-recovery";
 import { connections, connectionsEnabled } from "../connection/connection";
 import { observeNavigationSession } from "../settings/navigation-events";
 import { ReadingPreferenceRecovery } from "../reader/reading-preference-recovery";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { OutboxRecoveryCoordinator } from "../annotations/outbox-recovery-coordinator";
 import { useApplicationIdentity } from "../auth/application-identity";
@@ -13,6 +13,8 @@ import {
 import { notifyReaderIdentityChange } from "../reader/reader-cache-events";
 import { clearDiagnostics } from "../diagnostics/diagnostics";
 import { observeMarkdownDraftLogout } from "../score-library/attachments/markdown-drafts";
+
+const ResultRecovery = lazy<React.ComponentType<{ userId: string }>>(() => import('../sight-singing/result-recovery').catch(() => ({ default: () => null })));
 
 export function LocalIdentityObserver() {
   useEffect(observeMarkdownDraftLogout, []);
@@ -65,7 +67,8 @@ export function LocalIdentityObserver() {
   }
 
   return userId && identityState.recoveryOwner ? (
-    <><ReadingPreferenceRecovery key={`preferences:${identityState.activation}`} ownerKey={identityState.recoveryOwner} /><OutboxRecoveryCoordinator
+    <><Suspense><ResultRecovery key={identity.authenticatedSessionId} userId={userId} /></Suspense>
+      <ReadingPreferenceRecovery key={`preferences:${identityState.activation}`} ownerKey={identityState.recoveryOwner} /><OutboxRecoveryCoordinator
       key={identityState.activation}
       ownerKey={identityState.recoveryOwner}
     /></>

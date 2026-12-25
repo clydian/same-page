@@ -29,7 +29,7 @@ import { driveCacheOwnerKey, type DriveCacheOwnerKey } from '../score-library/dr
 import { useDriveLibraryResource } from '../score-library/use-drive-library';
 import { Dialog, Menu } from '../navigation/overlays';
 import { captureNavigationIdentity, type DriveReadIdentity } from '../settings/navigation-events';
-import { invalidateReadResources, revalidateReadResources } from '../settings/read-resource';
+import { invalidateReadResources } from '../settings/read-resource';
 import { useReadResource } from '../settings/use-read-resource';
 import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-settings-lifetime';
 import { ConfirmDialog } from '../settings/confirm-dialog';
@@ -53,7 +53,8 @@ import { ScoreBadges } from './score-badge';
 import { nearbyPracticeRanks, rankScores } from './practice-ranking';
 import { RankBadge } from './practice-standing';
 import { sightSingingAccess } from './access';
-import { readPracticeLeaderboard, readRhythmResults, readSightSingingResults, savePracticeResult, withdrawSightSingingResult,
+import { pendingForQuestion, retryPracticeResult, submitPracticeResult, pendingResultEvent } from './pending-results';
+import { leaderboardVariant, revalidatePracticeResults, readPracticeLeaderboard, readRhythmResults, readSightSingingResults, withdrawSightSingingResult,
   type PracticeResultSaveStatus, type SightSingingResultFilters } from './result-publication';
 import type { RhythmBadge, RhythmResultSubmission } from '../../shared/rhythm-results';
 import { sightSingingSpeeds, type PublishedSightSingingResult, type PracticeLeaderboard, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
@@ -146,15 +147,6 @@ type RankSummary = PracticeLeaderboard['participants'][number];
 type PublishedPracticeRow = PublishedSightSingingResult & { rhythmBadge?: RhythmBadge };
 const resultVariant = (rhythm: boolean, filters: SightSingingResultFilters) =>
   (rhythm ? 'rhythm:' : '') + JSON.stringify(filters);
-
-const leaderboardVariant = (kind: PracticeQuestionType) => kind === 'rhythm' ? 'rhythm-leaderboard' : 'leaderboard';
-
-function revalidatePracticeResults({ owner, choirId }: Pick<DriveContext, 'owner' | 'choirId'>, questionId: string, kind: PracticeQuestionType) {
-  const board = leaderboardVariant(kind);
-  // Fence pre-write reads for the aggregate and every filter on this question.
-  revalidateReadResources(key => key.owner === owner && key.driveId === choirId && key.kind === 'sight-singing'
-    && (key.variant === board || key.subjectId === questionId && (kind !== 'rhythm' || key.variant?.startsWith('rhythm:') === true)));
-}
 
 function useChallengeRead<T>({ owner, choirId, canReadCloud, onMemberDenied }: ChallengeReads, key: Pick<DriveReadIdentity, 'subjectId' | 'variant'>,
   load: (signal: AbortSignal) => Promise<T>, enabled = true) {
@@ -272,16 +264,18 @@ function QuestionLibrary({ driveName, checking, ...props }: DriveContext & { dri
         : libraryMessages('settingsMutationOperationResultNotConfirmed'), { duration: 8000 });
       return status;
     };
-    if (!canPublishResult || !navigator.onLine) return report('failed');
-    if (!rhythm) resultFeedback.dismiss();
+    if (denied) return report('failed');
+    resultFeedback.dismiss();
     const controller = new AbortController(), current = captureNavigationIdentity();
     resultLifetimes.current.add(controller);
     try {
-      const confirmed = await savePracticeResult(props.choirId, questionId, props.userId, attempt, controller.signal);
-      if (controller.signal.aborted || !current()) return;
-      if (!confirmed) return report('unconfirmed');
-      revalidatePracticeResults(props, questionId, props.exerciseType);
-      return 'saved';
+      const status = await submitPracticeResult(props.userId, props.choirId, questionId, attempt, canPublishResult, controller.signal);
+      if (!current()) return;
+      if (status === 'pending') {
+        resultFeedback.setMessage(t('resultSheet.pending'), { duration: 6000 });
+        return status;
+      }
+      return report(status);
     } catch (error) {
       if (controller.signal.aborted || !current()) return;
       if (isSightSingingMemberDenied(error)) memberDenied();
@@ -582,8 +576,34 @@ function PublishedResultRow({ row, place, tied, showVersions, showVoice, showSpe
   </li>;
 }
 
-function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId, completion, voices, attempt }: {
-  reads: ChallengeReads; questionId: string; version: number; userId: string; rhythm: boolean;
+type WaitingTake = Awaited<ReturnType<typeof pendingForQuestion>>[number];
+
+function WaitingScore({ userId, item, online, showVersion }: {
+  userId: string; item: WaitingTake; online: boolean; showVersion: boolean;
+}) {
+  const t = useMessages('practice');
+  const formatScore = useSightSingingScoreFormat();
+  const [busy, setBusy] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  const { result } = item;
+  async function retry() {
+    setBusy(true);
+    setWaiting(false);
+    const saved = await retryPracticeResult(userId, item).catch(() => false);
+    setWaiting(!saved);
+    setBusy(false);
+  }
+  return <li>
+    <div><strong>{t('sight.takeScore', { score: formatScore(result.score) })}</strong>
+      <small>{result.voiceName} · {result.speed.toFixed(2)}×{showVersion && ` · ${versionTag(result.version)}`}</small></div>
+    {online ? <button type="button" className="text-button" disabled={busy} onClick={() => void retry()}>
+      {busy ? t('resultSheet.sending') : t('retry')}</button> : <span>{t('resultSheet.waiting')}</span>}
+    {online && waiting && <small role="status">{t('resultSheet.unconfirmed')}</small>}
+  </li>;
+}
+
+function PublishedResults({ hasWaiting, reads, questionId, version, userId, rhythm, voiceId, completion, voices, attempt }: {
+  hasWaiting: boolean; reads: ChallengeReads; questionId: string; version: number; userId: string; rhythm: boolean;
   voiceId: string; completion: boolean; voices: { id: string; label: string }[]; attempt?: PracticeBoardAttempt;
 }) {
   const { choirId, canReadCloud } = reads;
@@ -604,6 +624,7 @@ function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId,
   const results = useChallengeRead(reads, { subjectId: questionId, variant }, signal =>
     (rhythm ? readRhythmResults : readSightSingingResults)(choirId, questionId, userId, filters, signal));
   const rows = results.data?.results;
+  const waitingOnly = hasWaiting && !rows?.length && !edition && !selectedVoice && !rate;
   const matchesAttempt = attempt && (!filters.version || filters.version === attempt.version)
     && (!filters.partId || filters.partId === (rhythm ? attempt.voiceId : attempt.voiceId.split(':', 1)[0]))
     && (!filters.partName || filters.partName === attempt.voiceName)
@@ -642,7 +663,7 @@ function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId,
     }
   };
   return <div className="challenge-published-results">
-      {!completion && <div className="challenge-result-filters">
+      {!completion && !waitingOnly && <div className="challenge-result-filters">
         {showVersions && <label className="challenge-version-filter">
           <span className="visually-hidden">{t('sight.resultVersionFilter')}</span>
           <select value={edition ?? ''} onChange={event => {
@@ -683,7 +704,7 @@ function PublishedResults({ reads, questionId, version, userId, rhythm, voiceId,
           )}</ul>
         : awaitingRead ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
         : !rows || results.error ? <p role="status">{t('sight.publishedResultsError')} <button type="button" className="text-button" onClick={refreshResults}>{t('sight.retryLoad')}</button></p>
-        : awaitingSave || completion ? null : <p className="challenge-empty">{t('sight.publishedResultsEmpty')}</p>}
+        : awaitingSave || completion || waitingOnly ? null : <p className="challenge-empty">{t('sight.publishedResultsEmpty')}</p>}
       </div>
       <ConfirmDialog busy={busy} onClose={() => setRemoving(null)} confirmation={removing && {
         title: removeLabel(removing.version), message: t('sight.withdrawDescription'),
@@ -1006,7 +1027,18 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const versionSuffix = version > 1 ? ` · ${versionTag(version)}` : '';
   const settingsOpen = panel === 'settings';
   const scoresOpen = panel === 'scores';
-  const showScores = saved && canReadCloud && playable;
+  const waitingQuestion = saved?.id;
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    const update = () => setRevision(n => n + 1);
+    window.addEventListener(pendingResultEvent, update);
+    return () => window.removeEventListener(pendingResultEvent, update);
+  }, []);
+  const waiting = useLiveQuery(() => waitingQuestion
+    ? pendingForQuestion(userId, choirId, waitingQuestion, rhythm).catch(() => []) : [],
+    [userId, choirId, waitingQuestion, rhythm, revision]) ?? [];
+  const hasWaiting = waiting.length > 0 && waiting[0].questionId === waitingQuestion;
+  const showScores = saved && (canReadCloud || hasWaiting) && playable;
   const mixerOpen = panel === 'mixer';
   const changeMixer = (open: boolean) => {
     setPanel(open ? 'mixer' : null);
@@ -1018,11 +1050,17 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   };
   const panelOpen = settingsOpen || mixerOpen || Boolean(showScores && scoresOpen);
   const board: PracticeBoard | undefined = showScores ? {
-    open: scoresOpen, close: () => setPanel(null), title: saved.title, target: rankingButton,
-    render: (voiceId, completion, attempt) => <PublishedResults key={`${saved.id}:${version}:${voiceId}:${completion}`}
+    localOnly: !canReadCloud, open: scoresOpen, close: () => setPanel(null), title: saved.title, target: rankingButton,
+    render: (voiceId, completion, attempt) => <>
+      {!completion && hasWaiting && <div className="practice-waiting">
+        <strong>{t('resultSheet.queued')}</strong>
+        <ul>{waiting.map(item => <WaitingScore key={item.result.id} userId={userId} item={item}
+          online={canReadCloud && online} showVersion={version > 1} />)}</ul>
+      </div>}
+      {canReadCloud && <PublishedResults hasWaiting={hasWaiting} key={`${saved.id}:${version}:${voiceId}:${completion}`}
       reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
       version={version} rhythm={rhythm} voiceId={voiceId} completion={completion} attempt={attempt}
-      voices={choices} />,
+      voices={choices} />}</>,
   } : undefined;
   const titleField = <div className="challenge-form-field">
     <label htmlFor={`${id}-name`}>{t('sight.name')}</label>
@@ -1071,6 +1109,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
           {canEdit && <button type="button" className="icon-button challenge-edit" aria-label={t('sight.edit')} title={t('sight.edit')}
             onClick={editQuestion}><Pencil size={18} aria-hidden="true" /></button>}
           {(board || saved && canReadCloud && readingSource) && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
+            data-waiting-score={hasWaiting || undefined} aria-description={hasWaiting ? t('resultSheet.queued') : undefined}
             title={t('sight.bestResults')} aria-haspopup="dialog" disabled={!board || audioBusy || measuring} data-score-pending={!board || undefined}
             onClick={() => setPanel('scores')}><Trophy size={18} aria-hidden="true" /></button>}
         </div>
