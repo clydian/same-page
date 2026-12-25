@@ -53,7 +53,7 @@ import { ScoreBadges } from './score-badge';
 import { nearbyPracticeRanks, rankScores } from './practice-ranking';
 import { RankBadge } from './practice-standing';
 import { sightSingingAccess } from './access';
-import { pendingForQuestion, retryPracticeResult, submitPracticeResult, pendingResultEvent } from './pending-results';
+import { pendingForQuestion, removePendingResult, retryPracticeResult, submitPracticeResult, pendingResultEvent } from './pending-results';
 import { leaderboardVariant, revalidatePracticeResults, readPracticeLeaderboard, readRhythmResults, readSightSingingResults, withdrawSightSingingResult,
   type PracticeResultSaveStatus, type SightSingingResultFilters } from './result-publication';
 import type { RhythmBadge, RhythmResultSubmission } from '../../shared/rhythm-results';
@@ -652,6 +652,8 @@ function PublishedResults({ hasWaiting, reads, questionId, version, userId, rhyt
     try {
       const kind = rhythm ? 'rhythm' : 'sight-singing';
       await withdrawSightSingingResult(choirId, questionId, userId, removing.id, removing.version, kind);
+      // Withdrawal retains the server receipt. Retire its local retry only after success.
+      await removePendingResult(userId, choirId, removing.id);
       if (mounted() && current()) revalidatePracticeResults(reads, questionId, kind);
     } catch (error) {
       if (mounted() && current()) {

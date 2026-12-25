@@ -15,6 +15,11 @@ const recordSchema = z.object({
 type Pending = z.infer<typeof recordSchema>;
 const inFlight = new Set<string>();
 const keyFor = (userId: string, record: Pending) => resultPrefix(userId, record.choirId) + record.result.id;
+
+// Dexie counts and removes the exact row in one write transaction.
+export function removePendingResult(userId: string, choirId: string, id: string) {
+  return localDatabase.system.where('key').equals(resultPrefix(userId, choirId) + id).delete().catch(() => 0);
+}
 export const pendingResultEvent = 'practice-result-pending';
 
 async function deliver(userId: string, record: Pending, signal: AbortSignal, retry: boolean) {
@@ -29,7 +34,7 @@ async function deliver(userId: string, record: Pending, signal: AbortSignal, ret
 }
 
 async function send(userId: string, record: Pending, signal: AbortSignal, retry: boolean, stored: boolean) {
-  const key = keyFor(userId, record);
+  const remove = () => removePendingResult(userId, record.choirId, record.result.id);
   try {
     if (!await deliver(userId, record, signal, retry)) return false;
   } catch (error) {
@@ -38,11 +43,14 @@ async function send(userId: string, record: Pending, signal: AbortSignal, retry:
     if (stored && error instanceof SettingsRequestError) {
       if (error.status === 401) throw error;
       if (!error.code || !['forbidden', 'permission_denied', 'invalid_result', 'question_version_not_found', 'result_conflict'].includes(error.code)) return false;
-      await localDatabase.system.delete(key).catch(() => undefined);
+      const removed = await remove();
+      if (retry && !removed) return false;
     }
     throw error;
   }
-  if (stored) await localDatabase.system.delete(key).catch(() => undefined);
+  // A withdrawal or another tab may have consumed this take while the receipt was in flight.
+  const removed = stored && await remove();
+  if (retry && !removed) return false;
   if (!signal.aborted) revalidatePracticeResults({ owner: `user:${userId}`, choirId: record.choirId },
     record.questionId, 'delay' in record.result ? 'rhythm' : 'sight-singing');
   return true;
