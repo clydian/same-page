@@ -33,7 +33,7 @@ export interface ReaderSyncStatus {
 export function deriveReaderSyncStatus({
   outcome, syncing, pendingCount, conflictCount, syncErrorCount,
   loaded = false, draftCount = 0, acceptedCount = 0, online = true,
-  permissionErrorCount = 0, localOnly = false, checkingLocal = false, cloudAvailability,
+  permissionErrorCount = 0, privateCopyPending, localOnly = false, checkingLocal = false, cloudAvailability,
 }: {
   localOnly?: boolean;
   outcome: ReaderSyncOutcome;
@@ -46,6 +46,7 @@ export function deriveReaderSyncStatus({
   acceptedCount?: number;
   online?: boolean;
   permissionErrorCount?: number;
+  privateCopyPending?: boolean;
   checkingLocal?: boolean;
   cloudAvailability?: "unavailable" | "denied";
 }, locale: AppLocale = getCurrentLocale()): ReaderSyncStatus {
@@ -58,7 +59,7 @@ export function deriveReaderSyncStatus({
   if (permissionErrorCount > 0) return {
     kind: "paused",
     summary: t("syncPausedSummary", { permissionErrorCount }),
-    message: t("syncBlockedByPermission", { permissionErrorCount }),
+    message: t(privateCopyPending ? "syncPausedSummary" : "syncBlockedByPermission", { permissionErrorCount }),
   };
   if (cloudAvailability === "denied") return { kind: "risk", message: t("cloudNotesAccessDenied") };
   if (outcome === "failed") return { kind: "failed", message: t("localActionFailed") };

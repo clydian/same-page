@@ -451,7 +451,7 @@
   "swipeHorizontally": "左右滑动",
   "swipeVertically": "上下滑动",
   "sync": "同步",
-  "syncBlockedByPermission": "{permissionErrorCount} 条笔记暂未同步。图层已停用、删除或编辑权已撤销。原图层可编辑后再试。图层到期后，草稿仍留在本机，不会转入同名新层。其他笔记照常同步。",
+  "syncBlockedByPermission": "{permissionErrorCount} 条笔记暂未同步。原层已停用、删除或编辑权已撤销。草稿留在本机，不会转入同名新层。其他笔记照常同步。",
   "syncFailed": "本机笔记已保存，云端未接受部分修改。",
   "syncNotesDescription": "获取成员最新笔记，并上传我的修改",
   "syncNow": "立即同步",

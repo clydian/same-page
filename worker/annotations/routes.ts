@@ -432,10 +432,13 @@ const annotationMoveRequestSchema = z.object({
     { message: "move requires distinct layers and an existing object" },
   )).length(1),
 });
-annotationRoutes.post("/choirs/:choirId/scores/:scoreId/annotations/push", context => pushAnnotationOperations(context, false));
-annotationRoutes.post("/choirs/:choirId/scores/:scoreId/annotations/move", context => pushAnnotationOperations(context, true));
+annotationRoutes.post("/choirs/:choirId/scores/:scoreId/annotations/push", context => pushAnnotationOperations(context, "push"));
+annotationRoutes.post("/choirs/:choirId/scores/:scoreId/annotations/move", context => pushAnnotationOperations(context, "move"));
 
-async function pushAnnotationOperations(context: Context<AppEnvironment>, moving: boolean) {
+// A separate route fails closed on Workers predating private transfers.
+annotationRoutes.post("/choirs/:choirId/scores/:scoreId/annotations/private-copy", context => pushAnnotationOperations(context, "private-copy"));
+
+async function pushAnnotationOperations(context: Context<AppEnvironment>, command: "push" | "move" | "private-copy") {
   const access = await resolveScoreAccess(context);
   if (access instanceof Response) return access;
   if (access.principal.kind !== "user") {
@@ -448,15 +451,17 @@ async function pushAnnotationOperations(context: Context<AppEnvironment>, moving
   ) {
     return context.json({ error: "local_workspace_owner_changed" }, 409);
   }
-  const parsed = (moving ? annotationMoveRequestSchema : annotationPushRequestSchema).safeParse(
+  const parsed = (command === "move" ? annotationMoveRequestSchema : annotationPushRequestSchema).safeParse(
     await context.req.json().catch(() => null),
   );
-  if (!parsed.success) return context.json({ error: "invalid_operations" }, 400);
+  if (!parsed.success || (command === "private-copy" && parsed.data.operations.some(op =>
+    op.type !== "upsert" || op.baseVersion !== 0 || op.layerId !== parsed.data.operations[0].layerId
+  ))) return context.json({ error: "invalid_operations" }, 400);
 
   try {
     const results = await synchronizeOperations(context.env.DB, {
       choirId: access.choirId, scoreId: access.scoreId, userId: access.principal.userId,
-    }, parsed.data.operations);
+    }, parsed.data.operations, command === "private-copy");
     return context.json({ results });
   } catch (error) {
     if (error instanceof AnnotationScopeAccessError) return context.json({ error: error.message }, error.status);
