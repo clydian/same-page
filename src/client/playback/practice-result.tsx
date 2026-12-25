@@ -48,6 +48,8 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
   const automatic = delay?.mode === 'auto';
   const alignment = delay?.alignment;
   const aligning = automatic && alignment === 'pending';
+  // Product decision: confirmation commits a score. Read-only views use × alone so closing never implies submission.
+  const canClose = !canConfirm && !aligning;
   const offset = typeof alignment === 'number'
     ? t(alignment < 0 ? 'resultSheet.earlier' : alignment > 0 ? 'resultSheet.later' : 'rhythm.milliseconds', { ms: Math.abs(alignment) })
     : alignment === 'pending' ? t('resultSheet.aligning')
@@ -61,9 +63,9 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     onDismiss();
   };
   const acknowledge = () => {
-    if (flight.current || aligning) return;
+    if (!canConfirm || flight.current || aligning) return;
     // Persist on the gesture, before the animation or a possible page exit.
-    if (canConfirm) onConfirm();
+    onConfirm();
     const target = board?.target.current, card = modal.current;
     if (!card || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dismiss(true); return; }
     const from = card.getBoundingClientRect(), to = target.getBoundingClientRect();
@@ -100,12 +102,12 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
     return () => cancelAnimationFrame(frame);
   }, [visible]);
   return <ModalOverlay ref={overlay} className="modal-overlay practice-result-overlay" isOpen={visible}
-    isKeyboardDismissDisabled={open} onOpenChange={next => { if (!next && !open) dismiss(false); }}>
+    isKeyboardDismissDisabled={!canClose} onOpenChange={next => { if (!next && canClose) dismiss(false); }}>
     <Modal ref={modal} className="app-modal practice-result-modal">
-      <Dialog exitDisabled={open} className="app-dialog practice-result-sheet">
+      <Dialog exitDisabled={!canClose} className="app-dialog practice-result-sheet">
         <div className="practice-result-heading">
           <Heading slot="title">{t(open ? 'resultSheet.title' : 'sight.bestResults')}</Heading>
-          {!open && <Button className="icon-button" aria-label={t('close')}
+          {canClose && <Button className="icon-button" autoFocus={!returning || board?.open} aria-label={t('close')}
             onPress={() => dismiss(false)}><X size={20} aria-hidden="true" /></Button>}
         </div>
         {open && grade && <div className="practice-result-summary">
@@ -132,9 +134,9 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
           </div>
           {board.render(voiceId, open, attempt)}
         </section>}
-        <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} isDisabled={aligning} onPress={acknowledge}>
-          {t(canConfirm ? 'reviewPlayback.confirm' : 'resultSheet.dismiss')}
-        </Button>
+        {canConfirm && <Button className="primary-button practice-result-dismiss" autoFocus={!returning} isDisabled={aligning} onPress={acknowledge}>
+          {t('reviewPlayback.confirm')}
+        </Button>}
       </Dialog>
     </Modal>
   </ModalOverlay>;

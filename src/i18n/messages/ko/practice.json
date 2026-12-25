@@ -380,7 +380,6 @@
     "noScorableNotes": "채점할 수 있는 음이 없습니다",
     "you": "나",
     "title": "이번 점수",
-    "dismiss": "확인",
     "auto": "지연 자동 조정",
     "autoNotApplied": "이번 시도에 적용되지 않음({reason})",
     "aligning": "이번 시도의 지연 추정 중…",

@@ -380,7 +380,6 @@
     "noScorableNotes": "No hay notas que se puedan evaluar",
     "you": "Tú",
     "title": "Tu resultado",
-    "dismiss": "Entendido",
     "auto": "Ajustar el retraso automáticamente",
     "autoNotApplied": "No se aplicó en este intento ({reason})",
     "aligning": "Estimando el desfase de este intento…",

@@ -133,7 +133,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   const run = page.locator('.rhythm-run');
   const sheet = page.getByRole('dialog', { name: 'Your score', exact: true });
   const headline = sheet.locator('.practice-result-grade');
-  const dismiss = sheet.getByRole('button', { name: /^(Got it|Confirm score)$/ });
+  const dismiss = sheet.getByRole('button', { name: /^(Close|Confirm score)$/ });
   const adjust = sheet.getByRole('button', { name: 'Adjust manually', exact: true });
   const automatic = sheet.getByText('Auto-adjust delay', { exact: true });
   const shift = run.getByRole('slider', { name: 'Adjust replay alignment' });
@@ -324,7 +324,7 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await automatic.click();
   await expect(sheet.locator('.practice-result-offset')).toHaveText('Not applied to this take (fewer than 6 note attacks or usable taps)');
   await expect(page.getByRole('status').filter({ hasText: 'This take scored 0' })).toBeVisible();
-  await dismiss.click();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   assert.equal(writes.length, 4);
 
   await retry.click();

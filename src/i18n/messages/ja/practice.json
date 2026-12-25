@@ -380,7 +380,6 @@
     "noScorableNotes": "判定できる音がありません",
     "you": "あなた",
     "title": "今回のスコア",
-    "dismiss": "わかりました",
     "auto": "遅延を自動調整",
     "autoNotApplied": "今回は未適用（{reason}）",
     "aligning": "今回の遅延を推定中…",

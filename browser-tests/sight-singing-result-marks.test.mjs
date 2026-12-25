@@ -94,7 +94,7 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   const run = page.locator('.challenge-run');
   const results = page.getByRole('dialog', { name: '本次成绩' });
   const grade = results.locator('.practice-result-grade strong');
-  const dismiss = results.getByRole('button', { name: /^(确认成绩|知道了)$/ });
+  const dismiss = results.getByRole('button', { name: /^(确认成绩|关闭)$/ });
   const auto = results.getByText('自动调整延迟', { exact: true });
   const adjust = results.getByRole('button', { name: '手动调整' });
   const graph = page.locator('.challenge-graph');
@@ -315,7 +315,7 @@ test('sight-singing result marks uniform and split beams and ties, with a keyed 
   await expect(offset).toHaveText('本次未应用（录音中可辨认的演唱音高太少）');
   await expect(results.locator('.practice-result-detail')).toHaveText('本次没有可判分的音');
   await expect(results.locator('.practice-result-ranking')).toHaveCount(0);
-  await dismiss.click();
+  await results.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(run.locator('.challenge-staff-trace-curve')).toHaveCount(0);
 
   await retry.click();
