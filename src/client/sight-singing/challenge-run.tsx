@@ -545,9 +545,6 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
           result.adjust();
         },
       } : undefined}
-      onDismiss={settle} onAcknowledge={() => {
-        if (result.sheet && board && navigator.onLine) confirm();
-        settle();
-      }} />
+      onDismiss={settle} onConfirm={confirm} />
   </div>;
 }

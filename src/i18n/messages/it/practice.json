@@ -397,7 +397,7 @@
     "manual": "Regola manualmente",
     "done": "Termina la regolazione",
     "restore": "Ripristina l’allineamento iniziale",
-    "notSubmitted": "Risultato non inviato. Puoi ancora riascoltare la prova.",
+    "pending": "Risultato salvato sul dispositivo. Verrà inviato al ritorno della connessione.",
     "unconfirmed": "Impossibile confermare il salvataggio del risultato.",
     "failed": "Impossibile salvare il risultato."
   },

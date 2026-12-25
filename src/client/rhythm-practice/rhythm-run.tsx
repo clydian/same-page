@@ -427,9 +427,6 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
           result.adjust();
         },
       } : undefined}
-      onDismiss={settle} onAcknowledge={() => {
-        if (result.sheet && board && navigator.onLine) confirm();
-        settle();
-      }} />
+      onDismiss={settle} onConfirm={confirm} />
   </section>;
 }

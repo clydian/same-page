@@ -25,6 +25,14 @@ export function LocalIdentityObserver() {
   useLayoutEffect(() => {
     observeNavigationSession(identity.authenticatedUserId ? `${identity.authenticatedUserId}:${identity.authenticatedSessionId ?? ""}` : null, identity.localUserId, identity.onlineState === "checking" || identity.onlineState === "unreachable" || identity.onlineState === "local-unavailable");
   }, [identity.authenticatedUserId, identity.authenticatedSessionId, identity.localUserId, identity.onlineState]);
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+    void import('../sight-singing/pending-results').then(({ startResultRecovery }) => {
+      if (!controller.signal.aborted) startResultRecovery(userId, controller.signal);
+    }).catch(() => { /* An offline launch can recover on the next authenticated start. */ });
+    return () => controller.abort();
+  }, [userId, identity.authenticatedSessionId]);
   const readerIdentity = useRef(identity.localUserId);
   const [identityState, setIdentityState] = useState<{
     observedUserId: string | undefined;

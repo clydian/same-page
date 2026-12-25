@@ -205,11 +205,13 @@ it("clears usage summaries and retired practice records only for the signing-out
   const keys = (userId: string) => {
     const owner = encodeURIComponent(authenticatedLocalOwnerKey(userId));
     return [JSON.stringify(["drive-usage-v1", authenticatedLocalOwnerKey(userId), "drive"]),
+      `practice-result:v1:${userId}:drive:take`,
       `same-page:sight-singing:v1:${owner}:drive:question`, `same-page:sight-singing-takes:v1:${owner}:drive:take`];
   };
   const [own, other] = [keys("user-1"), keys("user-10")];
   const blob = new NodeBlob(["synthetic score"]) as Blob;
   await localDatabase.system.bulkPut([...own, ...other].map(key => ({ key, value: "{}", blob })));
+  expect((await getLogoutLocalSummary()).pendingOperations).toBe(1);
 
   await clearPrivateLocalDataAfterLogout();
 

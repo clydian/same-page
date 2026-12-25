@@ -1,5 +1,5 @@
 import { ArrowLeft, RotateCcw, X } from 'lucide-react';
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button, Heading, Modal, ModalOverlay, Switch } from 'react-aria-components';
 import { useMessages } from '../../i18n';
 import type { SightSingingResultSubmission } from '../../shared/sight-singing-results';
@@ -18,7 +18,6 @@ export type PracticeBoardAttempt = {
 export type PracticeBoard = {
   open: boolean; close: () => void; title: string;
   target: RefObject<HTMLButtonElement | null>;
-  notifyNotSubmitted: () => void;
   render: (voiceId: string, completion: boolean, attempt?: PracticeBoardAttempt) => ReactNode;
 };
 
@@ -28,21 +27,20 @@ export type PracticeAutomaticAlignment = number | 'pending' | 'insufficientRhyth
   | 'insufficientPitch' | 'noPitchMatch' | 'unavailable';
 
 export function PracticeResultSheet({ open, returning, grade, board, voiceId, attempt, delay,
-  onDismiss, onAcknowledge }: {
+  onDismiss, onConfirm }: {
   open: boolean; returning: boolean; grade?: PracticeGrade;
   board?: PracticeBoard; voiceId: string; attempt?: PracticeBoardAttempt;
   delay?: { mode: PracticeDelayMode; onMode: (mode: PracticeDelayMode) => void; alignment?: PracticeAutomaticAlignment; rawTaps?: boolean; onAdjust: () => void };
-  onDismiss: () => void; onAcknowledge: () => void;
+  onDismiss: () => void; onConfirm: () => void;
 }) {
   const t = useMessages('practice');
   const modal = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
-  // The board disappears offline. Remember only a submission offered for this
-  // attempt, so a purely offline practice never reports a failed upload.
-  const offered = useRef<{ id: string; notify: () => void }>(null);
-  useEffect(() => {
-    if (!open) offered.current = null;
-    else if (board && attempt) offered.current = { id: attempt.id, notify: board.notifyNotSubmitted };
-  }, [open, board, attempt]);
+  // Keep the same explicit action if the leaderboard disappears mid-review.
+  // A take that never had a cloud preview stays local.
+  const [offered, setOffered] = useState<string>();
+  const canConfirm = open && attempt && (board || offered === attempt.id);
+  const nextOffer = canConfirm ? attempt.id : undefined;
+  if (nextOffer !== offered) setOffered(nextOffer);
   const flight = useRef<Animation>(null);
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;
@@ -57,16 +55,15 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
         : alignment && t('resultSheet.autoNotApplied', { reason: t(`resultSheet.alignmentFailure.${alignment}`) });
   const dismiss = (acknowledged: boolean) => {
     const confirmed = acknowledged || flight.current !== null;
-    if (confirmed && open && attempt && offered.current?.id === attempt.id && (!board || !navigator.onLine)) {
-      offered.current.notify();
-    }
     flight.current?.cancel();
     flight.current = null;
     restoreFocus.current = confirmed || !open ? board?.target.current ?? null : null;
-    if (confirmed) onAcknowledge(); else onDismiss();
+    onDismiss();
   };
   const acknowledge = () => {
     if (flight.current || aligning) return;
+    // Persist on the gesture, before the animation or a possible page exit.
+    if (canConfirm) onConfirm();
     const target = board?.target.current, card = modal.current;
     if (!card || !target || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dismiss(true); return; }
     const from = card.getBoundingClientRect(), to = target.getBoundingClientRect();
@@ -136,7 +133,7 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
           {board.render(voiceId, open, attempt)}
         </section>}
         <Button className="primary-button practice-result-dismiss" autoFocus={!returning || board?.open} isDisabled={aligning} onPress={acknowledge}>
-          {t(open && attempt && board ? 'reviewPlayback.confirm' : 'resultSheet.dismiss')}
+          {t(canConfirm ? 'reviewPlayback.confirm' : 'resultSheet.dismiss')}
         </Button>
       </Dialog>
     </Modal>

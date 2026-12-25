@@ -1,3 +1,4 @@
+import { pendingResults } from '../sight-singing/pending-result-store';
 import { rememberOfflineSession, readOfflineSession } from "./offline-session";
 import { publishedQuestionFiles } from "../platform/published-question-files";
 import { clearUserAppearance } from "../appearance/appearance-store";
@@ -43,7 +44,8 @@ export async function getLogoutLocalSummary(): Promise<LogoutLocalSummary> {
     return { pendingOperations: 0, conflicts: 0, syncErrors: 0, attachmentDrafts: 0 };
   }
   const owners = [ownerKey, experienceOwnerKey(ownerKey)];
-  const [pendingOperations, conflicts, syncErrors, drafts] = await Promise.all([
+  const [results, pendingOperations, conflicts, syncErrors, drafts] = await Promise.all([
+    pendingResults(ownerKey.slice(5)).count(),
     localDatabase.annotationOutbox.where("ownerKey").anyOf(owners).count(),
     localDatabase.annotationConflicts.where("ownerKey").anyOf(owners).count(),
     localDatabase.annotations
@@ -53,7 +55,7 @@ export async function getLogoutLocalSummary(): Promise<LogoutLocalSummary> {
       .count(),
     localDatabase.annotations.where("ownerKey").anyOf(owners).filter(annotation => annotation.state === "draft").count(),
   ]);
-  return { pendingOperations: pendingOperations + drafts, conflicts, syncErrors, attachmentDrafts: countMarkdownDrafts(ownerKey) };
+  return { pendingOperations: pendingOperations + drafts + results, conflicts, syncErrors, attachmentDrafts: countMarkdownDrafts(ownerKey) };
 }
 
 export async function clearPrivateLocalDataAfterLogout() {
@@ -79,6 +81,7 @@ export async function clearPrivateLocalDataAfterLogout() {
       localDatabase.offlineSnapshots,
     ],
     async () => {
+      await pendingResults(ownerKey.slice(5)).delete();
       if (ownerKey === `user:${(await readOfflineSession())?.userId}`) await rememberOfflineSession(null);
       else await publishedQuestionFiles(ownerKey).delete();
       await localDatabase.system.filter(record => owners.some(owner => record.key === membershipSnapshotKey(owner) || isDriveUsageKey(record.key, owner) || isAttachmentDirectoryKey(record.key, owner) || isMaterialCacheKey(record.key, owner) || isMusicXmlFileKey(record.key, owner) || isRetiredPracticeKey(record.key, owner) || record.key.startsWith(JSON.stringify(["reading-defaults", owner]).slice(0, -1)) || record.key.startsWith(JSON.stringify(["reading-preference-version", owner]).slice(0, -1)))).delete();

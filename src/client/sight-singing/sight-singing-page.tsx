@@ -29,7 +29,7 @@ import { driveCacheOwnerKey, type DriveCacheOwnerKey } from '../score-library/dr
 import { useDriveLibraryResource } from '../score-library/use-drive-library';
 import { Dialog, Menu } from '../navigation/overlays';
 import { captureNavigationIdentity, type DriveReadIdentity } from '../settings/navigation-events';
-import { invalidateReadResources, revalidateReadResources } from '../settings/read-resource';
+import { invalidateReadResources } from '../settings/read-resource';
 import { useReadResource } from '../settings/use-read-resource';
 import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-settings-lifetime';
 import { ConfirmDialog } from '../settings/confirm-dialog';
@@ -53,7 +53,8 @@ import { ScoreBadges } from './score-badge';
 import { nearbyPracticeRanks, rankScores } from './practice-ranking';
 import { RankBadge } from './practice-standing';
 import { sightSingingAccess } from './access';
-import { readPracticeLeaderboard, readRhythmResults, readSightSingingResults, savePracticeResult, withdrawSightSingingResult,
+import { submitPracticeResult } from './pending-results';
+import { leaderboardVariant, revalidatePracticeResults, readPracticeLeaderboard, readRhythmResults, readSightSingingResults, withdrawSightSingingResult,
   type PracticeResultSaveStatus, type SightSingingResultFilters } from './result-publication';
 import type { RhythmBadge, RhythmResultSubmission } from '../../shared/rhythm-results';
 import { sightSingingSpeeds, type PublishedSightSingingResult, type PracticeLeaderboard, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
@@ -146,15 +147,6 @@ type RankSummary = PracticeLeaderboard['participants'][number];
 type PublishedPracticeRow = PublishedSightSingingResult & { rhythmBadge?: RhythmBadge };
 const resultVariant = (rhythm: boolean, filters: SightSingingResultFilters) =>
   (rhythm ? 'rhythm:' : '') + JSON.stringify(filters);
-
-const leaderboardVariant = (kind: PracticeQuestionType) => kind === 'rhythm' ? 'rhythm-leaderboard' : 'leaderboard';
-
-function revalidatePracticeResults({ owner, choirId }: Pick<DriveContext, 'owner' | 'choirId'>, questionId: string, kind: PracticeQuestionType) {
-  const board = leaderboardVariant(kind);
-  // Fence pre-write reads for the aggregate and every filter on this question.
-  revalidateReadResources(key => key.owner === owner && key.driveId === choirId && key.kind === 'sight-singing'
-    && (key.variant === board || key.subjectId === questionId && (kind !== 'rhythm' || key.variant?.startsWith('rhythm:') === true)));
-}
 
 function useChallengeRead<T>({ owner, choirId, canReadCloud, onMemberDenied }: ChallengeReads, key: Pick<DriveReadIdentity, 'subjectId' | 'variant'>,
   load: (signal: AbortSignal) => Promise<T>, enabled = true) {
@@ -272,16 +264,18 @@ function QuestionLibrary({ driveName, checking, ...props }: DriveContext & { dri
         : libraryMessages('settingsMutationOperationResultNotConfirmed'), { duration: 8000 });
       return status;
     };
-    if (!canPublishResult || !navigator.onLine) return report('failed');
-    if (!rhythm) resultFeedback.dismiss();
+    if (denied) return report('failed');
+    resultFeedback.dismiss();
     const controller = new AbortController(), current = captureNavigationIdentity();
     resultLifetimes.current.add(controller);
     try {
-      const confirmed = await savePracticeResult(props.choirId, questionId, props.userId, attempt, controller.signal);
-      if (controller.signal.aborted || !current()) return;
-      if (!confirmed) return report('unconfirmed');
-      revalidatePracticeResults(props, questionId, props.exerciseType);
-      return 'saved';
+      const status = await submitPracticeResult(props.userId, props.choirId, questionId, attempt, canPublishResult, controller.signal);
+      if (!current()) return;
+      if (status === 'pending') {
+        resultFeedback.setMessage(t('resultSheet.pending'), { duration: 6000 });
+        return status;
+      }
+      return report(status);
     } catch (error) {
       if (controller.signal.aborted || !current()) return;
       if (isSightSingingMemberDenied(error)) memberDenied();
@@ -1019,7 +1013,6 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const panelOpen = settingsOpen || mixerOpen || Boolean(showScores && scoresOpen);
   const board: PracticeBoard | undefined = showScores ? {
     open: scoresOpen, close: () => setPanel(null), title: saved.title, target: rankingButton,
-    notifyNotSubmitted: () => feedback.setMessage(t('resultSheet.notSubmitted'), { duration: 6000 }),
     render: (voiceId, completion, attempt) => <PublishedResults key={`${saved.id}:${version}:${voiceId}:${completion}`}
       reads={{ owner, choirId, canReadCloud, onMemberDenied }} userId={userId} questionId={saved.id}
       version={version} rhythm={rhythm} voiceId={voiceId} completion={completion} attempt={attempt}

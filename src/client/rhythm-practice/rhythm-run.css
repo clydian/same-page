@@ -1,6 +1,6 @@
 .rhythm-run:not([data-reviewing]) { min-block-size: 18rem; }
 .challenge-workspace[data-rhythm][data-practice] .challenge-page { overflow-y: auto; }
-body:has(.challenge-workspace[data-rhythm][data-practice]) .feedback-toast-region {
+body:has(.challenge-workspace[data-rhythm][data-practice]):not(:has(.rhythm-run[data-reviewing])) .feedback-toast-region {
   inset-block-start: calc(var(--safe-top) + 4.5rem);
   inset-block-end: auto;
 }

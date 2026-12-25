@@ -397,7 +397,7 @@
     "manual": "手动调整",
     "done": "结束调整",
     "restore": "恢复初始对齐",
-    "notSubmitted": "本次成绩未提交，仍可回听。",
+    "pending": "成绩已暂存，联网后会自动提交。",
     "unconfirmed": "暂无法确认成绩已保存。",
     "failed": "成绩保存失败。"
   },

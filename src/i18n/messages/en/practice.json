@@ -397,7 +397,7 @@
     "manual": "Adjust manually",
     "done": "Finish adjustment",
     "restore": "Restore initial alignment",
-    "notSubmitted": "Score not submitted. You can still replay this take.",
+    "pending": "Score saved on this device. It will submit automatically when online.",
     "unconfirmed": "Couldn’t confirm the score was saved.",
     "failed": "Couldn’t save the score."
   },
