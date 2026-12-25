@@ -1,6 +1,7 @@
 import { surfaces } from "./assistant-catalog";
 import { z } from "zod";
 
+export const assistantStreamMs = 90_000;
 export const questionLimit = 2000;
 export const dictationSeconds = 60;
 export const measureNumber = z.string().regex(/^[\w.-]{1,12}$/);

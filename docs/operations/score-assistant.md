@@ -62,7 +62,7 @@
 
 - 直接提问即可。模型按需查阅，目录最多 100 项，范围限于当前页已同步的本人和有效共享层文字批注，以及当前谱的 Markdown 和 PDF 附件。无其他成员的个人层、手写、音频、跨谱查询或写入能力。
 - 各层按位置最多 20 条完整文字批注、合计 3000 字符。Markdown 只取开头 8000 字节中的前 3000 字符。超出部分标记截断。只有请求 PDF 时浏览器才加载该附件并渲染一页。可在问题里指定页码，未指定时要求模型取第 1 页，传给 Worker 的图片数据 URL 合计最多 600000 字符。
-- [AI SDK 7](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling) 使用 `streamText` 和 `toolCallConcurrency: 1`，同一步的工具按顺序共享读取预算和取图状态。默认由模型选择工具，不自动重试。演示请求也保留自动选择，模型通过原生工具提交组件。必填属性提示和子节点引用均取自当前 A2UI Basic v1 catalog。SDK 将参数校验错误反馈给模型，同一次无效调用只按终态记录一次，不保存错误原文。合谱另行检查树深、重复引用、数据绑定、动作及媒体权限。工具回传已接受的控件、谱段位置和布局数量，遇到不合规布局会给出受限的错误类别、位置及修正建议。质量记录只增加固定类别和可选的组件序号。新版读谱器用 `X-Assistant-Feedback: 1` 接收分段试听和部分结果，同一声部同一谱段只显示一次。组件未生成时保留通过校验的讲解和控件，并显示重试提示。重试期间保留可用回答和控件，完整的新结果通过校验后才替换。取图续答的签名票据保留前面谱段的查询和控件选择，Worker 复核权限后从同一份谱码恢复。普通回答一次推理。模型按需调用 `read_sources`（累计至多 3 项资料）、`read_page`、`read_musicxml` 或 `show_components`，可分步核对。工具执行时复核授权，推理前检查额度，含取图续答最多六次推理，最后一步只答文字。仅工具调用通过组件结构、绑定及资源校验后才生成界面，支持 A2UI 1.0 全部 18 类基础组件与音乐控件。正文中的协议片段不会触发动作。识别到误输出的组件协议时保留前面的讲解，允许用户重试。明确要求的代码示例仍按 Markdown 显示。
+- [AI SDK 7](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling) 使用 `streamText` 和 `toolCallConcurrency: 1`，同一步的工具按顺序共享读取预算和取图状态。默认由模型选择工具，不自动重试。演示请求也保留自动选择，模型通过原生工具提交组件。必填属性提示包含 A2UI Basic v1 的顶层和 `allOf` 属性。工具说明提供一个可调整的绑定示例。校验失败时仅按白名单反馈组件类型、位置、字段及必填项。SDK 将参数校验错误反馈给模型，同一次无效调用只按终态记录一次，不保存错误原文。合谱另行检查树深、重复引用、数据绑定、动作及媒体权限。工具回传已接受的控件、谱段位置和布局数量，遇到不合规布局会给出受限的错误类别、位置及修正建议。质量记录只增加固定类别和可选的组件序号。新版读谱器用 `X-Assistant-Feedback: 1` 接收分段试听和部分结果，同一声部同一谱段只显示一次。组件未生成时保留通过校验的讲解和控件，并显示重试提示。重试期间保留可用回答和控件，完整的新结果通过校验后才替换。取图续答的签名票据保留前面谱段的查询和控件选择，Worker 复核权限后从同一份谱码恢复。普通回答一次推理。模型按需调用 `read_sources`（累计至多 3 项资料）、`read_page`、`read_musicxml` 或 `show_components`，可分步核对。工具执行时复核授权，推理前检查额度，含取图续答最多六次推理，最后一步只答文字。仅工具调用通过组件结构、绑定及资源校验后才生成界面，支持 A2UI 1.0 全部 18 类基础组件与音乐控件。正文中的协议片段不会触发动作。识别到误输出的组件协议时保留前面的讲解，允许用户重试。明确要求的代码示例仍按 Markdown 显示。
 
 首次启用建议用有授权的合成谱和较低的个人额度，分别提问一次谱码和图像，检查回答、用量和失败提示。未配置服务时不会回放样例。
 
@@ -80,6 +80,8 @@
 运行 `npm run test:assistant` 构建启用助理的版本并执行 Chromium 回归。使用本地合成谱、真实的本地资料复核和受控的模型响应，覆盖下载失败后重试、键盘框选、跨页原图重试、批注变更后重连及权限撤销。无需生产凭据。助理的 JS 和 CSS 按需获取，下载失败可再次点击助理按钮，阅读谱面不依赖这些资源。
 
 ## 流式协议与上线核验
+
+流式问答用 [AI SDK 的输出超时](https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text)，每步首个有效分块及相邻有效分块间最多等待 35 秒，心跳不续时。单次服务端请求最多 90 秒，账号占用到期留出 10 秒释放余量，完成即释放。客户端整轮含权限检查和取图续答最多 105 秒。旧非流式请求保持 35 秒。
 
 新版请求带 `protocol: 3` 和 `Accept: text/event-stream`。使用 [AI SDK UI 消息流](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage) 的 text-delta 和 data-result。后者携带已校验终态或客户端取图请求，释放账户锁后才发送。发送失败或断流时原位保留问题、已有文字和重试入口。重试沿用原问题、原页、同一模型和原始附图意图，复核当前权限与资料版本，保留下一条草稿，重新计费。断网与主动停止分开显示，恢复联网不会自动重发。停止会中止读取、尝试取消推理并刷新余额。上游可能仍在执行，暂忙时由用户手动重试。租约最长约 45 秒。兼容 JSON 和旧事件协议，仅协议 2 的旧阅读器回传最多两小节的组件证据。排错可查看 assistant_step、assistant_tool、assistant_failed 的阶段和类别，不记录问题、工具实参、谱面或原始响应。
 
@@ -103,7 +105,7 @@ try{
  const result=await lesson({model:"@cf/google/gemma-4-26b-a4b-it",ai},
    "介绍乐谱前8小节，并用键盘让我试听",[],1,2,
    {name:"duo.musicxml",read},
-   {entries:[],used:[],read:async()=>[]},undefined,AbortSignal.timeout(35000),async()=>{},"duo.pdf")
+   {entries:[],used:[],read:async()=>[]},undefined,AbortSignal.timeout(90_000),async()=>{},"duo.pdf")
  console.log(result.info.bars?.map(b=>b.number),result.answer.blocks.map(b=>b.type))
 }catch(e){console.error(e.name==="Error" && e.call?"Requested a page, verify in reader":"Check test binding or model");process.exitCode=1}
 JS

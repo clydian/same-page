@@ -460,7 +460,10 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
   expect((await ask("展示 A2UI 组件的 JSON 代码")).answer.blocks).toEqual([{ type: "Text", text: code }]);
   expect(run.mock.calls[3][1].tool_choice).toBe("auto");
   run.mockResolvedValueOnce(frame({ content: intro + 'show_components({"surface":' }, "stop"));
-  await expect(ask("再说一点")).rejects.toThrow("componentError");
+  expect(await ask("再说一点")).toMatchObject({
+    componentError: true,
+    answer: { blocks: [{ type: "Text", text: intro.trim() }] },
+  });
   expect(delta.mock.calls.at(-1)).toEqual([intro]);
   run.mockResolvedValueOnce(frame({ content: intro }, "length"));
   await expect(ask("什么是弱起？")).rejects.toThrow("incomplete");
@@ -491,7 +494,7 @@ test("lesson keeps wire fragments out of streamed prose and distinguishes a real
   const feedback = run.mock.calls.at(-1)?.[1].messages.at(-1).content;
   expect(JSON.parse(feedback)).toMatchObject({
     surfaceAccepted: false,
-    problem: { code: "schema", index: 0, field: "child" },
+    problem: { code: "schema", index: 0, field: "child", reason: "missing", component: "Card", required: ["child"] },
   });
   expect(trace).toHaveBeenCalledWith(expect.objectContaining({ issue: "schema", componentIndex: 0 }));
   expect(feedback + JSON.stringify(trace.mock.calls)).not.toContain("not_logged");
@@ -767,7 +770,13 @@ test("catalog readers can retry rejected surfaces and a late-entering line, neve
   const display = run.mock.calls[0][1].tools.find(
     (t: { function: { name: string } }) => t.function.name === "show_components",
   );
-  expect(display.function.description).toContain("Card(child)");
+  const guide = display.function.description;
+  expect(guide).toContain("Card(child)");
+  for (const name of ["Button", "TextField", "CheckBox", "ChoicePicker", "Slider", "DateTimeInput"])
+    expect(guide).toMatch(new RegExp(name + "\\([^)]+\\)"));
+  expect(guide).toContain("Button(child,action)");
+  const { surface: catalogSurface } = await import("../../src/shared/assistant-catalog");
+  expect(catalogSurface.safeParse(JSON.parse(guide.split("\n").at(-1)).surface).success).toBe(true);
   expect(result.answer.surfaces).toEqual([surface]);
   expect(result.componentError).toBeUndefined();
   expect(JSON.parse(run.mock.calls[2][1].messages.at(-1).content)).toMatchObject({

@@ -27,6 +27,7 @@ import { useMessages } from "../../i18n";
 import {
   answerBuffer,
   assistantModels,
+  assistantStreamMs,
   type AssistantModel,
   pointMultiplier,
   questionLimit,
@@ -436,9 +437,10 @@ export default function ScoreAssistant(
     setPending(true);
     fail(undefined);
     try {
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(40000)]);
+      // Bound the entire turn including permission check, optional PDF handoff and final status.
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(assistantStreamMs + 15_000)]);
       // A collaborator can edit a note without a page turn or reconnect.
-      const access = await inspect(target, signal, record);
+      const access = await inspect(target, AbortSignal.any([signal, AbortSignal.timeout(12_000)]), record);
       catalog = access;
       signal.throwIfAborted();
       if (!acceptAccess(source, access, previous ? undefined : turn.question)) {

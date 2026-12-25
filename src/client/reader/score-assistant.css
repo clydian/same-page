@@ -453,6 +453,7 @@ dialog.score-assistant {
   color: inherit;
 }
 .sa-stack {
+  --a2ui-slider-margin:8px 0;
   --a2ui-card-background:#f2f7f4;
   --a2ui-card-border:1px solid #dbe8e0;
   --a2ui-card-border-radius:16px;
