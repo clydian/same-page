@@ -2,7 +2,7 @@ import { useMessages } from "../../i18n";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { TaskHeader } from "../components/task-header";
-import { UpdateDetails } from "../components/reload-prompt";
+import { UpdateDetails } from "../updates/update-details";
 import { usePageRecoveryStatus } from "../updates/use-update-status";
 import "../support-pages.css";
 

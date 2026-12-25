@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registration, registrationUpdateMock, setRegistrationWaiting, setShouldNeedRefresh, updateServiceWorkerMock } from "../../test/pwa-register-mock";
 import { holdUpdate } from "../updates/update-safety";
 import { setUpdateStatus } from "../updates/update-status";
-import { ReloadPrompt, UpdateDetails } from "./reload-prompt";
+import { ReloadPrompt } from "./reload-prompt";
+import { UpdateDetails } from "../updates/update-details";
 
 describe("background updates", () => {
   beforeEach(() => {

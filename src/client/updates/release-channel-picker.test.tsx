@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { releaseChangeKey } from './release-channel';
 import { ReleaseChannelMonitor, ReleaseChannelPicker } from './release-channel-picker';
 import { releaseContract, type ReleaseTarget } from '../../shared/release-channels';
-import { UpdateDetails } from '../components/reload-prompt';
+import { UpdateDetails } from './update-details';
 import { setUpdateStatus } from './update-status';
 vi.mock('../../shared/build',async importOriginal=>({...await importOriginal<typeof import('../../shared/build')>(),buildId:'a'.repeat(40),buildVersion:'v26.10.22.1600'}));
 afterEach(()=>{vi.unstubAllGlobals();localStorage.clear();});

@@ -2,7 +2,7 @@ import { MemoryRouter } from "react-router-dom";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ResourcePreparation } from "./resource-preparation";
-import { UpdateDetails } from "../components/reload-prompt";
+import { UpdateDetails } from "./update-details";
 import { UpdateCheckSchedule } from "./update-check-schedule";
 import { UpdateController } from "./update-controller";
 import { canAcceptUpdate, holdUpdate, noteUpdateInteraction, setUpdateRoute } from "./update-safety";
