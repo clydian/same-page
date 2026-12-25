@@ -82,6 +82,7 @@ import {
   useReaderPreferences,
 } from "../reader/use-reader-preferences";
 import { usePagedReader } from "../reader/use-paged-reader";
+import { PausedNotesDialog } from "../reader/paused-notes-dialog";
 import { ReaderConflictDialog } from "../reader/reader-conflict-dialog";
 
 import type { DiagnosticReader } from "../../shared/diagnostic-report";
@@ -224,6 +225,8 @@ function ReaderPageContent() {
   const { editor, persistence } = useAnnotationEditor(workspace);
   const editing = editor !== null && editor === editingEditor;
   const [exportOpen, setExportOpen] = useState(false);
+  const [pausedReview, setPausedReview] = useState<string | null>(null);
+  const [deferredNotes, setDeferredNotes] = useState<string | null>(null);
   const [conflictOpen, setConflictOpen] = useState(false);
   const conflictTrigger = useRef<HTMLButtonElement>(null);
   const previousConflictOpen = useRef(false);
@@ -280,6 +283,12 @@ function ReaderPageContent() {
   const layers = useReadingPreferenceProjection(workspace, [...activeAnnotations?.layers ?? []])
     .map(layer => layer.id === GUEST_NOTE_LAYER_ID ? { ...layer, name: t("previewNotes") } : layer).sort(compareLayers);
   const annotations = activeAnnotations?.annotations ?? [];
+  const pausedKey = syncStatus.kind === "paused" && workspace
+    ? JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, sync.paused.map(note => [note.id, note.updatedAt])])
+    : null;
+  const reviewingPaused = pausedKey !== null && pausedKey === pausedReview;
+  const reviewPaused = () => { setMoreOpen(false); setPausedReview(pausedKey); };
+  const deferPaused = () => { setPausedReview(null); setDeferredNotes(pausedKey); };
   const uploadNoticeKey = syncStatus.dismissible && workspace
     ? JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, annotations.filter(note => note.state === "sync-error")
       .map(note => [note.id, note.syncErrorCode]).sort()])
@@ -312,7 +321,7 @@ function ReaderPageContent() {
   });
   const requestPage = pager.request;
 
-  const guide = useReaderHint("reader-gesture-hint-seen", presentation.status === "visible" && !practicing && !editing && !moreOpen && !playbackEntryOpen && readerPanel === null && !exportOpen && !conflictOpen, null);
+  const guide = useReaderHint("reader-gesture-hint-seen", presentation.status === "visible" && !practicing && !editing && !moreOpen && !playbackEntryOpen && readerPanel === null && !exportOpen && !conflictOpen && !reviewingPaused, null);
   const closeScore = useCallback(() => {
     startLoadingJourney("exit-score", "warm");
     navigation.back(`/choirs/${choirId}`);
@@ -479,7 +488,7 @@ function ReaderPageContent() {
     writeStringPreference(`reader-edit-layer:${workspace.scopeKey}`, layerId);
   };
   const canEnterWithPencil = !editing && layout === "page" && !guestReadOnly && !practicing &&
-    !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !guide.visible &&
+    !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !reviewingPaused && !guide.visible &&
     cloudState !== "trashed" && persistence !== "finishing" && layers.some(layer => layer.kind === "personal" && layer.canEdit);
   const annotationPageProps: AnnotationPageProps = {
     layers,
@@ -497,7 +506,7 @@ function ReaderPageContent() {
   };
 
   const assistantVisible = chromeVisible && !editing && !practicing && !readerPanel && !moreOpen &&
-    !playbackEntryOpen && !exportOpen && !guide.visible && !comparing && !conflictOpen;
+    !playbackEntryOpen && !exportOpen && !guide.visible && !comparing && !conflictOpen && !reviewingPaused;
   const assistantOnline = online && !!identity.authenticatedUserId && cloudState === "active";
   return (
     <ReaderPresentationContext.Provider value={presentationValue}>
@@ -676,6 +685,7 @@ function ReaderPageContent() {
                     <div><dt>{t("localChangesAndUpload")}</dt><dd data-kind={syncStatus.kind} role="status">{syncStatus.message}</dd></div>
                     <div><dt>{t("lastCloudNoteCheck")}</dt><dd>{lastCheckedAt !== null ? new Date(lastCheckedAt).toLocaleString(locale, { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : t("unconfirmed")}</dd></div>
                   </dl>
+                  {pausedKey && <Button onPress={reviewPaused}>{t("handlePaused")}</Button>}
                   <p className="reader-sync-explanation">{t("syncStatusExplanation")}</p>
                 </>}
               </section>
@@ -807,15 +817,26 @@ function ReaderPageContent() {
       {!editing && conflictOpen && <ReaderConflictDialog key={`${workspace.scopeKey}:${workspace.sessionEpoch}:${score.currentVersion.id}`}
         conflicts={conflicts} document={document} layers={layers} annotations={annotations} online={online}
         onRefresh={refreshConflicts} onResolve={resolveConflict} syncStatus={syncStatus} canRetry={sync.canRetry} onRetry={manualSync} onClose={() => setConflictOpen(false)} />}
-      {!editing && (syncStatus.kind === "paused" || syncStatus.kind === "failed" || syncStatus.kind === "risk") &&
+      {!editing && pausedKey && pausedKey === pausedReview && <PausedNotesDialog
+        workspace={workspace} notes={sync.paused} layers={layers} online={online}
+        onClose={() => setPausedReview(null)} onLater={deferPaused}
+        onManage={() => { setPausedReview(null); setLayerPanelTab("personal"); setReaderPanel("layers"); }} />}
+      {!editing && pausedKey && pausedKey !== deferredNotes && pausedKey !== pausedReview &&
+        <aside className="annotation-conflicts" data-kind="paused" aria-label={t("noteSync")}>
+          {syncStatus.summary}
+          <div>
+            <Button onPress={reviewPaused}>{t("handlePaused")}</Button>
+            <Button onPress={deferPaused}>{t("resolveLater")}</Button>
+          </div>
+        </aside>}
+      {!editing && (syncStatus.kind === "failed" || syncStatus.kind === "risk") &&
         (uploadNoticeKey === null || uploadNoticeKey !== dismissedUploadNotice) ? (
-        <aside className="annotation-conflicts" data-kind={syncStatus.kind} aria-label={t("noteSyncProblems")}>
-          {syncStatus.summary ?? <strong>{syncStatus.message}</strong>}
+        <aside className="annotation-conflicts" aria-label={t("noteSyncProblems")}>
+          <strong>{syncStatus.message}</strong>
           <div>
             {!guestExperience && <Button isDisabled={!sync.canRetry} onPress={() => void manualSync()}>
               {online ? t("retrySynchronization") : t("syncWhenOnline")}
             </Button>}
-            {diagnosticDialog}
             {uploadNoticeKey !== null && <Button aria-label={t("dismissSyncNotice")} onPress={() => setDismissedUploadNotice(uploadNoticeKey)}>{t("close")}</Button>}
           </div>
         </aside>

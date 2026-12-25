@@ -166,9 +166,18 @@ test("annotation commands retain offline and in-flight edits with real Worker/D1
   assert.equal(await page.evaluate(async () => { const { sync, workspace } = window.annotationTest; return await sync.pushPendingAnnotations(workspace, { maxOperations: 100 }) === undefined; }), true);
   await holder.evaluate(async () => { window.releaseLock(); await window.heldLock; });
   await holder.close();
+  const personalId = await page.evaluate(() => window.annotationTest.layers.find(layer => layer.kind === "personal").id);
+  await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });
-  await expect(page.getByRole("complementary", { name: "笔记同步异常" })).toContainText("已存本机，暂未同步");
+  const notice = page.getByRole("complementary", { name: "笔记同步" });
+  await expect(notice).toContainText("暂未同步，已存本机");
+  await expect(notice.getByRole("button", { name: "反馈问题" })).toHaveCount(0);
+  await notice.getByRole("button", { name: "处理", exact: true }).click();
+  await page.getByRole("button", { name: /转存为个人笔记/ }).click();
+  await expect(notice).toHaveCount(0);
+  await expect.poll(async () => (await readCloud()).find(o => o.payload?.text === "blocked again")?.layerId,
+    { timeout: 15_000 }).toBe(personalId);
   } catch (error) { console.error(error); throw error; }
 
 });

@@ -8,6 +8,7 @@ import { getAnnotationSyncActivity, subscribeAnnotationSync } from "../annotatio
 import type { LocalWorkspace } from "../platform/local-workspace";
 import { deriveReaderSyncStatus, type ReaderSyncOutcome } from "./reader-sync-status";
 import { subscribeReaderSync } from "./sync-reader";
+import { pausedNotes } from "./paused-notes";
 import { ReaderAnnotationActions } from "./reader-annotation-actions";
 
 type ReaderSyncAccess = {
@@ -83,6 +84,7 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
   const outcome = feedback.workspace === workspace ? feedback.outcome : "none";
   const syncing = (feedback.actions === actions && feedback.retrying) || activity === "running";
   const cloudAvailability = cloudCheck?.workspace === workspace ? cloudCheck.availability : undefined;
+  const paused = pausedNotes(annotations, layers);
   const status = deriveReaderSyncStatus({
     localOnly,
     outcome: !localOnly && access.trashed ? "trash-preserved" : outcome,
@@ -92,8 +94,7 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
     cloudAvailability,
     draftCount: annotations.filter(annotation => annotation.state === "draft").length,
     acceptedCount: annotations.filter(annotation => annotation.state === "synced" && annotation.version > 0).length,
-    permissionErrorCount: annotations.filter(annotation => annotation.syncErrorCode === "permission_denied" ||
-      (annotation.state !== "synced" && !layers.some(layer => layer.id === annotation.layerId && layer.canEdit))).length,
+    permissionErrorCount: paused.length,
     online,
     pendingCount: annotationState?.pendingCount ?? 0,
     conflictCount: annotationState?.conflicts.length ?? 0,
@@ -134,7 +135,7 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
   };
 
   return {
-    annotationState, online, localOnly, status, syncing, canRetry, retrySuggested,
+    annotationState, paused, online, localOnly, status, syncing, canRetry, retrySuggested,
     lastCheckedAt: cloudCheck?.workspace === workspace ? cloudCheck?.at ?? null : null,
     reportOutcome, retry, refreshConflicts, resolveConflict,
   };

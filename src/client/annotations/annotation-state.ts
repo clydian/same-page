@@ -270,7 +270,7 @@ export async function cleanupUncreatedDeleteConflicts(
   );
 }
 
-export async function queueScoreDrafts(workspace: LocalWorkspace) {
+export async function queueScoreDrafts(workspace: LocalWorkspace, only?: ReadonlySet<string>) {
   await assertLocalWorkspaceActive(workspace);
   if (!workspace.ownerKey.startsWith("user:")) return 0;
   return localDatabase.transaction(
@@ -286,6 +286,7 @@ export async function queueScoreDrafts(workspace: LocalWorkspace) {
         .toArray();
       let queued = 0;
       for (const draft of drafts) {
+        if (only && !only.has(draft.id)) continue;
         const relatedOperations = await localDatabase.annotationOutbox
           .where("[scopeKey+annotationId]")
           .equals([workspace.scopeKey, draft.id])
@@ -617,7 +618,7 @@ export function visibleLocalAnnotations(workspace: LocalWorkspace) {
     .toArray();
 }
 
-function fromCanonical(
+export function fromCanonical(
   workspace: LocalWorkspace,
   object: AnnotationObjectRecord,
 ): LocalAnnotationRecord {
