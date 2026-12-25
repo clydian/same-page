@@ -211,6 +211,12 @@ export default defineConfig(({ isPreview, command, mode }) => {
         id: "/",
         scope: appLaunchPath,
         start_url: appLaunchPath,
+        share_target: {
+          action: "/app/tools/share",
+          method: "POST",
+          enctype: "multipart/form-data",
+          params: { title: "title", text: "text", url: "url" },
+        },
         shortcuts: [{ name: "音高仪", url: "/app/tools/pitch-monitor" }],
         icons: [
           {

@@ -2,7 +2,7 @@ import { useAppLocale } from "../../i18n";
 import type { AnnotationConflictRecord } from "../platform/local-database";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { readScoreAnnotationState } from "../annotations/annotation-state";
+import { privateCopyId, readScoreAnnotationState } from "../annotations/annotation-state";
 import { isLocalExperience } from "../annotations/guest-notes";
 import { getAnnotationSyncActivity, subscribeAnnotationSync } from "../annotations/sync";
 import type { LocalWorkspace } from "../platform/local-workspace";
@@ -95,6 +95,7 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
     draftCount: annotations.filter(annotation => annotation.state === "draft").length,
     acceptedCount: annotations.filter(annotation => annotation.state === "synced" && annotation.version > 0).length,
     permissionErrorCount: paused.length,
+    privateCopyPending: paused.some(privateCopyId),
     online,
     pendingCount: annotationState?.pendingCount ?? 0,
     conflictCount: annotationState?.conflicts.length ?? 0,

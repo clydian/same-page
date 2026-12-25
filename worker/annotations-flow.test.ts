@@ -275,6 +275,33 @@ describe("annotation layers and object synchronization", () => {
     expect(await pull.json()).toMatchObject({ objects: [expect.objectContaining({ id: objectId, payload: expect.objectContaining({ text: "伴奏提示" }) })] });
   });
 
+  it("requires an active, unshared personal destination at private-copy commit and deduplicates retry", async () => {
+    const fixture = await createFixture();
+    const base = `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}`;
+    const target = crypto.randomUUID();
+    const note = operation(crypto.randomUUID(), target, 0, "仅自己");
+    const copy = async (op = note) => (await callWorker(`${base}/annotations/private-copy`,
+      jsonRequest(fixture.adminCookie, { operations: [op] }, { "x-same-page-owner-user-id": fixture.ownerUserId }))).json();
+    const change = async (data: unknown) => expect((await callWorker(`${base}/personal-layers/${target}`,
+      { ...jsonRequest(fixture.adminCookie, data), method: "PUT" })).status).toBe(200);
+    expect((await callWorker(`${base}/personal-layers`, jsonRequest(fixture.adminCookie, { id: target, name: "练习" }))).status).toBe(201);
+    const denied = { results: [{ status: "permission_denied" }] };
+    const other = await createMember(fixture.joinCode!, "other-copy@example.test", "其他成员");
+    expect(await (await callWorker(`${base}/annotations/private-copy`,
+      jsonRequest(other.cookie, { operations: [note] }, { "x-same-page-owner-user-id": other.userId }))).json()).toMatchObject(denied);
+    expect(await copy({ ...note, layerId: fixture.layerId })).toMatchObject(denied);
+    await change({ sharing: true, expectedRevision: 0 });
+    expect(await copy()).toMatchObject(denied);
+    expect(await (await push(fixture, [operation(crypto.randomUUID(), target, 0, "正常分享")])).json())
+      .toMatchObject({ results: [{ status: "accepted" }] });
+    await change({ sharing: false, expectedRevision: 1 });
+    const accepted = await copy();
+    expect(accepted).toMatchObject({ results: [{ status: "accepted", object: { id: note.annotationId, version: 1 } }] });
+    expect(await copy()).toEqual(accepted);
+    await change({ action: "delete", expectedRevision: 2 });
+    expect(await copy(operation(crypto.randomUUID(), target, 0, "不可写"))).toMatchObject(denied);
+  });
+
   it("keeps named personal layers independent through sharing, rename, deletion, conflicts and restore", async () => {
     const fixture = await createFixture();
     const author = await createMember(fixture.joinCode!, "multi@example.test", "作者");

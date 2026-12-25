@@ -89,7 +89,9 @@ for (const [name, engine, viewport] of [
   await expect(challenge).toHaveAttribute("href", "/app" + primary + "/sight-singing");
   const rhythm = page.getByRole("link", { name: "节奏练习", exact: true });
   await expect(rhythm).toHaveAttribute("href", "/app" + primary + "/rhythm");
-  const tools = page.locator(".workspace-tools");
+  const groups = page.locator(".workspace-tools");
+  await expect(groups).toHaveCount(2);
+  const openLink = page.getByRole("button", { name: "粘贴链接", exact: true });
   const pitch = page.getByRole("link", { name: "音高仪", exact: true });
   const metronome = page.getByRole("link", { name: "节拍器", exact: true });
   await expect(metronome).toHaveAttribute("href", "/app" + primary + "/tools/metronome");
@@ -98,13 +100,16 @@ for (const [name, engine, viewport] of [
   for (const size of tablet ? [viewport, { width: 1180, height: 820 }] : [viewport]) {
     await page.setViewportSize(size);
     const bounds = await navigation.boundingBox();
-    for (const tool of [challenge, rhythm, pitch, metronome]) {
+    for (const tool of [openLink, challenge, rhythm, pitch, metronome]) {
       await expect(tool).toBeInViewport({ ratio: 1 });
       const box = await tool.boundingBox();
       expect(box.y + box.height).toBeLessThanOrEqual(bounds.y);
       await tool.click({ trial: true });
     }
-    if (tablet) expect(await edges(tools)).toEqual(await edges(navigation.locator(".bottom-navigation-items")));
+    if (tablet) {
+      const navigationEdges = await edges(navigation.locator(".bottom-navigation-items"));
+      for (const group of await groups.all()) expect(await edges(group)).toEqual(navigationEdges);
+    }
   }
   if (tablet) await page.setViewportSize(viewport);
   await navigateWithData("sight-singing/questions", () => challenge.click());

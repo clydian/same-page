@@ -16,8 +16,8 @@ import { pieceGroups, questionPiece, publishedQuestionResponseSchema, publishedQ
 import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnostics';
 import { presentationSessionId, useApplicationIdentity, type ApplicationIdentity } from '../auth/application-identity';
 import { readAvailableOfflineSession } from '../auth/offline-session';
-import { detectInstallGuide } from '../install/install-context';
-import { CopyInstallLink } from '../install/install-entry';
+import { detectInstallGuide, isWeChat } from '../install/install-context';
+import CopyInstallLink from '../install/copy-install-link';
 import { isPracticePath, practicePath } from './question-link';
 import { loginHref } from '../auth/login-return';
 import { FloatingAddButton } from '../components/floating-add-button';
@@ -129,10 +129,20 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
     <TaskHeader title={practice} backTo={`/choirs/${choirId}/tools`} />
     <main className="page-shell settings-page challenge-page">
       {loading ? <LoadingStatus>{t('sight.loading')}</LoadingStatus>
-        : signedOut ? <>
-          <p><Link className="primary-button" to={loginHref(target)}>{entry('drive.login')}</Link></p>
-          {embedded && isPracticePath(target) && <CopyInstallLink url={new URL('/app' + target, window.location.origin).href} />}
-        </>
+        : signedOut && embedded && isPracticePath(target) ? <div className="practice-entry-options">
+          <section>
+            <h2>{t('practiceInApp')}</h2>
+            <p>{t('openInApp')}</p>
+            <CopyInstallLink key={target} addressOnFailure label={t('copyQuestionLink')} copied={t('sight.linkCopied')}
+              url={new URL('/app' + target, window.location.origin).href} />
+          </section>
+          <section>
+            <h2>{t(isWeChat(navigator.userAgent) ? 'practiceInWeChat' : 'practiceHere')}</h2>
+            <p>{t('practiceMemberLogin')}</p>
+            <Link className="primary-button" to={loginHref(target)}>{t('loginAndPractice')}</Link>
+          </section>
+        </div>
+        : signedOut ? <p><Link className="primary-button" to={loginHref(target)}>{entry('drive.login')}</Link></p>
         : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1">{entry('drive.join')}</Link></p>
           : <p role="status">{t(online ? 'sight.publishedError' : 'sight.connectToLoad')}{online && <>{' '}
             <button type="button" className="text-button" onClick={retry}>{entry('identity.retryConnection')}</button></>}</p>}

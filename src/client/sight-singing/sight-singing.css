@@ -1,5 +1,12 @@
 .challenge-page { max-width: 58rem; padding-block-end: 3rem; }
 .challenge-page h2, .challenge-page h3 { margin: 0; }
+.practice-entry-options { max-width: 28rem; margin-inline: auto; }
+.practice-entry-options section { display: grid; gap: .875rem; }
+.practice-entry-options section + section { margin-top: 1.75rem; padding-top: 1.75rem; border-top: 1px solid var(--line); }
+.practice-entry-options h2 { font-size: 1.125rem; }
+.practice-entry-options p { margin: 0; color: var(--muted); line-height: 1.55; }
+.practice-entry-options .install-copy { margin: 0; min-width: 0; }
+.practice-entry-options .install-copy input { font-size: 1rem; }
 .challenge-actions {
   display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .75rem;
   inline-size: min(100%, 50rem); margin-inline: auto;
