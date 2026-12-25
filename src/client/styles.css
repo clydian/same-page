@@ -2383,6 +2383,12 @@ h1 {
   place-items: center;
 }
 
+/* A keyboard turn can start mid-pan. Keep the zoomed sheet's overhang
+   behind the incoming paper even when the previous page comes first in DOM order. */
+.page-reader__viewport:not([data-zoom="1"]) .page-reader__sheet[data-page-turn-target] {
+  z-index: 1;
+}
+
 .page-reader__paper {
   width: max-content;
   height: max-content;
