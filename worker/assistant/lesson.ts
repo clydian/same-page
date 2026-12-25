@@ -90,7 +90,7 @@ function catalogGuide() {
     requiredProps.set(name, keys.filter((key) => key !== "component"));
   }
   const signatures = Array.from(requiredProps, ([name, props]) => `${name}(${props.join(",")})`).join(" ");
-  guide = `For listening, use read_musicxml with start/count and Voice. Resolve ambiguity using the exact voiceChoices key. Use the last read excerpt. readerComponents and surfaceCount report controls accepted for rendering; do not repeat them. If a surface fails, use the issue to correct it or acknowledge the missing control. Voice plays all events with practice tempo and looping. Keyboard groups simultaneous attacks. Movement compares first attacks only. Pitch and Practice are only for explicit requests to open the tuner or practice score chooser.
+  guide = `For listening, use read_musicxml with start/count and Voice. Resolve ambiguity using the exact voiceChoices key. Use only the latest read. After an empty or failed read, read a valid range before requesting score controls. readerComponents and surfaceCount report controls accepted for rendering; do not repeat them. If a surface fails, use the issue to correct it or acknowledge the missing control. Voice plays all events with practice tempo and looping. Keyboard groups simultaneous attacks. Movement compares first attacks only. Pitch and Practice are only for explicit requests to open the tuner or practice score chooser.
 The surface argument is an A2UI v1 object with components and optional flat dataModel. Use one tree (root id "root", unique ASCII identifiers, repeat types freely). Required props: ${signatures}. Each component needs id and component. child/trigger/content are ids, children is an id array, tabs:[{title,child}]. Icon name: ${icons.join("/")}. Only when relevant, set url to the exact mediaUrls entry for that component. Omit unavailable media. Image redisplays the attached crop. AudioPlayer lets the user select a recording on this score. Video lets the user pick a local file for private playback. You cannot hear or view recordings. Never supply external URLs.
 Inputs bind value to {"@path":"/key"} initialized in dataModel: TextField string, CheckBox boolean, ChoicePicker string array with options:[{label,value}], Slider number, DateTimeInput ISO string with enableDate or enableTime. Button child points to Text. Only draft events fill an editable follow-up. No functions.
 Native argument example (adapt to the question, omit unnecessary controls):
@@ -159,7 +159,7 @@ export async function lesson(
   let layout: Answer["blocks"] = [];
   // A later read must not retarget an already accepted player to a different excerpt.
   const accepted = new Map<string, { block: Answer["blocks"][number]; bars?: Bars }>();
-  const requested: NonNullable<SourceCall["widgets"]> = [];
+  let requested: NonNullable<SourceCall["widgets"]> = [];
   const surfaces: Surface[] = catalog ? [...(resume?.surfaces ?? [])] : [];
   const choices: string[] = [];
   const earlier: NonNullable<SourceCall["earlier"]> = [];
@@ -177,8 +177,10 @@ export async function lesson(
           : undefined,
     };
   }
+  const needsRange = (name: string) => name === "Voice" || name === "Keyboard" || name === "Movement";
   function widgets(args: z.infer<typeof controls>) {
     for (const name of args.widgets ?? []) {
+      if (!query && needsRange(name)) continue;
       if (requested.length >= 6 || ((!catalog || name !== "Voice") && requested.includes(name))) continue;
       if (
         name === "Pitch" &&
@@ -199,7 +201,7 @@ export async function lesson(
       requested.push(name);
     }
     steps = args.steps ?? steps;
-    voice = args.voice ?? voice;
+    if (query) voice = args.voice ?? voice;
     const bars = state.info.source === "xml" ? state.info.bars : [];
     const keys = [...new Set(bars.flatMap((b) => b.notes.map(voiceKey)))];
     const voiceChoices = keys.map((key) => ({ key, name: partNames.get(key.split(".")[0]) }));
@@ -236,7 +238,7 @@ export async function lesson(
     if (feedback) {
       // The existing 24-block answer schema includes the Markdown block.
       for (const block of current) {
-        const excerpt = ["Voice", "Keyboard", "Movement"].includes(block.type) ? bars : undefined;
+        const excerpt = needsRange(block.type) ? bars : undefined;
         const key = JSON.stringify([block, excerpt?.map((b) => b.position ?? b.number)]);
         if (accepted.size < 23 || accepted.has(key)) accepted.set(key, { block, bars: excerpt });
       }
@@ -244,17 +246,39 @@ export async function lesson(
     } else layout = current;
     // An earlier excerpt or a different part cannot satisfy this call.
     const matched = current.some((block) =>
+      (query || !needsRange(block.type)) &&
       layout.includes(block) &&
       args.widgets?.some((type) => type === block.type) &&
       (block.type !== "Voice" || !args.voice || block.voice === selectedVoice),
     );
-    return { matched, display: { ...status(), voiceChoices: keys.length ? voiceChoices : undefined } };
+    return { matched, display: { ...status(), voiceChoices: query && keys.length ? voiceChoices : undefined } };
+  }
+  // Keep the answer's evidence and accepted players, but retire the target for new controls.
+  function closeRange() {
+    if (feedback) {
+      // Replaying an unresolved voice without its rejected name could select a different part.
+      if (!resume && query && state.info.source === "xml") {
+        const { bars } = state.info;
+        const blocks = Array.from(accepted.values()).filter((item) => item.bars === bars);
+        const widgets = blocks.flatMap(({ block }) => needsRange(block.type) ? [block.type] : []);
+        const voices = blocks.flatMap(({ block }) => block.type === "Voice" ? [block.voice] : []);
+        if (widgets.length) earlier.push({ query, widgets, voices });
+      }
+      requested = requested.filter((name) => !needsRange(name));
+      choices.length = 0;
+      voice = undefined;
+    }
+    query = undefined;
   }
   async function music(args: z.infer<typeof notation>) {
-    if (!score) return { issue: "No MusicXML. Use read_page if needed." };
+    const unavailable = (issue: string) => {
+      closeRange();
+      return { issue };
+    };
+    if (!score) return unavailable("No MusicXML. Use read_page if needed.");
     const parsed = scoreQuery.safeParse({ ...args, bars: args.bars?.map(String) });
-    if (!parsed.success) return { issue: "Use start and count in document order." };
-    if (remaining < 256) return { issue: "Context full. Explain only the portion read." };
+    if (!parsed.success) return unavailable("Use start and count in document order.");
+    if (remaining < 256) return unavailable("Context full. Explain only the portion read.");
     const excerpt = await score.read(parsed.data, Math.min(remaining, 12000));
     const { bars, ...data } = excerpt;
     const result = {
@@ -263,18 +287,13 @@ export async function lesson(
         "notes = part:staff:voice:onset:duration:pitch; rests omit pitch. Times in quarters. Positions are not printed numbers. Use next as start if truncated.",
     };
     remaining -= JSON.stringify(result).length;
-    if (bars?.length) {
+    if (!bars?.length || excerpt.issue) closeRange();
+    else {
       for (const part of excerpt.index.parts) if (part.name) partNames.set(part.part, part.name);
       if (
-        feedback &&
         state.info.source === "xml" &&
-        JSON.stringify(state.info.bars.map((b) => b.position)) !== JSON.stringify(bars.map((b) => b.position))
-      ) {
-        if (!resume && query && requested.length)
-          earlier.push({ query, widgets: [...requested], voices: [...choices] });
-        requested.length = choices.length = 0;
-        voice = undefined;
-      }
+        !dequal(state.info.bars.map((b) => b.position), bars.map((b) => b.position))
+      ) closeRange();
       query = parsed.data;
       state.info = { source: "xml", bars };
     }
@@ -302,17 +321,15 @@ export async function lesson(
     // notation under the same shared read budget, never from client-supplied notes.
     if (feedback) {
       for (const previous of resume.earlier ?? []) {
-        const before = state.info;
         await music(previous.query);
-        if (state.info === before) throw Error("incomplete");
+        if (!query) throw Error("incomplete");
         choices.push(...previous.voices);
         widgets(previous);
-        requested.length = choices.length = 0;
+        closeRange();
       }
     }
-    const priorRange = state.info;
     const notationData = resume.query ? await music(resume.query) : undefined;
-    if (priorRange.source === "xml" && state.info === priorRange) throw Error("incomplete");
+    if (resume.query && !query) throw Error("incomplete");
     if (catalog) choices.push(...(resume.voices ?? []));
     content.push({
       type: "text",
@@ -409,7 +426,9 @@ export async function lesson(
     return {
       ...(missing
         ? {
-            issue: "No requested control accepted. Check voiceChoices or supply a valid surface.",
+            issue: query
+              ? "No requested control accepted. Check voiceChoices or supply a valid surface."
+              : "No requested control accepted. Read a valid MusicXML range for score controls or supply a valid surface.",
             problem: { code: "widget" as const },
           }
         : {}),
@@ -451,7 +470,7 @@ export async function lesson(
       requested: args.widgets,
       accepted: layout.flatMap((b) => ("text" in b ? [] : [b.type])),
       measures:
-        "notation" in result && result.notation && !result.notation.issue && state.info.source === "xml"
+        "notation" in result && result.notation && query && state.info.source === "xml"
           ? state.info.bars.length
           : undefined,
     });

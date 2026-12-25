@@ -669,7 +669,15 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
   );
   const run = vi.fn(async (_model, { messages }) => {
     const results = messages.filter((m: { role: string }) => m.role === "tool");
-    const step = results.length;
+    const step = run.mock.calls.length - 1;
+    if (step === 5) {
+      // Neither an invalid read nor a later display/index call can reuse the previous excerpt.
+      for (const result of results.slice(-4, -1)) {
+        const feedback = JSON.parse(result.content);
+        expect(feedback).toMatchObject({ problem: { code: "widget" }, positions: [[1, 2], [1, 2]] });
+        expect(feedback.voiceChoices).toBeUndefined();
+      }
+    }
     if (step === 1) {
       expect(JSON.parse(results[0].content)).toMatchObject({
         readerComponents: [],
@@ -687,8 +695,14 @@ test("Voice waits for a qualified choice when Soprano and Alto both use voice 1"
       { name: "show_components", arguments: '{"widgets":["Voice"],"voice":"Soprano"}' },
       { name: "read_musicxml", arguments: '{"start":2,"count":1,"widgets":["Voice"],"voice":"Alto"}' },
     ][step];
+    const batch = step === 4 ? [
+      { name: "read_musicxml", arguments: '{"bars":[9],"voice":"Soprano","widgets":["Voice","Keyboard"]}' },
+      { name: "show_components", arguments: '{"widgets":["Movement"]}' },
+      { name: "read_musicxml", arguments: '{"indexOnly":true,"widgets":["Keyboard"]}' },
+      call,
+    ] : [call];
     const delta = call
-      ? { tool_calls: [{ index: 0, id: "c" + step, type: "function", function: call }] }
+      ? { tool_calls: batch.map((fn, index) => ({ index, id: `c${step}_${index}`, type: "function", function: fn })) }
       : { content: "Alto" };
     return frame(delta, call ? "tool_calls" : "stop");
   });
