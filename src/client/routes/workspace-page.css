@@ -19,10 +19,49 @@
   gap: 1rem;
 }
 
+.workspace-groups { margin-block: auto; }
+.workspace-groups h2 { margin: 0; font-size: 1.125rem; font-weight: 650; }
+.workspace-groups > h2 { margin-block: 1.5rem .75rem; }
+.workspace-group-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 .75rem;
+  margin-block-end: .25rem;
+}
+.workspace-group-heading .text-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 44px;
+  padding-inline: .75rem;
+  color: var(--muted);
+  font-size: .875rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+/* Keep the outline compact within the full touch target. */
+.workspace-group-heading .text-button::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  border: 1px solid var(--line);
+  border-radius: .625rem;
+  background: var(--surface);
+}
+
+.workspace-group-heading .text-button svg { transform: rotate(-40deg); }
+.workspace-group-heading .text-button:is(:hover, :focus-visible) { color: var(--brand); }
+
 .workspace-tools {
   inline-size: 100%;
   gap: .75rem;
-  margin: auto;
+  margin: 0;
   padding: 0;
   list-style: none;
 }

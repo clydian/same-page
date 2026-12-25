@@ -17,12 +17,12 @@ beforeEach(() => {
 });
 afterEach(() => { window.localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-it("keeps manual help available without a native prompt, and copies no invite or auth data", () => {
+it("keeps manual help available without a native prompt, and copies no invite or auth data", async () => {
   mount();
   fireEvent.click(screen.getAllByRole("button", { name: "添加到桌面" })[0]);
   expect(screen.getByRole("dialog")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "已了解，打开安装提示" })).not.toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "合谱网址", hidden: true })).toHaveValue(`${location.origin}/app/install`);
+  expect(await screen.findByRole("textbox", { name: "合谱网址", hidden: true })).toHaveValue(`${location.origin}/app/install`);
 });
 
 it("consumes a deferred prompt once and keeps help after cancellation", async () => {
@@ -103,7 +103,7 @@ it("recognizes iPad desktop UA, iOS Chrome and embedded browsers independently",
 });
 
 
-it.each(["iPhone MicroMessenger", "Android MicroMessenger"])("only shows WeChat guidance after an install click in %s", (userAgent) => {
+it.each(["iPhone MicroMessenger", "Android MicroMessenger"])("only shows WeChat guidance after an install click in %s", async (userAgent) => {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
   mount();
   expect(screen.getByRole("complementary")).toBeInTheDocument();
@@ -115,7 +115,7 @@ it.each(["iPhone MicroMessenger", "Android MicroMessenger"])("only shows WeChat 
   act(() => { window.dispatchEvent(event); });
   fireEvent.click(screen.getAllByRole("button", { name: "添加到主屏幕" })[0]);
   expect(screen.getAllByText(/先.*打开/).length).toBeGreaterThan(0);
-  expect(screen.getByRole("button", { name: "复制链接", hidden: true })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "复制链接", hidden: true })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "已了解，打开安装提示" })).not.toBeInTheDocument();
   expect(prompt).not.toHaveBeenCalled();
 

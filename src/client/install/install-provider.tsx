@@ -7,15 +7,16 @@ import { assetUrl } from "../../shared/asset-url";
 import { AndroidInstallOption } from "./android-install-option";
 import { InstallCompletion } from "./install-completion";
 import { InstallSteps } from "./install-steps";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Download, X } from "lucide-react";
 import { Dialog } from "../navigation/overlays";
 import { desktopInstallGuide, detectInstallGuide, InstallContext } from "./install-context";
 import { canSuggestInstall, dismissInstallSuggestion, rememberAppSeen } from "./install-suggestion";
-import { CopyInstallLink } from "./install-entry";
 import "./install.css";
+
+const CopyInstallLink = lazy(() => import("./copy-install-link"));
 
 type InstallChoice = { outcome: "accepted" | "dismissed" };
 interface InstallPromptEvent extends Event {
@@ -201,7 +202,7 @@ export function InstallProvider({ children }: { children: ReactNode }) {
           {!external && ios && <p>{t("installProvider.safariHelp")}</p>}
           {!external && android && <><p>{t("installProvider.androidHelp")}</p><p>{t("installProvider.switchBrowser")}</p></>}
           {prompt && !android && <InstallSteps guide={guide} />}
-          <CopyInstallLink />
+          <Suspense fallback={<p role="status">{t("installEntry.preparing")}</p>}><CopyInstallLink /></Suspense>
         </details>
         <FeedbackMessage feedback={feedback} />
         {!external && <p className="install-note">{guide === "desktop" ? t("installProvider.openApp") : t("installSteps.launch")}</p>}
