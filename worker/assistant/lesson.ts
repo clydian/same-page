@@ -515,6 +515,10 @@ export async function lesson(
       execute: (args) => execute("show_components", args),
     }),
   };
+  // The SDK skips execute for invalid arguments. Keep their position in a serial
+  // batch so they invalidate the range before the next executable call, or at step end.
+  const resetBefore = new Set<string>();
+  let resetAtEnd = false;
   const result = streamText({
     model,
     system: code
@@ -537,8 +541,25 @@ export async function lesson(
     // Each model step must start and keep making progress. The route bounds the whole request.
     timeout: { firstChunkMs: 35_000, chunkMs: 35_000 },
     maxRetries: 0,
+    onLanguageModelCallEnd: ({ content }) => {
+      for (const part of content) {
+        if (part.type !== "tool-call") continue;
+        if (part.invalid) {
+          if (part.toolName === "read_musicxml") resetAtEnd = true;
+        } else if (resetAtEnd) {
+          resetBefore.add(part.toolCallId);
+          resetAtEnd = false;
+        }
+      }
+    },
+    onToolExecutionStart: ({ toolCall }) => {
+      if (resetBefore.delete(toolCall.toolCallId)) closeRange();
+    },
     // The SDK awaits this hook before preparing the next tool step, but swallows hook errors.
     onStepEnd: async ({ usage }) => {
+      if (resetAtEnd) closeRange();
+      resetAtEnd = false;
+      resetBefore.clear();
       try {
         await settleUsage(config, usage.inputTokens, usage.outputTokens);
       } catch (error) {
