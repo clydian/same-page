@@ -164,7 +164,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const attachmentSessionCurrent = attachmentSelection && (definitiveSession === undefined || definitiveSession === attachmentSelection.sessionId);
   if (attachmentSelection && definitiveSession !== undefined && definitiveSession !== attachmentSelection.sessionId) setAttachmentSelection(null);
   const [attachmentGeneration, setAttachmentGeneration] = useState(0);
-  const [expandedScoreIds, setExpandedScoreIds] = useState<Set<string>>(() => new Set());
+  const [expandedScoreIds, setExpandedScoreIds] = useReturnState(`expanded-attachments:${cacheOwner}:${choirId}`, new Set<string>());
   const [attachmentReveal, setAttachmentReveal] = useState<AttachmentRevealRequest>();
   const revealScope = `${choirId}:${cacheOwner}:${presentationSessionId}`;
   const finishAttachmentReveal = useCallback((request: AttachmentRevealRequest) => {
