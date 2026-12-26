@@ -723,6 +723,8 @@
     "chooseFile": "選擇檔案",
     "previewUnavailable": "此檔案無法預覽。",
     "fileLimit": "單個檔案大小須大於 0 且不超過 20 MB。",
+    "allScores": "全部樂譜",
+    "selectedScores": "已選 {count}",
     "searchScores": "搜尋樂譜",
     "inFolder": "已加入",
     "addScores": "加入 {count} 份",

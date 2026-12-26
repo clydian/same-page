@@ -4,7 +4,10 @@
   border-bottom: 1px solid var(--line);
 }
 
-.drive-sections a {
+.drive-sections button { background: transparent; border: 0; font: inherit; cursor: pointer; }
+.drive-sections button:disabled { cursor: default; }
+
+.drive-sections :is(a, button) {
   display: grid;
   place-items: center;
   min-height: 44px;
@@ -14,10 +17,10 @@
   text-decoration: none;
 }
 
-.drive-sections a[aria-current="page"] {
+.drive-sections :is(a[aria-current="page"], button[aria-pressed="true"]) {
   border-color: var(--brand);
   color: var(--brand);
   font-weight: 650;
 }
 
-.drive-sections a:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.drive-sections :is(a, button):focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }

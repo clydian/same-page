@@ -255,14 +255,26 @@
 .folder-export-actions { flex: 0 0 auto; margin: 0; }
 .folder-export .attachment-pdf { height: auto; min-height: 0; flex: 1; }
 
+.material-score-picker {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.material-score-picker > :not(.material-score-list) { flex: none; }
+.material-score-picker .material-actions,
+.material-score-picker [role="alert"] { margin: 0; }
+
 .material-score-list {
-  max-height: min(24rem, 45dvh);
+  flex: 1;
+  min-height: 48px;
   overflow: auto;
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
 }
 
 .material-score-list label {
+  margin-bottom: 2px;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   min-height: 48px;

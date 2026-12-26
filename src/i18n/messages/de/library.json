@@ -723,6 +723,8 @@
     "chooseFile": "Datei auswählen",
     "previewUnavailable": "Für diese Datei ist keine Vorschau verfügbar.",
     "fileLimit": "Wähle eine Datei zwischen 1 Byte und 20 MB.",
+    "allScores": "Alle Noten",
+    "selectedScores": "Ausgewählt ({count})",
     "searchScores": "Noten suchen",
     "inFolder": "Hinzugefügt",
     "addScores": "Hinzufügen ({count})",

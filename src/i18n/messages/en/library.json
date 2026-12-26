@@ -723,6 +723,8 @@
     "chooseFile": "Choose a file",
     "previewUnavailable": "A preview is unavailable for this file.",
     "fileLimit": "Choose a file between 1 byte and 20 MB.",
+    "allScores": "All scores",
+    "selectedScores": "Selected ({count})",
     "searchScores": "Search scores",
     "inFolder": "Added",
     "addScores": "Add ({count})",

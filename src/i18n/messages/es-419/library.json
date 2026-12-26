@@ -723,6 +723,8 @@
     "chooseFile": "Seleccionar archivo",
     "previewUnavailable": "No hay vista previa disponible para este archivo.",
     "fileLimit": "Elige un archivo de entre 1 byte y 20 MB.",
+    "allScores": "Todas las partituras",
+    "selectedScores": "Seleccionadas ({count})",
     "searchScores": "Buscar partituras",
     "inFolder": "Agregada",
     "addScores": "Agregar ({count})",

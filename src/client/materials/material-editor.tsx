@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Button } from "react-aria-components";
 import { useMessages } from "../../i18n";
 import { MAX_MATERIAL_FILE_BYTES, materialCreateSchema, materialNameSchema, materialUpdateSchema, type MaterialEntry } from "../../shared/drive-materials";
@@ -110,18 +110,23 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
   Omit<Props, "kind" | "edit" | "onReload"> & { scores: ScoreSummary[]; items: MaterialEntry[] }) {
   const t = useMessages("library");
   const [search, setSearch] = useState("");
+  const [review, setReview] = useState(false);
+  const allButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   // Keep the same request ID across retries, even if the response was lost.
   const [selected, setSelected] = useState(new Map<string, string>());
   const [accepted, setAccepted] = useState(new Set<string>());
   const existing = new Set(items.filter(item => item.kind === "score").map(item => item.scoreId));
-  const available = new Set(scores.map(score => score.id));
+  const available = new Map(scores.map(score => [score.id, score]));
   const pending = [...selected].filter(([id]) => available.has(id) && !existing.has(id) && !accepted.has(id));
   const query = scoreFileNameKey(search.trim());
-  const matches = scores.filter(score => scoreFileNameKey(score.fileName).includes(query))
+  const reviewing = review && pending.length > 0;
+  const matches = reviewing ? pending.map(([id]) => available.get(id)!) : scores.filter(score => scoreFileNameKey(score.fileName).includes(query))
     .sort((a, b) => a.fileName.localeCompare(b.fileName));
 
   function add() {
     if (!writable || busy || !pending.length) return;
+    setReview(false);
     setSearch("");
     void onSave(...pending.map(([scoreId, id]) => ({
       suffix: "?skipExisting=1", method: "POST", entryId: id,
@@ -130,12 +135,18 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
     })));
   }
 
-  return <LibraryTaskDialog title={t("materials.add.score")} busy={busy} onClose={onClose}>
-    <div className="material-form">
-      <input type="search" aria-label={t("materials.searchScores")} placeholder={t("materials.searchScores")}
-        value={search} onChange={event => setSearch(event.target.value)} disabled={busy} />
-      <div className="material-score-list" role="group" aria-label={t("materials.selectScore")}>
-        {matches.map(score => {
+  return <LibraryTaskDialog size="tall" title={t("materials.add.score")} busy={busy} onClose={onClose}>
+    <div className="material-form material-score-picker">
+      <div className="drive-sections" role="group" aria-label={t("materials.selectScore")}>
+        <button type="button" ref={allButton} aria-pressed={!reviewing} disabled={busy}
+          onClick={() => setReview(false)}>{t("materials.allScores")}</button>
+        <button type="button" aria-pressed={reviewing} disabled={busy || !pending.length}
+          onClick={() => setReview(true)}>{t("materials.selectedScores", { count: pending.length })}</button>
+      </div>
+      {!reviewing && <input type="search" aria-label={t("materials.searchScores")} placeholder={t("materials.searchScores")}
+        value={search} onChange={event => setSearch(event.target.value)} disabled={busy} />}
+      <div key={reviewing ? "review" : "all"} ref={list} className="material-score-list" role="group" aria-label={t("materials.selectScore")}>
+        {matches.map((score, index) => {
           const added = existing.has(score.id) || accepted.has(score.id);
           return <label key={score.id}>
             <input type="checkbox" disabled={busy || added || !writable} checked={added || selected.has(score.id)}
@@ -143,9 +154,16 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
                 const next = new Map(selected);
                 if (event.target.checked) next.set(score.id, crypto.randomUUID());
                 else next.delete(score.id);
+                if (reviewing) {
+                  // Keep keyboard focus in the list when the unchecked row disappears.
+                  const boxes = list.current?.querySelectorAll("input");
+                  (boxes?.[index + 1] ?? boxes?.[index - 1] ?? allButton.current)?.focus();
+                  if (pending.length === 1) setReview(false);
+                }
                 setSelected(next);
               }} />
             <span>{scoreDisplayName(score.fileName)}</span>
+            {reviewing && <small aria-hidden="true">{index + 1}</small>}
             {added && <small>{t("materials.inFolder")}</small>}
           </label>;
         })}

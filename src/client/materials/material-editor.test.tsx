@@ -16,6 +16,15 @@ it("keeps selection order across searches and retries only unconfirmed reference
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "开场" } });
   expect(screen.queryByRole("checkbox", { name: "排练谱" })).toBeNull();
   fireEvent.click(screen.getByRole("checkbox", { name: "开场" }));
+  fireEvent.click(screen.getByRole("button", { name: "已选 2" }));
+  const [firstBox, secondBox] = screen.getAllByRole("checkbox");
+  expect(firstBox).toHaveAccessibleName("排练谱");
+  expect(secondBox).toHaveAccessibleName("开场");
+  fireEvent.click(secondBox);
+  expect(firstBox).toHaveFocus();
+  fireEvent.click(screen.getByRole("button", { name: "全部乐谱" }));
+  expect(screen.getByRole("searchbox")).toHaveValue("开场");
+  fireEvent.click(screen.getByRole("checkbox", { name: "开场" }));
   fireEvent.click(screen.getByRole("button", { name: "添加 2 份" }));
   const [first, second] = save.mock.calls[0];
   expect(JSON.parse(first.body)).toEqual({ id: first.entryId, parentId: folderId, kind: "score", scoreId: score.id });
