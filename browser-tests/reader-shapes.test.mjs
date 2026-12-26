@@ -93,8 +93,10 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await expect(svg.locator("g > ellipse")).toHaveCount(1);
   await shapes.click();
   await expect(menu.getByRole("menuitemradio", { name: "渐弱", exact: true })).toHaveAttribute("aria-checked", "true");
+  const widthSlider = page.getByRole("slider", { name: "线条粗细" });
+  await expect(widthSlider).toBeVisible();
   await menu.getByRole("menuitemradio", { name: "渐弱", exact: true }).click();
-  await expect(page.getByRole("slider", { name: "线条粗细" })).toBeVisible();
+  await expect(widthSlider).toBeFocused();
   await page.keyboard.press("Escape");
   await button("撤销").click();
   await expect(ink()).toHaveCount(5);

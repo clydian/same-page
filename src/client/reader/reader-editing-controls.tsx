@@ -169,7 +169,7 @@ export function ReaderEditingControls({
             <Popover className="annotation-style-popover annotation-shape-picker" placement="top end" offset={12}>
               <Dialog ref={shapePanel} aria-label={t("shapeTools")} data-no-native-selection>
                 {({ close }) => <>
-                  <Menu className="annotation-shape-menu" aria-label={t("shapeTools")} autoFocus="first"
+                  <Menu className="annotation-shape-menu" aria-label={t("shapeTools")} autoFocus="first" shouldCloseOnSelect={false}
                     selectionMode="single" disallowEmptySelection selectedKeys={shapeSelected ? [tool] : []}
                     onAction={key => {
                       const next = String(key);
