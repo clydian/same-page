@@ -11,7 +11,7 @@ export type PersistenceState = "idle" | "saving" | "failed" | "finishing";
 type HistoryChange = { before: DraftInput; after: DraftInput };
 type HistoryEntry = HistoryChange[];
 type Edit = { kind: "write"; input: DraftInput; replaceHistory: boolean }
-  | { kind: "batch"; inputs: DraftInput[]; layerId: string }
+  | { kind: "batch"; inputs: DraftInput[]; layerId: string; erasePage?: number }
   | { kind: "undo" | "redo"; layerId: string };
 type PendingEdit = { revision: number; edit: Edit; complete: (saved: boolean) => void };
 
@@ -191,6 +191,11 @@ export class AnnotationEditor {
     if (!layerId || inputs.some(input => input.layerId !== layerId)) return Promise.resolve(false);
     return this.enqueue({ kind: "batch", inputs: structuredClone(inputs), layerId });
   }
+  erase(layerId: string, erasePage: number, ids: ReadonlySet<string>) {
+    if (!ids.size) return Promise.resolve(true);
+    const inputs = Array.from(ids, id => ({ id, layerId, payload: null, deleted: true }));
+    return this.enqueue({ kind: "batch", inputs, layerId, erasePage });
+  }
   undo(layerId: string) { return this.enqueue({ kind: "undo", layerId }); }
   redo(layerId: string) { return this.enqueue({ kind: "redo", layerId }); }
 
@@ -294,7 +299,8 @@ export class AnnotationEditor {
         // A group operates on the whole selection. If a member disappeared or
         // moved while a save was queued, do not recreate it or save a subset.
         if (edit.kind === "batch" && previous.some((note, index) =>
-          !note?.payload || note.deleted || note.layerId !== layerId || note.payload.pageNumber !== inputs[index].payload?.pageNumber)) return null;
+          !note?.payload || note.deleted || note.layerId !== layerId || note.payload.pageNumber !== (edit.erasePage ?? inputs[index].payload?.pageNumber)
+          || (edit.erasePage !== undefined && note.payload.kind !== "ink"))) return null;
         const changes: HistoryEntry = [];
         for (const [index, input] of inputs.entries()) {
           const before = { id: input.id, layerId, payload: previous[index]?.payload ?? null, deleted: previous[index]?.deleted ?? true };

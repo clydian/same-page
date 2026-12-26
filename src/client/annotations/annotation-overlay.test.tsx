@@ -1093,7 +1093,7 @@ describe("AnnotationOverlay", () => {
     });
   });
 
-  it("erases nearby ink reliably but never text or another layer", async () => {
+  it("erases nearby ink in one undo step but never text or another layer", async () => {
     const ink = annotation("ink-1", activeLayerId, {
       kind: "ink", brush: "pen", nib: "round", pressureMode: "uniform",
       pageNumber: 1,
@@ -1107,8 +1107,10 @@ describe("AnnotationOverlay", () => {
       points: [{ x: 0.1, y: 0.5 }, { x: 0.9, y: 0.5 }],
       strokeWidth: 0.003,
     });
-    await localDatabase.annotations.bulkPut([ink, text, otherInk]);
-    const { container } = renderOverlay([ink, text, otherInk], "eraser");
+    const second = annotation("ink-3", activeLayerId, ink.payload!);
+    const records = [ink, second, text, otherInk];
+    await localDatabase.annotations.bulkPut(records);
+    const { container } = renderOverlay(records, "eraser");
     const overlay = screen.getByLabelText("第 1 页笔记层");
     mockBounds(overlay);
     expect(container.querySelector("[data-eraser-hit-target]")).toHaveAttribute("stroke-width", "28");
@@ -1121,6 +1123,12 @@ describe("AnnotationOverlay", () => {
     });
     expect(await localDatabase.annotations.get(text.key)).toMatchObject({ deleted: false });
     expect(await localDatabase.annotations.get(otherInk.key)).toMatchObject({ deleted: false });
+    const deleted = async () => (await localDatabase.annotations.bulkGet([ink.key, second.key])).map(note => note?.deleted);
+    expect(await deleted()).toEqual([true, true]);
+    await act(async () => { await editor.undo(activeLayerId); });
+    expect(await deleted()).toEqual([false, false]);
+    await act(async () => { await editor.redo(activeLayerId); });
+    expect(await deleted()).toEqual([true, true]);
   });
 
   it("does not select reference ink by pointer or keyboard", () => {

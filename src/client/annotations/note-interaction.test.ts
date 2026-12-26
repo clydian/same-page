@@ -88,7 +88,7 @@ it.each(["interrupt", "pointercancel"] as const)("%s restores eraser targets and
   notes.begin(1, layerId, ink(), 0);
   await notes.end("release", 1);
   const target = (await saved())[0]!;
-  notes.begin(2, layerId, "eraser", 0);
+  notes.begin(2, layerId, { kind: "eraser", pageNumber: 1 }, 0);
   notes.erase(2, target.id);
   expect(notes.getSnapshot().erased.has(target.id)).toBe(true);
   await notes.end(reason, 2);
@@ -105,12 +105,12 @@ it("finishing submits the current eraser preview through durable editing complet
   notes.begin(1, layerId, ink(), 0);
   await notes.end("release", 1);
   const target = (await saved())[0]!;
-  notes.begin(2, layerId, "eraser", 0);
+  notes.begin(2, layerId, { kind: "eraser", pageNumber: 1 }, 0);
   notes.erase(2, target.id);
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  const persist = editor.persist.bind(editor);
-  const delayed = vi.spyOn(editor, "persist").mockImplementationOnce(async (...args) => { await gate; return persist(...args); });
+  const persist = editor.erase.bind(editor);
+  const delayed = vi.spyOn(editor, "erase").mockImplementationOnce(async (...args) => { await gate; return persist(...args); });
   const unregister = editor.registerFinishCommit(() => notes.end("finish"));
   const finishing = editor.finish();
   await vi.waitFor(() => expect(delayed).toHaveBeenCalledTimes(1));
