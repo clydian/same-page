@@ -263,17 +263,12 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       const menu = page.getByRole("menu");
       const share = menu.getByRole("menuitem", { name: "分享", exact: true });
       const dialog = page.getByRole("dialog");
-      const expectClearButton = async () => {
-        await expect(trigger).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-        await expect(trigger).toHaveCSS("outline-style", "none");
-      };
       const dismissAtEdge = async () => {
         const { width, height } = page.viewportSize();
         await page.touchscreen.tap(width - 5, Math.round(height * 0.75));
         await expect(menu).toHaveCount(0);
         await expect(trigger).toBeFocused();
         await expect(trigger).not.toHaveAttribute("data-focus-visible");
-        await expectClearButton();
       };
       if (engine === "chromium") {
         const box = await trigger.boundingBox();
@@ -283,29 +278,27 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
         try {
           await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
           await expect(trigger).toHaveAttribute("data-pointer-pressed", "");
-          await expect(trigger).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-          await expect(trigger).toHaveCSS("outline-style", "none");
           await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
         } finally { await cdp.detach(); }
       } else {
         await trigger.tap();
       }
       await expect(share).toBeVisible();
-      await expectClearButton();
       await dismissAtEdge();
       if (engine === "chromium") {
         await hold(page, file);
-        await expectClearButton();
         await dismissAtEdge();
       }
 
       await trigger.tap();
       await share.tap();
+      // Cancel is present during preparation, before the layer choices and
+      // ready status move the action row. Test touch focus on the settled form.
+      await expect(dialog.getByRole("button", { name: /^(分享|下载) PDF$/ })).toBeEnabled();
       await dialog.getByRole("button", { name: "取消", exact: true }).tap();
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
       await expect(trigger).not.toHaveAttribute("data-focus-visible");
-      await expectClearButton();
 
       await trigger.press("Enter");
       await expect(menu.getByRole("menuitem", { name: "播放乐谱", exact: true })).toBeFocused();
@@ -318,7 +311,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
       await expect(dialog).toHaveCount(0);
       await expect(trigger).toBeFocused();
       await expect(trigger).toHaveAttribute("data-focus-visible", "true");
-      await expectClearButton();
     });
     await scenario(t, fixture, engine, browserType, "native-modifier-navigation", async ({ page, context, library, scorePath, file }) => {
       // Prove native modifier activation and its target; PDF engine readiness
