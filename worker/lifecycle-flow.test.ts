@@ -80,6 +80,12 @@ describe("user and membership lifecycle", () => {
     const admin = await person("admin@example.test"); const member = await person("member@example.test");
     const choirId = await drive(admin, member);
     const fresh = await reauthenticate(member);
+    const wrapped = await post("/api/user/lifecycle/delete", fresh, [{ confirm: true, expectedUserId: member.id }]);
+    expect(wrapped.status).toBe(409);
+    expect(await wrapped.json()).toEqual({ error: "identity_changed" });
+    const unconfirmed = await post("/api/user/lifecycle/delete", fresh, { confirm: "true", expectedUserId: member.id });
+    expect(unconfirmed.status).toBe(400);
+    expect(await unconfirmed.json()).toEqual({ error: "confirmation_required" });
     expect((await post("/api/user/lifecycle/delete", fresh, { confirm: true, expectedUserId: admin.id })).status).toBe(409);
     expect((await post("/api/user/lifecycle/delete", fresh, { confirm: true, expectedUserId: member.id })).status).toBe(204);
     expect((await callWorker(`/api/choirs/${choirId}/scores`, { headers: { cookie: member.cookie } })).status).toBe(403);

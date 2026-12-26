@@ -30,6 +30,7 @@ import { resolveContextPrincipal } from "../auth/context-principal";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import type { Principal } from "../auth/principal";
 import type { AppEnvironment } from "../env";
+import { readJsonObject } from "../json-object";
 
 export const annotationRoutes = new Hono<AppEnvironment>();
 
@@ -429,7 +430,7 @@ annotationRoutes.put("/choirs/:choirId/scores/:scoreId/personal-layers/:layerId/
   if (access.principal.kind !== "user") return context.json({ error: "authentication_required" }, 401);
   if (!access.membership || access.experience) return context.json({ error: "membership_required" }, 403);
   if (context.req.header("x-same-page-owner-user-id") && context.req.header("x-same-page-owner-user-id") !== access.principal.userId) return context.json({ error: "identity_changed" }, 403);
-  const body = await context.req.json<{ subscribed?: unknown }>().catch(() => null);
+  const body = await readJsonObject(context.req);
   if (typeof body?.subscribed !== "boolean") return context.json({ error: "invalid_subscription" }, 400);
   const result = await context.env.DB.prepare(`INSERT INTO personal_layer_subscriptions(user_id, layer_id, subscribed)
     SELECT ?, layers.id, ? FROM annotation_layers layers
