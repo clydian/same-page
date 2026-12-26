@@ -1,4 +1,4 @@
-import { chooseLibrarySort, refreshLibrary } from "./navigation-actions.mjs";
+import { refreshLibrary } from "./navigation-actions.mjs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, webkit, expect } from "@playwright/test";
