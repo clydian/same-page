@@ -1,9 +1,14 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { noCapabilities, emptyPermissions } from "../../shared/drive-permissions";
 import DriveManagementPage from "./drive-management-route";
 vi.mock("../auth/auth-client", () => ({ authClient: { useSession: () => ({ data: { user: { id: "member" } } }) } }));
+// Keep cold module transforms out of the UI query timeout. The real route
+// still owns the overview request and loads contacts only on demand.
+beforeAll(async () => {
+  await Promise.all([import("./drive-management-page"), import("../drives/read-drive-overview")]);
+});
 afterEach(() => vi.unstubAllGlobals());
 const page = () => <MemoryRouter initialEntries={["/choirs/drive/settings/admission"]}><Routes><Route path="/choirs/:choirId/settings/:section" element={<DriveManagementPage section="admission" />} /></Routes></MemoryRouter>;
 it("shows safe configuration and explains locked actions before opening an edit form or requesting credentials", async () => {

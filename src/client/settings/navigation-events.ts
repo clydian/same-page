@@ -4,6 +4,11 @@ export const NAVIGATION_FRESH_MS = 60_000;
 const resets = new Set<() => void>();
 const driveAccessRevocations = new Set<(driveId: string) => void>();
 export function onDriveAccessRevoked(listener: (driveId: string) => void) { driveAccessRevocations.add(listener); return () => { driveAccessRevocations.delete(listener); }; }
+// Only the current, resolved drive read can revoke access. An intermediate
+// bootstrap status can still lead to admission or a temporary failure.
+export function notifyDriveAccessRevoked(driveId: string) {
+  for (const listener of driveAccessRevocations) listener(driveId);
+}
 const membershipChanges = new Set<() => void>();
 export function onMembershipDirectoryChange(listener: () => void) { membershipChanges.add(listener); }
 function notifyMembershipDirectoryChange() { for (const listener of membershipChanges) listener(); }
@@ -82,7 +87,6 @@ export function observeNavigationResponse(input: RequestInfo | URL, init: Reques
   if (response.ok && method !== "GET" && method !== "HEAD" && (/^\/api\/choirs(?:\/(?:join|join-current-guest))?$/.test(path) || /^\/api\/choirs\/[^/]+\/(?:name|memberships|ownership|purge)(?:\/|$)/.test(path))) notifyMembershipDirectoryChange();
   const match = /^\/api\/choirs\/([^/]+)\/(.+)$/.exec(path);
   if (!match) return;
-  if (method === "GET" && match[2] === "bootstrap" && [403, 404].includes(response.status)) for (const listener of driveAccessRevocations) listener(match[1]);
   const permissions = response.status === 401 || response.status === 403;
   // Reads retain their endpoint-specific denial semantics; a failed mutation
   // invalidates remembered capabilities, without declaring the drive deleted.

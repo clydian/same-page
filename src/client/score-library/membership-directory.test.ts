@@ -33,7 +33,7 @@ it("clears the persisted list after confirmed denial and on explicit logout", as
   await workspace.activateAuthenticatedLocalOwner("one");
   const key = membershipSnapshotKey("user:one");
   await localDatabase.system.put({ key, value: JSON.stringify({ memberships }) });
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "forbidden" }, { status: 403 })));
   await expect(loadMembershipDirectory("one", new AbortController().signal)).rejects.toThrow();
   await vi.waitFor(async () => expect(await localDatabase.system.get(key)).toBeUndefined());
   await localDatabase.system.put({ key, value: JSON.stringify({ memberships }) });

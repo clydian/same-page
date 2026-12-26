@@ -43,10 +43,10 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
   };
   window.addEventListener('focus', focus);
   document.addEventListener('play', pauseForAudio, true);
-  const revoke = () => {
+  const revoke = (removeCopy = true) => {
     if (disposed || playbackStore.getSnapshot() !== source) return;
     clearPlaybackPreparation(source);
-    void revokeOfflineMusicXml(source).catch(() => undefined);
+    if (removeCopy) void revokeOfflineMusicXml(source).catch(() => undefined);
     dispose(); stopPlayback();
   };
   const publish = (patch: Partial<MusicXmlOpeningSnapshot>) => {
@@ -91,8 +91,11 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
       // validation inside the resolver, and join before starting a session.
       const current = captureNavigationIdentity();
       const [resolved, engine] = await Promise.all([
-        resolveMusicXmlSource(source, abort.signal, lease,
-          () => loading.stage('authorized'), progress => { if (active && !abort.signal.aborted) publish({ progress }); }),
+        resolveMusicXmlSource(source, abort.signal, lease, {
+          onAuthorized: () => loading.stage('authorized'),
+          onProgress: progress => { if (active && !abort.signal.aborted) publish({ progress }); },
+          onInvalidated: reason => revoke(isSettingsReadDenied(reason)),
+        }),
         // A missing module must not mask a simultaneous access denial.
         engineModule,
       ]);

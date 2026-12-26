@@ -1,3 +1,4 @@
+import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
 import { joinDrive, openDriveAdmission } from "../auth/drive-entry";
 import type { DriveCapabilities } from "../../shared/drive-permissions";
 import { type ChoirSummary } from "../../shared/choirs";
@@ -24,14 +25,16 @@ export interface DriveLibraryTransport {
 export function driveLibraryTransport(choirId: string): DriveLibraryTransport {
   const bootstrap = async (signal: AbortSignal, authenticated: boolean): Promise<LoadedAccess> => {
     const response = await diagnosticFetch(`/api/choirs/${choirId}/bootstrap`, { signal, headers: { "X-Same-Page-Attachments": "2" } });
-    if (response.status === 401 && authenticated) return { kind: "failed", authenticationRequired: true };
-    if ([401, 403].includes(response.status)) {
-      const body = await response.json().catch(() => null);
-      if (authenticated && body?.error === "authentication_required") return { kind: "failed", authenticationRequired: true };
-      return { kind: "denied", ...(body?.error === "membership_requires_admin" ? { admissionBlocked: true } : {}) };
+    if (!response.ok) {
+      const error = await driveReadError(response);
+      signal.throwIfAborted();
+      if (!isSettingsReadDenied(error)) return { kind: "failed" };
+      if (response.status === 404) return { kind: "not-found" };
+      if (authenticated && (response.status === 401 || error.code === "authentication_required")) {
+        return { kind: "failed", authenticationRequired: true };
+      }
+      return { kind: "denied", ...(error.code === "membership_requires_admin" ? { admissionBlocked: true } : {}) };
     }
-    if (response.status === 404) return { kind: "not-found" };
-    if (!response.ok) return { kind: "failed" };
     const payload = await parseDiagnosticResponse(response, driveBootstrapResponseSchema);
     signal.throwIfAborted();
     return {

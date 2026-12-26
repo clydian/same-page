@@ -142,7 +142,7 @@ async function readWithMaterialCache<T>(
     signal.throwIfAborted();
     return fresh;
   } catch (error) {
-    if (cache && error instanceof MaterialRequestError) {
+    if (cache && error instanceof MaterialRequestError && error.confirmedDenial) {
       if (error.status === 401 || error.status === 403) await cache.invalidate().catch(() => {});
       else if (error.status === 404 && target.id) {
         await cache.invalidate({ id: target.id, parentId: target.kind === "file" ? target.parentId : undefined }).catch(() => {});
@@ -160,7 +160,7 @@ export function readMaterialDirectory(
   userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal,
   { requireFresh = false, preview, onFresh, current }: {
     requireFresh?: boolean;
-    preview?: { sessionId: string; show(items: MaterialEntry[]): void };
+    preview?: { sessionId: string; show(directory?: MaterialDirectory): void };
     onFresh?(directory: MaterialDirectory): void;
     current?: MaterialDirectory;
   } = {},
@@ -171,20 +171,26 @@ export function readMaterialDirectory(
     load: async cache => {
       const request = loadMaterials(choirId, folderId, signal, userId);
       let waiting = true;
-      let showing = false;
-      if (!requireFresh && !current && cache && preview && folderId) {
+      let local: Promise<void> | undefined;
+      if (!requireFresh && !current && cache && preview) {
         const active = captureNavigationIdentity();
-        void cache.read(async session => session === preview.sessionId ? restore(cache.owner) : null).then(saved => {
-          if (!waiting || !active() || signal.aborted || saved?.ancestors.at(-1)?.id !== folderId) return;
-          showing = true;
-          preview.show(saved.items.map(item => ({ ...item, text: null, url: null })));
+        local = cache.read(async session => session === preview.sessionId ? restore(cache.owner) : null).then(saved => {
+          if (!waiting || !active() || signal.aborted || !saved?.items.length || saved.ancestors.at(-1)?.id !== folderId) return;
+          preview.show({ ancestors: saved.ancestors, items: saved.items.map(item => ({ ...item, text: item.kind === "text" ? item.text : null, url: null })) });
         }).catch(() => {});
       }
-      const fresh = await request.finally(() => {
-        waiting = false;
-        // Withdraw the preview even if clearing a denied cache is slow.
-        if (showing && !signal.aborted) preview?.show([]);
+      const fresh = await request.catch(async error => {
+        if (error instanceof MaterialRequestError && [401, 403, 404].includes(error.status)) {
+          // Withdraw before persistent cleanup, even if the local read is late.
+          waiting = false;
+          if (!signal.aborted) preview?.show();
+        } else {
+          // A fast gateway failure must not flash an error ahead of local rows.
+          await local;
+        }
+        throw error;
       });
+      waiting = false;
       signal.throwIfAborted();
       onFresh?.(fresh);
       if (!cache) return fresh;
@@ -209,13 +215,14 @@ export function readMaterialDirectory(
   });
 }
 
-export function readMaterialPreview(userId: string, choirId: string, entry: MaterialEntry, path: string, online: boolean, signal: AbortSignal) {
+export function readMaterialPreview(userId: string, choirId: string, entry: MaterialEntry, path: string, online: boolean, signal: AbortSignal,
+  preview?: { sessionId: string | null; show(blob: Blob): Promise<void> },
+) {
   const expectedRevision = revision(entry);
   const hasCachedRevision = async (owner: string) => {
     const directory = parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, entry.parentId)))?.value);
     return directory?.items.some(item => item.id === entry.id && revision(item) === expectedRevision);
   };
-  let checkedOnline = false;
   const restore = async (owner: string) => {
     if (!await hasCachedRevision(owner)) return null;
     const saved = await materialFileRecords().get(materialFileKey(owner, choirId, entry.id));
@@ -223,25 +230,32 @@ export function readMaterialPreview(userId: string, choirId: string, entry: Mate
       ? new Blob([saved.materialBytes]) : null;
   };
   return readWithMaterialCache(userId, choirId, { kind: "file", id: entry.id, parentId: entry.parentId }, online, signal, {
-    // If HEAD already ruled out reuse, a failed GET must not revive those bytes.
-    restore: owner => checkedOnline ? Promise.resolve(null) : restore(owner),
+    // Online reads already tried the scoped copy. Never restore it again
+    // after a version mismatch or a failed download.
+    restore: owner => online ? Promise.resolve(null) : restore(owner),
     load: async cache => {
-      // Probe only the key before authorization. Read the bytes and recheck the
-      // directory, workspace and cleanup fences after the same file endpoint answers.
       const key = cache && materialFileKey(cache.owner, choirId, entry.id);
-      if (cache && key && await materialFileRecords().where("key").equals(key).count().catch(() => 0)) {
-        const head = await requestMaterial(path, { method: "HEAD", signal, headers: materialOwnerHeader(userId) });
-        checkedOnline = true;
-        if (head.status === 200 && head.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt) &&
-            head.headers.get("Content-Length") === String(entry.sizeBytes)) {
-          const saved = await cache.read(() => restore(cache.owner)).catch(() => null);
-          if (saved) return saved;
-        }
+      const saved = cache && await cache.read(session =>
+        !preview || session === preview.sessionId ? restore(cache.owner) : Promise.resolve(null),
+      ).catch(() => null);
+      signal.throwIfAborted();
+      if (saved) {
+        await preview?.show(saved);
+        signal.throwIfAborted();
+        const head = await requestMaterial(path, { method: "HEAD", signal, headers: materialOwnerHeader(userId) }).catch(error => {
+          if (networkFailure(error) || (error instanceof MaterialRequestError && error.status >= 500)) return null;
+          throw error;
+        });
+        if (head && (head.status !== 200 || head.headers.get("X-Same-Page-Material-Revision") !== String(entry.updatedAt) ||
+            head.headers.get("Content-Length") !== String(entry.sizeBytes))) throw new Error("material_revision_unavailable");
+        return saved;
       }
       const { response, body } = await readMaterialContent(path, signal, userId);
       if (response.status !== 200 || body.byteLength !== entry.sizeBytes) throw new Error("material_body_incomplete");
+      const remoteRevision = response.headers.get("X-Same-Page-Material-Revision");
+      if (remoteRevision !== null && remoteRevision !== String(entry.updatedAt)) throw new Error("material_revision_unavailable");
       const blob = new Blob([body]);
-      if (cache && key && response.headers.get("X-Same-Page-Material-Revision") === String(entry.updatedAt)) {
+      if (cache && key && remoteRevision !== null) {
         await cache.save(async () => {
           if (!await hasCachedRevision(cache.owner)) return;
           const other = (await readMaterialCatalog(cache.owner)).filter(file => file.key !== key);

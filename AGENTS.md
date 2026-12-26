@@ -20,6 +20,8 @@ and rollout transitions alongside changes to callers, tests, and documentation.
 
 ### Weak networks and offline use
 
+Anything readable offline for the current account must open immediately online too, with permission checks and refreshes in the background.
+
 Prioritize uninterrupted reading, playback and editing on unreliable networks.
 Do not interrupt active work or discard verified local data just to handle rare
 logout or revocation races. A timeout, disconnect or bare HTTP status alone

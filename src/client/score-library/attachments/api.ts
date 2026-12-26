@@ -2,7 +2,7 @@ import { getCurrentLocale, getMessages } from "../../../i18n";
 import { attachmentRecoverySchema, attachmentSchema, type ScoreAttachment } from "../../../shared/attachments";
 import { readBody } from "../../../shared/read-transport";
 import { attachmentFetch as diagnosticFetch, attachmentRead } from "./request";
-import { SettingsRequestError } from "../../settings/settings-request";
+import { driveReadError, SettingsRequestError } from "../../settings/settings-request";
 
 export const attachmentPath = (choirId: string, scoreId: string, id: string) => `/api/choirs/${encodeURIComponent(choirId)}/scores/${encodeURIComponent(scoreId)}/attachments/${encodeURIComponent(id)}`;
 export function attachmentFileUrl(choirId: string, attachment: ScoreAttachment, download = false) {
@@ -15,7 +15,7 @@ export function attachmentFileUrl(choirId: string, attachment: ScoreAttachment, 
 
 export async function readAttachment(choirId: string, scoreId: string, id: string, signal?: AbortSignal) {
   const response = await diagnosticFetch(attachmentPath(choirId, scoreId, id), { signal });
-  if (!response.ok) throw new SettingsRequestError(response.status);
+  if (!response.ok) throw await driveReadError(response);
   return attachmentSchema.parse((await response.json()).attachment);
 }
 

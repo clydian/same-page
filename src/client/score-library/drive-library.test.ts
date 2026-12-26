@@ -1,6 +1,6 @@
 import * as workspaceState from "../platform/local-workspace";
 import { getReadResource, clearReadResources } from "../settings/read-resource";
-import { NAVIGATION_FRESH_MS, observeNavigationResponse, type DriveReadKind } from "../settings/navigation-events";
+import { NAVIGATION_FRESH_MS, onDriveAccessRevoked, observeNavigationResponse, type DriveReadKind } from "../settings/navigation-events";
 import * as retainedScores from "../offline/retained-scores";
 import { storeOfflineScore } from "../platform/local-database";
 import { Blob as NodeBlob } from "node:buffer";
@@ -83,8 +83,10 @@ describe("DriveLibrary interface", () => {
     await library.refresh();
     expect(library.getSnapshot().scores[0].fileName).toBe("远端.pdf");
     library.stop(); clearDriveLibraryCache();
+    const reads = vi.spyOn(directoryStorage, "readLocalDriveDirectories");
     const { library: offline } = create(async () => opened(), owner, choirId, false);
     await offline.refresh();
+    expect(reads).toHaveBeenCalledOnce();
     expect(offline.getSnapshot().scores[0].fileName).toBe("远端.pdf");
   });
 
@@ -272,8 +274,11 @@ describe("DriveLibrary interface", () => {
 
   it.each(["denied", "not-found"] as const)("clears cached authority and content after %s", async kind => {
     rememberDriveLibrary(owner, choirId, opened());
+    const revoked = vi.fn();
+    const stop = onDriveAccessRevoked(revoked);
     const { library } = create(async () => ({ kind }));
-    await library.refresh();
+    try { await library.refresh(); } finally { stop(); }
+    expect(revoked).toHaveBeenCalledExactlyOnceWith(choirId);
     expect(library.getSnapshot().access).toMatchObject({ kind: "opened", local: true, retained: true });
     expect(library.getSnapshot().scores).toEqual([]);
     expect(readDriveLibrary(owner, choirId)).toBeNull();
