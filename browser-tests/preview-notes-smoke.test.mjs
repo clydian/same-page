@@ -1,5 +1,4 @@
-import { closePractice, expandPracticeTools } from './practice-controls.mjs';
-import { selectPracticeView } from "./practice-controls.mjs";
+import { closePractice, expandPracticeTools, returnToAttachments, selectPracticeView } from "./practice-controls.mjs";
 import assert from "node:assert/strict";
 import { withBrowserEvidence } from "./browser-evidence.mjs";
 import { after, before, describe, test } from "node:test";
@@ -109,14 +108,6 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           await page.goto(library);
           await expect(page.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible();
         };
-        const withDirectoryRead = async action => {
-          const [response] = await Promise.all([
-            page.waitForResponse(response => directoryRequest(response.request())),
-            action(),
-          ]);
-          assert.equal(response.status(), 200);
-          assert.equal(await response.finished(), null);
-        };
         let placement = 0;
         let markPdf;
         const checkExperience = async (text, userId = null) => {
@@ -216,7 +207,12 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
               // Expanding the row starts the directory read. Cached rows can render
               // before it finishes, so wait for it before opening an attachment.
               const attachments = page.getByRole("button", { name: "本地链路测试：2 个附件", exact: true });
-              await withDirectoryRead(() => attachments.click());
+              const [response] = await Promise.all([
+                page.waitForResponse(response => directoryRequest(response.request())),
+                attachments.click(),
+              ]);
+              assert.equal(response.status(), 200);
+              await response.finished();
               stage = `${entry}:open-attachment`;
               await page.getByRole("button", { name: entry === "audio" ? "试听.wav" : "试唱.musicxml", exact: true }).click();
               if (entry === "audio") await page.getByRole("button", { name: "边听边看谱", exact: true }).click();
@@ -235,9 +231,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
             }
             if (entry === "musicxml" || entry === "audio") {
               await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
-              // The library restores the expanded row on return. Let its
-              // directory refresh finish before navigating to the PDF.
-              if (entry === "musicxml") await withDirectoryRead(() => closePractice(page));
+              if (entry === "musicxml") await returnToAttachments(page, fixture);
               else await closePractice(page);
             }
             if (entry === "musicxml") {

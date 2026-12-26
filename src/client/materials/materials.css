@@ -93,7 +93,7 @@
 .material-actions { justify-content: flex-end; margin-top: .75rem; }
 
 .material-form, .material-form label { display: grid; gap: .55rem; }
-.material-form input, .material-form textarea, .material-form select {
+.material-form input:not([type="checkbox"]), .material-form textarea {
   min-height: 44px;
   min-width: 0;
   width: 100%;
@@ -254,3 +254,35 @@
 .folder-export .folder-export-per-score fieldset { margin-block: .5rem; }
 .folder-export-actions { flex: 0 0 auto; margin: 0; }
 .folder-export .attachment-pdf { height: auto; min-height: 0; flex: 1; }
+
+.material-score-picker {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.material-score-picker > :not(.material-score-list) { flex: none; }
+.material-score-picker .material-actions,
+.material-score-picker [role="alert"] { margin: 0; }
+
+.material-score-list {
+  flex: 1;
+  min-height: 48px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.material-score-list label {
+  margin-bottom: 2px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 48px;
+  padding: .5rem;
+  border-radius: .5rem;
+  cursor: pointer;
+}
+
+.material-score-list label:has(:checked:enabled) { background: var(--brand-soft); }
+.material-score-list label:has(:disabled) { color: var(--muted); cursor: default; }
+.material-score-list input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--brand); }

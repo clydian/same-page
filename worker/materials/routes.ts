@@ -29,7 +29,9 @@ async function member(context: Context<AppEnvironment>, choirId: string, operati
   return result;
 }
 
-const insert = `INSERT INTO drive_materials (choir_id, id, parent_id, kind, name, position, score_id, body_text, url, object_key, size_bytes, ready, updated_at)
+const sameReference = `SELECT id FROM drive_materials
+  WHERE choir_id = ?1 AND parent_id IS ?3 AND score_id = ?6 AND kind = 'score' AND ready = 1`;
+const insert = (skipExisting = false) => `INSERT INTO drive_materials (choir_id, id, parent_id, kind, name, position, score_id, body_text, url, object_key, size_bytes, ready, updated_at)
   SELECT ?1, ?2, ?3, ?4, source.name,
     COALESCE((SELECT MAX(position) + 1 FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3), 0),
     ?6, ?7, ?8, ?9, ?10, ?11, ?12
@@ -42,9 +44,10 @@ const insert = `INSERT INTO drive_materials (choir_id, id, parent_id, kind, name
   ) AS source
   WHERE (?3 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?3 AND kind = 'folder' AND ready = 1))
     AND (SELECT COUNT(*) FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3) < ${MAX_MATERIAL_ITEMS}
+    ${skipExisting ? `AND NOT EXISTS (${sameReference})` : ""}
     AND ${operationPredicate("uploadFiles")}
   ON CONFLICT(choir_id, id) DO NOTHING`;
-const reserveFile = `${insert} RETURNING id,
+const reserveFile = `${insert()} RETURNING id,
   CASE WHEN EXISTS (SELECT 1 FROM choirs WHERE id = ?1 AND plan = 'free') THEN size_bytes ELSE 0 END AS platformBytes`;
 
 for (const path of [root, `${root}/*`]) {
@@ -87,18 +90,23 @@ materialsRoutes.post(root, async context => {
   const value = data.data;
   const scoreId = value.kind === "score" ? value.scoreId : null;
   const name = value.kind === "score" ? null : value.name;
-  const inserted = await context.env.DB.prepare(`${insert} RETURNING ${entryColumns}`).bind(choirId, value.id, value.parentId, value.kind, name,
+  // Opt in so older clients can still intentionally repeat a score in a program.
+  const skipExisting = scoreId !== null && context.req.query("skipExisting") === "1";
+  const inserted = await context.env.DB.prepare(`${insert(skipExisting)} RETURNING ${entryColumns}`).bind(choirId, value.id, value.parentId, value.kind, name,
     scoreId, value.kind === "text" ? value.text : null, value.kind === "link" ? value.url : null, null, 0, 1, Date.now(),
     writer.id).first<MaterialEntry>();
   if (inserted) return context.json({ id: value.id, entry: context.req.query("receipt") === "entry" ? inserted : undefined }, 201);
   // Missing scores take precedence over replays, even when the material ID already exists.
-  const existing = await context.env.DB.prepare(`SELECT EXISTS (
-    SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND parent_id IS ?3 AND kind = ?4 AND ${activeMember}
-  ) AS replay WHERE ?6 IS NULL OR EXISTS (
+  const existing = await context.env.DB.prepare(`SELECT (
+    SELECT id FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3 AND kind = ?4
+      AND ${operationPredicate("uploadFiles")}
+      AND ((?7 = 0 AND id = ?2) OR (?7 = 1 AND score_id = ?6 AND ready = 1))
+    LIMIT 1
+  ) AS id WHERE ?6 IS NULL OR EXISTS (
     SELECT 1 FROM scores WHERE choir_id = ?1 AND id = ?6 AND file_name <> ''
-  )`).bind(choirId, value.id, value.parentId, value.kind, writer.id, scoreId).first<number>("replay");
-  if (existing === null) return context.json({ error: "not_found" }, 404);
-  return existing ? context.json({ id: value.id }) : context.json({ error: "material_conflict" }, 409);
+  )`).bind(choirId, value.id, value.parentId, value.kind, writer.id, scoreId, Number(skipExisting)).first<{ id: string | null }>();
+  if (!existing) return context.json({ error: "not_found" }, 404);
+  return existing.id ? context.json({ id: existing.id }) : context.json({ error: "material_conflict" }, 409);
 });
 
 materialsRoutes.put(`${root}/file/:id`, async context => {
