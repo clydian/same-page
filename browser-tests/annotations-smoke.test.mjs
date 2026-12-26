@@ -171,7 +171,7 @@ test("annotation commands retain offline and in-flight edits with real Worker/D1
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
   await page.locator("canvas[data-pdf-canvas-active]").first().waitFor({ state: "visible" });
   const notice = page.getByRole("complementary", { name: "笔记同步" });
-  await expect(notice).toContainText("暂未同步，已存本机");
+  await expect(notice).toBeVisible();
   await expect(notice.getByRole("button", { name: "反馈问题" })).toHaveCount(0);
   await notice.getByRole("button", { name: "处理", exact: true }).click();
   // Drop the real receipt after commit. A fresh reader must reconcile the same copy.

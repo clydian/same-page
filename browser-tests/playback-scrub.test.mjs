@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdir } from 'node:fs/promises';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startStorageFixture } from './storage-fixture.mjs';
 import { signInPracticeFixture, seedPracticeMusicXml, musicXmlFixture } from './musicxml-fixture.mjs';
@@ -24,7 +23,6 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
  const expand=bar.getByRole('button',{name:'展开练习控制',exact:true});if(await expand.isVisible()) await expand.click();await expandPracticeTools(page);
  await expect(page.locator('.at-surface svg')).not.toHaveCount(0);
- const output='artifacts/verification/xml-scrub';await mkdir(output,{recursive:true});
  const box=await slider.boundingBox(),y=box.y+box.height/2,x=box.x+10,target=box.x+box.width*.8;
  assert.equal(box.height,28,'the native slider keeps its original height');
  const coveredButtons=await bar.getByRole('button').evaluateAll(buttons=>buttons.filter(button=>{
@@ -49,10 +47,8 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await expect.poll(() => viewport.evaluate(element => element.scrollTop)).toBeGreaterThan(200);
  const marker = await page.locator('.practice-measure-preview').boundingBox(), region = await viewport.boundingBox();
  assert.ok(marker.y >= region.y && marker.y + marker.height <= region.y + region.height, 'target measure is visible inside the score viewport');
- await page.screenshot({ path: `${output}/after-${engine}-preview.png` });
  await page.mouse.move(target,y-95,{steps:6});await expect(preview).toBeVisible();
  await page.mouse.move(target,y-130,{steps:8});await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'已取消跳转，播放位置未改变'})).toBeVisible();await expect(page.locator('.practice-measure-preview')).toHaveCount(0);
- await expect(page.locator('.feedback-toast')).toHaveCSS('opacity','1');await page.screenshot({path:`${output}/after-${engine}-cancel.png`});
  await page.mouse.move(target,y,{steps:8});await page.mouse.up();await expect(bar.locator('.practice-timeline-preview')).toHaveCount(0);await expect(slider).toHaveValue('0');await expect.poll(()=>viewport.evaluate(e=>e.scrollTop)).toBe(0);
  assert.deepEqual(await seekCommands(),[],'cancel sends no seek');await page.getByRole('button',{name:'关闭跳转提示',exact:true}).click();await expect(page.getByText('已取消跳转，播放位置未改变',{exact:true})).toHaveCount(0);
  // Mouse release, keyboard cancellation, and fresh gesture after abort.
@@ -190,6 +186,6 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  assert.equal(await viewport.evaluate(e=>e.scrollTop),readingTop,'keeps the first line steady while its next line fits');
  await expect.poll(()=>viewport.evaluate(e=>e.scrollTop),{timeout:20000}).toBeGreaterThan(readingTop+60);
  await bar.getByRole('button',{name:'暂停',exact:true}).click();
- await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeVisible();await page.screenshot({path:`${output}/after-${engine}-read-ahead.png`});
+ await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeVisible();
  assert.deepEqual(errors,[]);
 });

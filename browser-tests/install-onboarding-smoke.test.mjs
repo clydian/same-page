@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
 
@@ -24,15 +23,12 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await page.goto(`${fixture.origin}/?join=1#${new URLSearchParams({ invite: fixture.joinCode })}`);
   await expect(page.getByRole("heading", { name: "本地链路云盘", exact: true })).toBeVisible();
   await expect(page.getByRole("complementary", { name: "排练准备" })).toBeVisible();
-  await mkdir("artifacts/verification/install-onboarding", { recursive: true });
-  await page.screenshot({ path: "artifacts/verification/install-onboarding/01-drive.png" });
   await page.getByRole("button", { name: "怎么安装", exact: true }).click();
   await expect(page.getByText("点右上角 ···", { exact: false })).toBeVisible();
   // Keep bearer URLs in memory only; screenshots and assertion output omit them.
   const bridge = page.url();
   assert.equal(new URL(bridge).pathname, "/app/install");
   assert.ok(new URL(bridge).hash.startsWith("#handoff="));
-  await page.screenshot({ path: "artifacts/verification/install-onboarding/02-wechat.png" });
   const safari = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" });
   const external = await safari.newPage();
   external.on("request", request => {
@@ -56,7 +52,6 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await external.goto(bridge);
   await expect(external.getByText("点分享按钮", { exact: false })).toBeVisible();
   assert.equal(new URL(external.url()).hash, "");
-  await external.screenshot({ path: "artifacts/verification/install-onboarding/03-safari.png" });
   assert.deepEqual(heavy, []);
   await external.getByRole("link", { name: "先看谱" }).click();
   await expect.poll(() => heavy.length).toBeGreaterThan(0);
@@ -138,7 +133,6 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(trouble).not.toHaveAttribute("open");
   await expect(trouble).toContainText("Google Play");
   assert.equal(await androidPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await androidPage.screenshot({ path: "artifacts/verification/install-onboarding/04-android.png" });
   await androidPage.evaluate(() => {
     const event = new Event("beforeinstallprompt", { cancelable: true });
     Object.defineProperty(event, "prompt", { value: async () => { window.prompted = navigator.userActivation.isActive; return { outcome: "accepted" }; } });
@@ -153,7 +147,6 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(recovery.locator("..")).not.toHaveAttribute("open");
   await recovery.click();
   await expect(androidPage.getByText(/允许“创建桌面快捷方式”/)).toBeVisible();
-  await androidPage.screenshot({ path: "artifacts/verification/install-onboarding/05-android-recovery.png" });
   await android.close();
   const owner = fixture.accounts[0];
   assert.equal((await fresh.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: owner.email, password: owner.password } })).status(), 200);
