@@ -1,4 +1,4 @@
-import { expandPracticeTools, closePractice, selectPracticeView } from './practice-controls.mjs';
+import { expandPracticeTools, returnToAttachments, selectPracticeView } from './practice-controls.mjs';
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { mkdtemp, rm, mkdir, writeFile } from 'node:fs/promises';
@@ -186,7 +186,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             }
           };
           const returnToLibrary = async () => {
-            await closePractice(page);
+            await returnToAttachments(page, fixture);
             await expect(page).toHaveURL(library);
             await expect(page.getByTestId('musicxml-player')).toHaveCount(0);
           };
@@ -231,14 +231,12 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             if (scenario === 'prepared-reopen' || scenario === 'local-storage-timeout') {
               let reopenTier = 'prepared';
               await returnToLibrary();
-              await expandDirectory(page, 2);
               if (initial.retryRequired) {
                 // The abandoned opening cannot retain a prepared-cache identity.
                 // A later local open establishes its own authorized preparation.
                 const local = await open('local');
                 reopenTier = local.retryRequired ? 'local' : 'prepared';
                 await returnToLibrary();
-                await expandDirectory(page, 2);
               }
               await open(reopenTier);
             } else if (scenario === 'local-directory-boundary') {

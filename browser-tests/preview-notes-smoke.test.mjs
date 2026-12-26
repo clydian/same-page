@@ -1,5 +1,4 @@
-import { closePractice, expandPracticeTools } from './practice-controls.mjs';
-import { selectPracticeView } from "./practice-controls.mjs";
+import { closePractice, expandPracticeTools, returnToAttachments, selectPracticeView } from "./practice-controls.mjs";
 import assert from "node:assert/strict";
 import { withBrowserEvidence } from "./browser-evidence.mjs";
 import { after, before, describe, test } from "node:test";
@@ -232,7 +231,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
             }
             if (entry === "musicxml" || entry === "audio") {
               await expect(page.getByRole("button", { name: "编辑", exact: true })).toHaveCount(0);
-              await closePractice(page);
+              if (entry === "musicxml") await returnToAttachments(page, fixture);
+              else await closePractice(page);
             }
             if (entry === "musicxml") {
               await expect(page).toHaveURL(library);
