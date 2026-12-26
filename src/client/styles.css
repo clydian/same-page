@@ -2422,21 +2422,22 @@ h1 {
   box-shadow: none;
 }
 
-/* Keep the moving track shared, but give each fitted neighbor its own
-   backing instead of painting across pages. Only the current paper zooms. */
-.page-reader__viewport[data-zoom="1"] .page-reader__pager-window:not([data-mixed-widths])
-  .page-reader__sheet:not([data-page-turn-current]) {
-  z-index: -1;
-  transform: translateZ(0);
+/* Keep neighbors below the current sheet and move all three on one track. */
+.page-reader__pager-window[data-overlap] {
+  & .page-reader__sheet:not([data-page-turn-current]) {
+    z-index: -1;
+    transform: translateZ(0);
+  }
 
-  & .page-reader__paper {
+  & .page-reader__sheet:not([data-page-turn-current]) .page-reader__paper {
     transform: none;
   }
 
-  /* Independently antialiased edges can both be translucent at the same
-     pixel. Extend only the paper beneath the join, never the bitmap or ink. */
-  & .pdf-page-canvas {
-    box-shadow: -1px 0 var(--paper-background), 1px 0 var(--paper-background);
+  /* Rendered PDF canvases are opaque. An extra paper fill behind their
+     antialiased edges would tint the overlapping pixels on full-bleed pages. */
+  & .pdf-page-canvas:has([data-pdf-canvas-active]),
+  & .pdf-page-canvas canvas[data-pdf-canvas-active] {
+    background: transparent;
   }
 }
 

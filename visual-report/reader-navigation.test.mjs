@@ -10,10 +10,10 @@ before(async () => {
 });
 after(async () => server?.stop());
 
-test("full-width papers meet during a touch turn and share the inverted paper background", async t => {
+test("full-width papers overlap by one CSS pixel without a paper tint during an inverted touch turn", async t => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
   t.after(() => browser.close());
-  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 },
+  const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
     hasTouch: true, isMobile: true, serviceWorkers: "block", reducedMotion: "no-preference" });
   await context.route("**/api/**", route => route.fulfill(resolveFixtureRequest({
     pathname: new URL(route.request().url()).pathname, method: route.request().method(),
@@ -44,12 +44,13 @@ test("full-width papers meet during a touch turn and share the inverted paper ba
     const previous = node.querySelector("[data-page-turn-target] .pdf-page-canvas");
     const current = node.querySelector("[data-page-turn-current] .pdf-page-canvas");
     return {
-      gap: current.getBoundingClientRect().left - previous.getBoundingClientRect().right,
+      overlap: previous.getBoundingClientRect().right - current.getBoundingClientRect().left,
+      canvas: getComputedStyle(current.querySelector("[data-pdf-canvas-active]")).backgroundColor,
       background: getComputedStyle(current).backgroundColor,
       shadow: getComputedStyle(current).boxShadow,
     };
   });
-  assert.deepEqual(seam, { gap: 0, background: "rgb(26, 26, 26)", shadow: "none" });
+  assert.deepEqual(seam, { overlap: 1, canvas: "rgba(0, 0, 0, 0)", background: "rgba(0, 0, 0, 0)", shadow: "none" });
   await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 190, y: 400 }] });
   await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(current).toHaveAttribute("data-page-number", "1");
@@ -88,7 +89,7 @@ test("fitted sheets share a fixed window and a long swipe stops at the next cent
   await expect(frame).toHaveCSS("overflow-x", "clip");
   await expect(frame).toHaveCSS("clip-path", "none");
   await send(viewport, "move", [100]);
-  await checkDrag(viewport, -initial.width);
+  await checkDrag(viewport, -(Math.floor(initial.width) - 1));
   const target = await viewport.locator("[data-page-turn-target] [data-pdf-canvas-active]").boundingBox();
   assert.ok(Math.abs(target.x - initial.x) < 1);
   await send(viewport, "up", [100]);
@@ -159,11 +160,11 @@ async function checkDrag(viewport, offset) {
   await expect.poll(() => viewport.evaluate((node, expected) => {
     const paper = flag => node.querySelector(`[data-page-turn-${flag}] .annotated-pdf-page`).getBoundingClientRect();
     const target = paper("target"), current = paper("current");
-    const gap = expected < 0 ? target.left - current.right : current.left - target.right;
+    const spacing = Math.floor(current.width) - 1;
     const track = node.querySelector(".page-reader__pager-track").getBoundingClientRect();
     const frame = node.querySelector(".page-reader__pager-window").getBoundingClientRect();
-    return Math.max(Math.abs(gap), Math.abs(track.left - frame.left - expected));
-  }, offset)).toBeLessThan(1);
+    return Math.max(Math.abs(Math.abs(target.left - current.left) - spacing), Math.abs(track.left - frame.left - expected));
+  }, offset)).toBeLessThan(0.1);
 }
 
 async function currentPage(viewport) {

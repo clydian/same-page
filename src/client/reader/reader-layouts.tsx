@@ -119,14 +119,18 @@ export function PageLayout({
   const visibleWidth = Math.min(gestureExtent, renderedWidth);
   const previousWidth = previous ? calculateFittedPageWidth(size.width, size.height, previousRatio) : visibleWidth;
   const nextWidth = next ? calculateFittedPageWidth(size.width, size.height, nextRatio) : visibleWidth;
-  // Touching papers are separated by half the sum of their widths. Keep
-  // gesture thresholds in viewport units and cap travel at the next center.
-  const leftDistance = (visibleWidth + previousWidth) / 2;
-  const rightDistance = (visibleWidth + nextWidth) / 2;
+  // Independent antialiasing can leave a seam at fractional offsets. Snap
+  // the spacing down to whole CSS pixels, then tuck one pixel of the
+  // neighbor beneath the current sheet. Travel uses the same spacing.
+  const equalWidths = previousWidth === visibleWidth && nextWidth === visibleWidth;
+  const fittedSpacing = zoom === 1 && equalWidths && pageItems.length > 1 && visibleWidth >= 2
+    ? Math.floor(visibleWidth) - 1 : null;
+  const leftDistance = fittedSpacing ?? (visibleWidth + previousWidth) / 2;
+  const rightDistance = fittedSpacing ?? (visibleWidth + nextWidth) / 2;
   const distance = pager.progress < 0 ? rightDistance : leftDistance;
   const offset = pager.phase === "settling" ? pager.progress * distance
     : Math.max(-rightDistance, Math.min(leftDistance, pager.progress * gestureExtent));
-  const mixedWidths = pager.phase !== "idle" && (previousWidth !== visibleWidth || nextWidth !== visibleWidth);
+  const mixedWidths = pager.phase !== "idle" && !equalWidths;
   const margin = (visibleWidth - distance) * Math.abs(offset) / distance;
   // A long drag may already have centered the destination. No CSS
   // transitionend will fire in that case, so finish through the same gate.
@@ -211,6 +215,7 @@ export function PageLayout({
           <div
             className="page-reader__pager-window"
             ref={previewBoundaryRef}
+            data-overlap={fittedSpacing !== null || undefined}
             data-mixed-widths={mixedWidths || undefined}
             data-turn-settling={pager.phase === "settling" || undefined}
             style={{
@@ -237,8 +242,6 @@ export function PageLayout({
                   data-page-turn-target={item.page === pager.targetPage || undefined}
                   key={pager.renderKey(item.page)}
                   style={item.position === 0 ? undefined : {
-                    // Lay out neighboring sheets together. Separate transforms can
-                    // round touching edges to different device pixels in WebKit.
                     width: size.width, height: size.height,
                     left: position.x - Math.max(0, (size.width - renderedWidth) / 2)
                       + (item.position < 0 ? -leftDistance : rightDistance),
