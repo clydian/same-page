@@ -53,7 +53,7 @@ export class NoteInteraction {
   private frame: number | null = null;
   private snapshot = empty;
   private listeners = new Set<() => void>();
-  constructor(private editor: (Pick<AnnotationEditor, "persist"> & Partial<Pick<AnnotationEditor, "getEditRevision" | "getCommittedObject" | "subscribe">>) | null) {}
+  constructor(private editor: (Pick<AnnotationEditor, "persist" | "erase"> & Partial<Pick<AnnotationEditor, "getEditRevision" | "getCommittedObject" | "subscribe">>) | null) {}
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);

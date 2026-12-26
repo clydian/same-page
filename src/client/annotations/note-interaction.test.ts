@@ -148,6 +148,7 @@ it.each(["query-first", "commit-first"])("retires released ink when undo arrives
   let committed: ReturnType<AnnotationEditor["getCommittedObject"]>;
   let revision = 0;
   const source = {
+    erase: vi.fn(async () => true),
     persist: vi.fn(async () => { revision++; return true; }),
     getEditRevision: () => revision,
     getCommittedObject: () => committed,
