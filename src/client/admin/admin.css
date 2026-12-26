@@ -346,6 +346,7 @@
 .diagnostic-inbox-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1rem; margin-block: 1.5rem; }
 .diagnostic-inbox-facts dt { color: var(--ui-muted, #657572); font-size: .8rem; }
 .diagnostic-inbox-facts dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.diagnostic-inbox-errors { overflow-wrap: anywhere; }
 .diagnostic-inbox-payload { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; line-height: 1.6; }
 .diagnostic-inbox-filters button, .admin-actions button { min-height: 44px; }
 .diagnostic-inbox-table td { overflow-wrap: anywhere; }
