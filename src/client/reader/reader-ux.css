@@ -285,6 +285,7 @@
 
 .annotation-style-popover { width: 288px; max-width: calc(100vw - 24px); padding: 18px; background: var(--ui-surface, #fffefa); color: var(--ui-accent, #203b3b); border: 1px solid var(--ui-line, #d7dfda); border-radius: 18px; box-shadow: 0 10px 36px #173b3b26; }
 .annotation-shape-picker { box-sizing: border-box; width: 280px; padding: 8px; overflow: auto; }
+.annotation-shape-style { border-top: 1px solid var(--reader-line); margin-top: 8px; padding-top: 8px; }
 .annotation-shape-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; outline: none; }
 .annotation-shape-option { display: flex; align-items: center; gap: 8px; min-height: 44px; border-radius: .65rem; padding: 5px 8px; font-size: 13px; line-height: 1.25; cursor: pointer; }
 .annotation-shape-option svg { flex: none; }

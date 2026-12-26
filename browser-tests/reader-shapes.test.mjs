@@ -35,10 +35,10 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await button("编辑").click();
 
   await context.setOffline(true);
-  const menu = page.getByRole("menu", { name: "形状", exact: true });
+  const menu = page.getByRole("menu", { name: "形状与音乐记号", exact: true });
   const svg = paper().locator(".annotation-overlay > svg");
   const handle = button("移动标注", paper());
-  const shapes = button("形状");
+  const shapes = button("形状与音乐记号");
   await shapes.press("Enter");
   await expect(menu.getByRole("menuitemradio")).toHaveCount(8);
   await expect(menu.getByRole("menuitemradio", { name: "矩形" })).toBeFocused();
