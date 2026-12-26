@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
-import { determineCiScope } from "./ci-scope.mjs";
+import { cumulativeScope, determineCiScope } from "./ci-scope.mjs";
 
 function repository(t) {
   const cwd = mkdtempSync(path.join(tmpdir(), "same-page-ci-scope-"));
@@ -369,40 +369,18 @@ test("records pending extended checks only after release admission", () => {
   assert.ok(deploy.includes('id: admit') && deploy.indexOf('id: admit') < deploy.indexOf('Record pending extended verification'));
 });
 
-test("container deployment trusts only its workspace before real Git release admission", (t) => {
-  const root = mkdtempSync(path.join(tmpdir(), "same-page-container git-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const cwd = path.join(root, "workspace with spaces");
-  const checkoutHome = path.join(root, "checkout-home");
-  const jobHome = path.join(root, "job-home");
-  const sibling = path.join(root, "another-repository");
-  for (const directory of [cwd, checkoutHome, jobHome, sibling]) mkdirSync(directory);
-  const environment = (home) => ({ PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1" });
-  const git = (...args) => execFileSync("git", args, { cwd, env: environment(checkoutHome), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
-  git("init", "-q");
-  git("config", "user.email", "release@example.invalid");
-  git("config", "user.name", "CI fixture");
-  const commit = (content) => {
-    writeFileSync(path.join(cwd, "product"), content);
-    git("add", ".");
-    git("commit", "-qm", "fixture");
-    return git("rev-parse", "HEAD");
-  };
-  const base = commit("base");
-  const old = commit("old");
-  const current = commit("current");
+test("release CLI checks actual Beta and exact-head jobs before recording admission", t => {
+  const { cwd, put, git, commit, base } = repository(t);
+  const root = cwd;
+  put("migrations/new.sql");
+  const old = commit();
+  put("src/client/home.tsx");
+  const current = commit();
   git("checkout", "--detach", base);
-  const divergent = commit("divergent");
+  put("worker/api.ts");
+  const divergent = commit();
   git("checkout", "--detach", current);
-  execFileSync("git", ["init", "-q", sibling], { env: environment(checkoutHome) });
-
-  // actions/checkout trusts the mount only in its temporary HOME. Later run
-  // steps use the job HOME and encounter the container's different owner.
-  git("config", "--global", "--add", "safe.directory", cwd);
-  const env = { ...environment(jobHome), GIT_TEST_ASSUME_DIFFERENT_OWNER: "1", GITHUB_WORKSPACE: cwd };
-  const rawGit = (directory = cwd, overrides = {}) => spawnSync("git", ["rev-parse", "HEAD"], { cwd: directory, env: { ...env, ...overrides }, encoding: "utf8" });
-  assert.equal(rawGit(cwd, { HOME: checkoutHome }).status, 0);
-  assert.match(rawGit().stderr, /detected dubious ownership/);
+  const env = { PATH: process.env.PATH, GITHUB_ENV: path.join(cwd, "env"), BETA: base };
 
   const callsFile = path.join(root, "github-calls.jsonl");
   const hook = path.join(root, "github-fixture.mjs");
@@ -411,7 +389,30 @@ test("container deployment trusts only its workspace before real Git release adm
     import { appendFileSync } from "node:fs";
     globalThis.fetch = async (url, init = {}) => {
       const target = new URL(url);
+      if (target.pathname === "/api/client-release") {
+        assert.match(init.headers.cookie, /^same-page-channel=beta[.]/);
+        return Response.json({ channel: "beta", target: process.env.BETA });
+      }
       assert.equal(target.origin, "https://api.github.com");
+      if (target.pathname.endsWith("/ci.yml/runs")) {
+        return Response.json({ workflow_runs: [{ event: "push", head_branch: "main", id: 43,
+          head_sha: process.env.NEXT, head_repository: { full_name: "fixture/repo" }, path: ".github/workflows/ci.yml" }] });
+      }
+      const next = target.pathname.endsWith("/runs/43/jobs");
+      if (next || target.pathname.endsWith("/runs/42/jobs")) {
+        const jobs = Object.entries({
+          verify: [], checks: ["Client tests", "Upload production tools"], backend: ["Worker tests", "Migration tests"],
+          build: ["Production build"], platform: ["Actual artifact storage compatibility with current stable", "Loading performance feedback loop"],
+          ...Object.fromEntries([1,2,3,4].map(n => ["smoke (" + n + ")", ["Real browser Worker storage smoke"]])),
+          ...Object.fromEntries([1,2].map(n => ["visual (" + n + ")", ["Browser layout and interaction regressions"]])),
+        }).map(([name, tests]) => ({
+          name, head_sha: next ? process.env.NEXT : process.env.EVIDENCE || process.env.GITHUB_SHA,
+          run_id: next ? 43 : 42, conclusion: "success",
+          steps: tests.map(name => ({ name, conclusion: name === (next ? process.env.NEXT_SKIP : process.env.SKIP) ? "skipped" : "success" })),
+        }));
+        if (next) jobs.push({ name: "deploy", status: "pending", head_sha: process.env.NEXT, run_id: 43 });
+        return Response.json({ jobs, total_count: jobs.length });
+      }
       if (target.pathname === "/repos/fixture/repo/git/ref/heads/main") {
         assert.equal(init.method, "GET");
         return Response.json({ object: { sha: process.env.MAIN_SHA } });
@@ -439,23 +440,16 @@ test("container deployment trusts only its workspace before real Git release adm
     });
     return { ...result, output: readFileSync(output, "utf8"), calls: readFileSync(callsFile, "utf8").trim().split("\n").filter(Boolean).map(line => JSON.parse(line)) };
   };
-  assert.match(admit().stderr, /detected dubious ownership/);
-
-  // Execute the workflow's actual bootstrap commands in separate shells, as
-  // Actions does. A YAML-only assertion would miss Git's protected config scope.
-  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const beforeAdmission = workflow.split("\n  deploy:\n")[1].split("      - name: Admit release under production lock\n")[0];
-  for (const [, command] of beforeAdmission.matchAll(/^ {8}run: (.+)$/gm)) {
-    execFileSync("sh", ["-e", "-c", command], { cwd, env });
+  for (const override of [{ SKIP: "Migration tests" }, { EVIDENCE: old }]) {
+    const blocked = admit(current, old, override);
+    assert.notEqual(blocked.status, 0);
+    assert.deepEqual(blocked.calls.map(call => call.method), ["GET"]);
   }
+  assert.equal(admit(current, old, { BETA: old, SKIP: "Migration tests" }).status, 0);
   const accepted = admit();
   assert.equal(accepted.status, 0, accepted.stderr);
   assert.equal(accepted.output, "proceed=true\ndeployment_id=42\n");
   assert.deepEqual(accepted.calls.map(call => call.method), ["GET", "POST", "POST"]);
-  const trusted = execFileSync("git", ["config", "--global", "--get-all", "safe.directory"], { cwd, env, encoding: "utf8" });
-  assert.equal(trusted, `${cwd}\n`);
-  assert.match(rawGit(sibling).stderr, /detected dubious ownership/);
-
   const manual = { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/main", MAIN_SHA: current };
   assert.equal(admit(current, base, manual).status, 0);
   for (const override of [{ MAIN_SHA: old }, { GITHUB_REF: "refs/tags/main" }]) {
@@ -469,6 +463,13 @@ test("container deployment trusts only its workspace before real Git release adm
   assert.match(wrongSha.stderr, /AssertionError/);
   assert.deepEqual(wrongSha.calls, []);
   git("checkout", "--detach", old);
+  const push = { GITHUB_EVENT_NAME: "push", NEXT: current };
+  const waiting = admit(old, base, push);
+  assert.equal(waiting.output, "proceed=false\ndeployment_id=\n");
+  assert.deepEqual(waiting.calls.map(call => call.method), ["GET"]);
+  for (const override of [{ NEXT_SKIP: "Migration tests" }, { NEXT: divergent }]) {
+    assert.equal(admit(old, base, { ...push, ...override }).output, "proceed=true\ndeployment_id=42\n");
+  }
   const skipped = admit(old, current);
   assert.equal(skipped.status, 0, skipped.stderr);
   assert.equal(skipped.output, "proceed=false\ndeployment_id=\n");
@@ -479,31 +480,19 @@ test("container deployment trusts only its workspace before real Git release adm
   assert.match(rejected.stderr, /divergent release history/);
   assert.deepEqual(rejected.calls.map(call => call.method), ["GET"]);
 
-  git("checkout", "--detach", current);
-  execFileSync("git", ["config", "--global", "--unset-all", "safe.directory"], { cwd, env });
-  const untrustedAgain = admit();
-  assert.match(untrustedAgain.stderr, /detected dubious ownership/);
-  assert.deepEqual(untrustedAgain.calls, []);
 });
 
-test("retired consumer deployment fix builds and deploys on main", t => {
+test("a client push includes migrations since the live Beta even after an interrupted deploy", t => {
   const repo = repository(t);
-  repo.put("scripts/retire-image-consumer.mjs"); repo.commit();
-  const scope = repo.scope("push", { before: repo.base });
-  for (const key of ["client", "build", "smoke", "deploy"]) assert.equal(scope[key], true, key);
+  repo.put("migrations/new.sql");
+  const failed = repo.commit();
+  repo.put("src/client/home.tsx");
+  repo.commit();
+  const push = repo.scope("push", { before: failed });
+  assert.equal(push.migration, false);
+  const scope = cumulativeScope(repo.cwd, push, repo.base);
+  assert.ok(scope.worker && scope.migration && scope.visual);
 });
-
-test("consumer retirement runs under release admission after artifact validation and before schema removal and publish", () => {
-  const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const names = ["Admit release under production lock", "Verify artifact before production writes", "Detach retired image queue consumer", "Apply production database migrations", "Deploy Worker and assets"];
-  const positions = names.map(name => workflow.indexOf(`- name: ${name}`));
-  assert(positions.every((value, i) => value >= 0 && (i === 0 || value > positions[i - 1])));
-  const step = workflow.slice(positions[2], positions[3]);
-  assert.match(step, /if: steps.admission.outputs.proceed == 'true'/);
-  assert.match(step, /run: node scripts\/retire-image-consumer.mjs/);
-  assert.doesNotMatch(step, /continue-on-error|\|\| true/);
-});
-
 
 test("local player source selects product, offline and deployment verification", t => {
   const repo = repository(t);

@@ -50,9 +50,13 @@ jobs:
         run: node --test scripts/ci-scope.test.mjs scripts/website-publication.test.mjs
       - name: Determine verification scope
         id: scope
+        env:
+          RELEASE_CHANNELS_ENABLED: ${{ vars.RELEASE_CHANNELS_ENABLED }}
         run: node scripts/ci-scope.mjs
 
   checks:
+    outputs:
+      tools: ${{ steps.tools.outputs.digest }}
     needs: scope
     if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-latest
@@ -81,6 +85,24 @@ jobs:
         if: needs.scope.outputs.client == 'true'
         # npm ci already builds the player via prepare.
         run: npm test --workspace @same-page/player && npm run test:unit && npm run test:client
+
+      - name: Package production tools
+        id: tools
+        if: github.event_name != 'pull_request' && needs.scope.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true'
+        run: |
+          npm ci --prefix android --ignore-scripts --no-audit --no-fund
+          node scripts/package-release-tools.mjs
+          echo "digest=$(sha256sum tools.tar.zst | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload production tools
+        if: steps.tools.outputs.digest != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tools-${{ github.sha }}
+          path: tools.tar.zst
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
 
   backend:
     needs: scope
@@ -206,6 +228,8 @@ jobs:
           ARTIFACT_DIGEST: ${{ steps.artifact.outputs.artifact-digest }}
 
   platform:
+    outputs:
+      proof: ${{ steps.storage.outputs.proof }}
     needs: [scope, build]
     # Every production build runs the sealed storage matrix, including scopes
     # without performance checks. PWA-only scopes may run without a build.
@@ -272,6 +296,7 @@ jobs:
         if: needs.build.result == 'success'
         timeout-minutes: 3
         # Read-only public probe, no production credentials or expiring artifact.
+        id: storage
         run: node scripts/verify-built-storage.mjs "$GITHUB_SHA"
       - name: Loading performance feedback loop
         if: needs.scope.outputs.performance == 'true'
@@ -349,6 +374,8 @@ jobs:
     timeout-minutes: 2
     outputs:
       deploy: ${{ needs.scope.outputs.deploy }}
+      proof: ${{ needs.platform.outputs.proof }}
+      tools: ${{ needs.checks.outputs.tools }}
     steps:
       - name: Require every selected verification job
         env:
@@ -381,10 +408,6 @@ jobs:
     if: ${{ !cancelled() && needs.verify.result == 'success' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_beta)) && github.ref == 'refs/heads/main' && needs.verify.outputs.deploy == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true' }}
     needs: verify
     runs-on: ubuntu-latest
-    # Channel publication runs the same browser compatibility probe as platform.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
-      options: --init --ipc=host
     timeout-minutes: 25
     concurrency:
       group: same-page-production
@@ -394,6 +417,7 @@ jobs:
     permissions:
       contents: read
       deployments: write
+      actions: read
     env:
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -401,11 +425,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      # checkout's safe.directory is scoped to its temporary HOME. Subsequent
-      # container steps need the same exact workspace in the job HOME.
-      - name: Trust checked-out workspace
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       - name: Admit release under production lock
         id: admission
@@ -428,24 +447,25 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: npm
 
-      - name: Install dependencies
+      - name: Download production tools
         if: steps.admission.outputs.proceed == 'true'
-        run: npm ci --prefer-offline --no-audit --no-fund
-
-      - name: Verify preinstalled release compatibility browsers
-        if: steps.admission.outputs.proceed == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true'
-        timeout-minutes: 1
-        run: node .github/scripts/verify-browsers.mjs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tools-${{ github.sha }}
+      - name: Verify production tools
+        if: steps.admission.outputs.proceed == 'true'
+        env:
+          TOOLS_DIGEST: ${{ needs.verify.outputs.tools }}
+        run: |
+          echo "$TOOLS_DIGEST  tools.tar.zst" | sha256sum --check
+          tar --zstd -xf tools.tar.zst
 
       - name: Prepare immutable frontend publication
-        if: steps.admission.outputs.proceed == 'true' && vars.RELEASE_CHANNELS_ENABLED == 'true'
-        run: |
-          npm ci --prefix android
-          node scripts/frontend-release.mjs upload "$GITHUB_SHA"
-          node scripts/publish-website.mjs --initial
+        if: steps.admission.outputs.proceed == 'true'
+        run: node scripts/frontend-release.mjs upload "$GITHUB_SHA"
         env:
+          STORAGE_PROOF: ${{ needs.verify.outputs.proof }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -458,27 +478,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
-      - name: Detach retired image queue consumer
-        if: steps.admission.outputs.proceed == 'true'
-        run: node scripts/retire-image-consumer.mjs
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
       - name: Apply production database migrations
         if: steps.admission.outputs.proceed == 'true'
         run: |
           node scripts/verify-auth-schema.mjs before --remote
-          node scripts/prepare-drive-owners.mjs --remote
           npx wrangler d1 migrations apply same-page-production --remote
           node scripts/verify-auth-schema.mjs after --remote
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Backfill production score filenames
-        if: steps.admission.outputs.proceed == 'true'
-        run: node scripts/backfill-score-file-names.mjs --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

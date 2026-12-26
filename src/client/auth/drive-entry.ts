@@ -70,7 +70,7 @@ export async function joinDrive(target: { kind: "guest"; choirId: string } | { k
   try {
     const response = await diagnosticFetch(target.kind === "guest" ? "/api/choirs/join-current-guest" : "/api/choirs/join", {
       method: "POST", signal, headers: { "content-type": "application/json" },
-      body: JSON.stringify(target.kind === "guest" ? { displayName } : { admission: "open", choirId: target.choirId, displayName }),
+      body: JSON.stringify(target.kind === "guest" ? { displayName, choirId: target.choirId } : { admission: "open", choirId: target.choirId, displayName }),
     });
     signal?.throwIfAborted();
     if (!response.ok) {

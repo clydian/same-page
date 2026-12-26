@@ -45,6 +45,29 @@ async function readJobs(get, id, sha) {
   return jobs;
 }
 
+// Admission uses only jobs from one CI run on this exact commit. GitHub's
+// latest filter includes retained successes after "re-run failed jobs".
+export async function coversBeta({ cwd, get, id, sha, beta, waiting = false }) {
+  assert.match(sha, /^[a-f0-9]{40}$/);
+  assert.match(beta, /^[a-f0-9]{40}$/);
+  execFileSync("git", ["merge-base", "--is-ancestor", beta, sha], { cwd, stdio: "pipe" });
+  const { jobs, total_count: count } = await get(`actions/runs/${id}/jobs?filter=latest&per_page=100`);
+  assert.equal(jobs.length, count);
+  assert.ok(jobs.every(j => j.head_sha === sha && j.run_id === Number(id)));
+  assert.equal(new Set(jobs.map(j => j.name)).size, count);
+  const job = name => jobs.find(j => j.name === name);
+  if (waiting && !["queued", "waiting", "pending"].includes(job("deploy")?.status)) return false;
+  if (job("verify")?.conclusion !== "success" || job("platform")?.conclusion !== "success" ||
+      step(job("checks"), "Upload production tools") !== "success" ||
+      step(job("platform"), "Actual artifact storage compatibility with current stable") !== "success") return false;
+  if (beta === sha) return evidence(jobs, "build") === "passed";
+  const scope = determineCiScope({ cwd, head: sha, eventName: "push", event: { before: beta } });
+  const group = jobs.some(j => j.name === "smoke (3)") ? "gate" : "library";
+  if (scope.smoke && scope.browserGroup !== "library" && group !== "gate") return false;
+  return Object.keys(checks).every(name =>
+    !(scope[name] || name === "build") || evidence(jobs, name, group) === "passed");
+}
+
 // Anchor the history at this admission, even when a newer release has
 // already finished. Never use the newest attempt as the deployed source.
 async function previousSuccess(get, run, deployJob, report) {

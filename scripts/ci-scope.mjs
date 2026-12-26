@@ -56,7 +56,7 @@ function withoutPublicCopy(json) {
   return entry;
 }
 
-export function determineCiScope({ cwd, eventName, event }) {
+export function determineCiScope({ cwd, eventName, event, head = "HEAD" }) {
   const full = (reason) => ({ full: true, ...allChecks(), browserGroup: "all", reason });
   if (eventName === "workflow_dispatch") return full("Revalidate current main for Beta.");
   const baseSha = eventName === "pull_request"
@@ -77,7 +77,7 @@ export function determineCiScope({ cwd, eventName, event }) {
       : baseSha;
     // Disabling rename detection includes both paths. A code -> docs rename
     // must not hide the removed code. NUL delimiters also handle unusual names.
-    const files = git("diff", "--name-only", "--no-renames", "-z", base, "HEAD", "--")
+    const files = git("diff", "--name-only", "--no-renames", "-z", base, head, "--")
       .split("\0").filter(Boolean);
     if (files.length === 0) return full("No changed paths; running all checks.");
     const onlyDocuments = files.every(isDocumentation);
@@ -101,7 +101,7 @@ export function determineCiScope({ cwd, eventName, event }) {
       /^src\/i18n\/messages\/[^/]+\/public-intro\.json$/.test(file) ||
       (/^src\/i18n\/messages\/[^/]+\/entry\.json$/.test(file) &&
         isDeepStrictEqual(withoutPublicCopy(git("show", base + ":" + file)),
-          withoutPublicCopy(git("show", "HEAD:" + file)))))) selected.deploy = false;
+          withoutPublicCopy(git("show", head + ":" + file)))))) selected.deploy = false;
     if (selected.deploy) selected.build = true;
     let focused;
     const directory = files[0].split("/")[0];
@@ -200,7 +200,6 @@ function checksForPath(file) {
   if (file.startsWith("public/") || file === "index.html") {
     return ["visual", "pwa", "performance", "build", "smoke", "deploy"];
   }
-  if (file === "scripts/retire-image-consumer.mjs") return ["client", "build", "smoke", "deploy"];
   if (file.startsWith("scripts/")) {
     if (file.startsWith("scripts/ci-scope.")) return checkNames.filter(name => name !== "deploy");
     if (file.startsWith("scripts/verify-pwa-update.")) return ["client", "pwa"];
@@ -224,6 +223,28 @@ function isTestPath(file) {
   return /(?:^|\/)\w[\w.-]*\.test\.[cm]?[jt]sx?$/.test(file);
 }
 
+// The same read as a Beta client, including ready manifest validation.
+export async function liveBeta(fetchImpl = fetch) {
+  const response = await fetchImpl("https://samepage.clyapps.com/api/client-release", {
+    headers: { cookie: `same-page-channel=beta.${crypto.randomUUID()}` },
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
+  });
+  if (response.ok) {
+    const { channel, target } = await response.json();
+    if (channel === "beta" && /^[a-f0-9]{40}$/.test(target)) return target;
+  }
+  throw new Error("Beta pointer unavailable");
+}
+
+export function cumulativeScope(cwd, push, beta) {
+  const required = determineCiScope({ cwd, eventName: "push", event: { before: beta } });
+  // Preserve push checks even when a later commit reverted an unpublished change.
+  const scope = { ...push, reason: push.reason + " | Beta: " + (beta ?? "unknown") + " " + required.reason };
+  for (const key of checkNames) scope[key] ||= required[key];
+  if (required.browserGroup !== "library") scope.browserGroup = "all";
+  return scope;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   let event = {};
   try {
@@ -231,7 +252,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } catch {
     // Missing or malformed event data must never suppress full verification.
   }
-  const scope = determineCiScope({ cwd: process.cwd(), eventName: process.env.GITHUB_EVENT_NAME, event });
+  let scope = determineCiScope({ cwd: process.cwd(), eventName: process.env.GITHUB_EVENT_NAME, event });
+  if (scope.deploy && process.env.GITHUB_EVENT_NAME === "push" && process.env.RELEASE_CHANNELS_ENABLED === "true") {
+    scope = cumulativeScope(process.cwd(), scope, await liveBeta().catch(() => undefined));
+  }
   if (!scope.full) {
     execFileSync("git", ["diff", "--check", scope.base, "HEAD", "--"], { stdio: "inherit" });
   }

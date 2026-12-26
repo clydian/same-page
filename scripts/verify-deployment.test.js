@@ -117,7 +117,9 @@ it("downloads fixed scripts once across CI preflight and admission, preserving b
     if (Object.hasOwn(scripts, path)) {
       return new Response(broken === "bytes" ? "stale" : files[path.slice(prefix.length)], {
         status: broken === "missing" ? 404 : 200,
-        headers: { "cache-control": broken === "cache" ? "no-store" : "max-age=31536000,immutable" },
+        headers: { "x-same-page-frontend": broken === "old" ? "old" : sha,
+          "content-type": broken === "mime" ? "text/html" : "text/javascript",
+          "cache-control": broken === "cache" ? "no-store" : "max-age=31536000,immutable" },
       });
     }
     return live(path.startsWith(prefix) ? new URL("/" + path.slice(prefix.length), url) : url);
@@ -127,11 +129,15 @@ it("downloads fixed scripts once across CI preflight and admission, preserving b
   expect(calls.filter(path => Object.hasOwn(scripts, path))).toEqual([]);
   const admit = () => verifyOnlineFrontend({
     origin: "https://example.invalid", sha, fetchImpl,
-    files: Object.fromEntries(Object.keys(files).map(name => [name, { sha256: scripts[prefix + name] }])),
+    files: Object.fromEntries(Object.keys(files).map(name => [name, { sha256: scripts[prefix + name], contentType: "text/javascript" }])),
   });
   await admit();
   expect(calls.filter(path => path === "/api/health")).toHaveLength(2);
   for (const path of Object.keys(scripts)) expect(calls.filter(p => p === path)).toHaveLength(1);
+  broken = "old";
+  await expect(admit()).rejects.toThrow(/wrong frontend/);
+  broken = "mime";
+  await expect(admit()).rejects.toThrow(/wrong MIME/);
   broken = "cache";
   await expect(admit()).rejects.toThrow(/immutable/);
   broken = "bytes";
