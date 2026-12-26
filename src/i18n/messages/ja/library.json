@@ -124,7 +124,6 @@
   "localStorageCleaningUp": "掃除中…",
   "localStorageConfirmCleanup": "クリーンアップの確認",
   "localStorageVerifying": "確認中...",
-  "localStorageVerificationFailedReopenTry": "認証に失敗しました。再度開いて再試行してください。",
   "localStorageNeedsUpdateOldVersion": "旧版のみ",
   "localStorageAvailableOffline": "オフラインでも利用可能",
   "localStorageCopyNotAvailableNeeds": "コピーは利用できないため、再度ダウンロードする必要があります。",

@@ -124,7 +124,6 @@
   "localStorageCleaningUp": "Limpando…",
   "localStorageConfirmCleanup": "Confirme a limpeza",
   "localStorageVerifying": "Verificando...",
-  "localStorageVerificationFailedReopenTry": "Falha na verificação, reabra e tente novamente",
   "localStorageNeedsUpdateOldVersion": "Só a versão anterior",
   "localStorageAvailableOffline": "Disponível off-line",
   "localStorageCopyNotAvailableNeeds": "A cópia não está disponível e precisa ser baixada novamente.",
