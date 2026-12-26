@@ -1,7 +1,7 @@
 import * as alphaTab from '@coderline/alphatab';
 import { loadPreparedMusicXml, prepareMusicXmlForPlaybackBytes } from '@same-page/player/engine';
 import type { PreparedMusicXml } from '@same-page/player/musicxml-direction-timing';
-import { playbackMeasureVisits } from '@same-page/player/playback-measures';
+import { playbackMeasureVisits, visitClock } from '@same-page/player/playback-measures';
 import { classifyTimbreRoles } from '@same-page/player/timbre-profile';
 import type { QuestionBeats } from '../../shared/sight-singing';
 import { practiceBeatAccent, type PracticeClick } from '../../shared/practice-beat';
@@ -125,24 +125,6 @@ export function beatsInVisit(bar: ScoreBar) {
 export function visitWindow(bar: ScoreBar, firstBeat?: number | null, lastBeat?: number | null): TickWindow {
   const beatTicks = ticksPerBeat(bar), duration = bar.end - bar.start;
   return { from: ((firstBeat ?? 1) - 1) * beatTicks, until: lastBeat == null ? duration : Math.min(duration, lastBeat * beatTicks) };
-}
-
-export function visitClock(bar: ScoreBar, scoreTempo: number, seconds: number) {
-  const changes = bar.tempoChanges;
-  const bpmAtStart = changes.reduce((bpm, change) => change.tick <= bar.start ? change.tempo : bpm,
-    changes[0]?.tempo ?? scoreTempo);
-  const toSeconds = (tick: number) => {
-    let result = seconds, from = bar.start, bpm = bpmAtStart;
-    for (const change of changes) {
-      if (change.tick <= bar.start) continue;
-      if (change.tick >= tick) break;
-      result += (change.tick - from) * 60 / (960 * bpm);
-      from = change.tick;
-      bpm = change.tempo;
-    }
-    return result + (tick - from) * 60 / (960 * bpm);
-  };
-  return { bpmAtStart, toSeconds };
 }
 
 /** Times are relative to the selected playback visit, including changes inside a bar. */

@@ -14,3 +14,33 @@ export function playbackMeasureVisits(numbers: string[]): PlaybackMeasureVisit[]
 export function playbackMeasureLabel({ number, visit }: PlaybackMeasureVisit): string {
   return `第 ${number} 小节${visit !== undefined ? ` · 第 ${visit} 次经过` : ''}`;
 }
+
+type TempoChanges = readonly { tick: number; tempo: number }[];
+
+export function tempoAtTick(changes: TempoChanges, tick: number, fallback: number) {
+  return changes.reduce((bpm, change) => change.tick <= tick ? change.tempo : bpm, fallback);
+}
+
+/** Both ticks belong to one expanded visit. A grace note may precede its start. */
+export function playbackSeconds(changes: TempoChanges, from: number, until: number, bpm: number) {
+  let seconds = 0;
+  const start = from;
+  for (const change of changes) {
+    if (change.tick <= start) continue;
+    if (change.tick >= until) break;
+    seconds += (change.tick - from) * 60 / (960 * bpm);
+    from = change.tick;
+    bpm = change.tempo;
+  }
+  return seconds + (until - from) * 60 / (960 * bpm);
+}
+
+export function visitClock(bar: { start: number; tempoChanges: TempoChanges }, scoreTempo: number, seconds: number) {
+  const changes = bar.tempoChanges;
+  const bpmAtStart = tempoAtTick(changes, bar.start, changes[0]?.tempo ?? scoreTempo);
+  return {
+    bpmAtStart,
+    bpmAt: (tick: number) => tempoAtTick(changes, tick, bpmAtStart),
+    toSeconds: (tick: number) => seconds + playbackSeconds(changes, bar.start, tick, bpmAtStart),
+  };
+}
