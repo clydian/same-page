@@ -19,8 +19,8 @@ function Probe({ source }: { source: PlaybackSource }) { usePlaybackLifetime(sou
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(holdUpdate).mockReturnValue(releaseUpdate); startPlayback(inputSource); source = playbackStore.getSnapshot()!; });
 afterEach(() => { cleanup(); stopPlayback(); clearPlaybackPreparations(); });
 
-it.each([401, 403, 404])('stops either playback engine when initial authority check returns %s', async status => {
-  vi.mocked(attachmentFetch).mockResolvedValue(new Response(null, { status }));
+it.each([[401, 'unauthorized'], [403, 'forbidden'], [404, 'attachment_not_found']] as const)('stops playback on a confirmed %s', async (status, error) => {
+  vi.mocked(attachmentFetch).mockResolvedValue(Response.json({ error }, { status }));
   const lease = acquirePlaybackPreparation(source);
   lease.save('fence', new Uint8Array([1]));
   render(<Probe source={source} />);
@@ -30,8 +30,8 @@ it.each([401, 403, 404])('stops either playback engine when initial authority ch
   next.release();
 });
 
-it('retains loaded practice after a temporary network failure and checks again on focus', async () => {
-  vi.mocked(attachmentFetch).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(new Response(null, { status: 403 }));
+it('retains loaded practice after a bare gateway status and checks again on focus', async () => {
+  vi.mocked(attachmentFetch).mockResolvedValueOnce(new Response(null, { status: 403 })).mockResolvedValue(Response.json({ error: 'forbidden' }, { status: 403 }));
   render(<Probe source={source} />);
   await act(async () => {});
   expect(playbackStore.getSnapshot()).toBe(source);
@@ -46,7 +46,7 @@ it.each(['replacement','audio'])('a late denial cannot stop a fresh session for 
   startPlayback({ ...source, attachment: { ...source.attachment, id } });
   const replacement = playbackStore.getSnapshot()!;
   view.rerender(<Probe source={replacement} />);
-  await act(async () => resolveOld(new Response(null, { status: 403 })));
+  await act(async () => resolveOld(Response.json({ error: 'forbidden' }, { status: 403 })));
   expect(playbackStore.getSnapshot()).toBe(replacement);
   expect(releaseUpdate).toHaveBeenCalledTimes(1);
   view.unmount();

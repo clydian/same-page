@@ -662,7 +662,7 @@ describe("AppRoutes", () => {
                     guestAdmissionMode: "open",
                   },
                 }))
-              : Response.json({}, { status: 403 }),
+              : Response.json({ error: "authentication_required" }, { status: 403 }),
           );
         }
         if (input === "/api/choirs") {
@@ -761,7 +761,7 @@ describe("AppRoutes", () => {
                   },
                   access: "membership",
                 }))
-              : Response.json({}, { status: 403 }),
+              : Response.json({ error: "forbidden" }, { status: 403 }),
           );
         }
         return Promise.resolve(Response.json({}, { status: 404 }));

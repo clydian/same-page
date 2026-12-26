@@ -3,7 +3,7 @@ import type { ScoreSummary } from "../../../shared/scores";
 import { localDatabase, guestOwnerSystemKey } from "../../platform/local-database";
 import { captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction, type LocalWorkspace, type LocalWorkspaceOwnerKey } from "../../platform/local-workspace";
 import { captureNavigationIdentity } from "../../settings/navigation-events";
-import { isSettingsReadDenied, SettingsRequestError } from "../../settings/settings-request";
+import { driveReadError, isSettingsReadDenied } from "../../settings/settings-request";
 import { attachmentFetch } from "./request";
 
 type DirectoryScore = Pick<ScoreSummary, "id" | "updatedAt" | "attachmentCount">;
@@ -71,7 +71,8 @@ async function refreshDirectories(
   const response = await attachmentFetch(`/api/choirs/${encodeURIComponent(choirId)}/attachments?${query}`, { signal });
   signal.throwIfAborted();
   if (!response.ok) {
-    const error = new SettingsRequestError(response.status);
+    const error = await driveReadError(response);
+    signal.throwIfAborted();
     if (isSettingsReadDenied(error)) await Promise.all(targets.map(({ workspace }) => workspace ? persist(clearAttachmentDirectories(workspace)) : undefined));
     throw error;
   }

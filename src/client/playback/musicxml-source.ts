@@ -5,7 +5,7 @@ import { attachmentRead } from '../score-library/attachments/request';
 import { networkFailure, readBody } from '../../shared/read-transport';
 import { untilAborted } from '../platform/abortable';
 import { captureNavigationIdentity } from '../settings/navigation-events';
-import { isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
+import { driveReadError, DriveReadUnavailableError, isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
 import { captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
 import type { acquirePlaybackPreparation } from './playback-preparation';
 import type { PlaybackSource } from './playback-store';
@@ -57,7 +57,8 @@ export function readPlaybackAttachment(source: PlaybackSource, signal: AbortSign
     void task.promise.then(value => finish(() => resolve(value)), reason => finish(() => reject(reason)));
   });
 }
-const temporary = (reason: unknown) => networkFailure(reason) || reason instanceof SettingsRequestError && reason.status >= 500;
+const temporary = (reason: unknown) => networkFailure(reason) || reason instanceof SettingsRequestError && reason.status >= 500 ||
+  reason instanceof DriveReadUnavailableError;
 const identityChanged = (reason: unknown) => reason instanceof Error && ['offline_identity_changed', 'local_workspace_owner_changed'].includes(reason.message);
 // An initial guardrail, to be tuned with device Blob+SHA measurements. A stalled
 // local store must not keep a working network request behind an unbounded read.
@@ -176,7 +177,14 @@ function readOriginal(response: Response, total: number, signal: AbortSignal, re
   });
 }
 
-export async function resolveMusicXmlSource(source: PlaybackSource, signal: AbortSignal, preparation: ReturnType<typeof acquirePlaybackPreparation>, onAuthorized?: () => void, onProgress?: (progress: MusicXmlReadProgress) => void) {
+export async function resolveMusicXmlSource(
+  source: PlaybackSource, signal: AbortSignal, preparation: ReturnType<typeof acquirePlaybackPreparation>,
+  { onAuthorized, onProgress, onInvalidated }: {
+    onAuthorized?(): void;
+    onProgress?(progress: MusicXmlReadProgress): void;
+    onInvalidated?(reason: unknown): void;
+  } = {},
+) {
   const report = (progress: MusicXmlReadProgress) => {
     if (signal.aborted) return;
     try { onProgress?.(progress); } catch { /* Display observers cannot block opening. */ }
@@ -187,23 +195,27 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
   // opening's in-flight metadata without keeping a successful auth TTL.
   const freshRead = navigator.onLine ? readPlaybackAttachment(source, signal) : Promise.reject<Metadata>(new TypeError('offline'));
   const localAbort = new AbortController();
-  // Capture before authorization yields, but defer protected cache reads until
-  // authorization succeeds. The one budget covers capture, fences and Blob/SHA.
+  // Online-only preparations still require fresh metadata. An independently
+  // verified offline copy can open while that same request is pending.
   const accessRead = captureMusicXmlAccess(source, AbortSignal.any([signal, localAbort.signal]));
   const accessResult = accessRead.then(access => ({ access }), reason => ({ reason }));
   const assertNavigation = () => {
     signal.throwIfAborted();
     if (!current()) throw new Error('offline_identity_changed');
   };
+  let offline: ReturnType<typeof readOfflineMusicXml> | undefined;
+  const localCopy = () => offline ??= readOfflineMusicXml(source, signal);
+  const fromOffline = (bytes: Uint8Array) => ({ bytes, prepared: undefined, tier: 'offline' as const, save: null, retainPreparation: undefined });
   const recoverOffline = async (reason: unknown) => {
     if (!temporary(reason)) throw reason;
-    const bytes = await readOfflineMusicXml(source, signal);
+    const bytes = await localCopy();
     assertNavigation();
     if (!bytes) {
+      if (reason instanceof DriveReadUnavailableError) throw reason;
       const timedOut = reason instanceof DOMException && reason.name === 'TimeoutError';
       throw new PracticeOpeningError(timedOut ? "attachmentTimeout" : "offlineNotReady", { cause: reason });
     }
-    return { bytes, prepared: undefined, tier: 'offline' as const, save: null, retainPreparation: undefined };
+    return fromOffline(bytes);
   };
   const readFailed = async (reason: unknown) => {
     signal.throwIfAborted();
@@ -215,8 +227,27 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
     return recoverOffline(reason);
   };
   let fresh: Metadata;
-  try { fresh = await freshRead; }
-  catch (reason) {
+  try {
+    if (onInvalidated && navigator.onLine) {
+      // Avoid a second disk audit if metadata already arrived during capture.
+      let pending = true;
+      const local = accessResult.then(async captured => {
+        if (!pending || signal.aborted || 'reason' in captured) return null;
+        return localCopy().catch(() => null);
+      });
+      const first = await Promise.race([freshRead, local]).finally(() => { pending = false; });
+      if (first instanceof Uint8Array) {
+        assertNavigation();
+        void freshRead.then(value => validateMusicXmlAttachment(source, value)).catch(reason => {
+          if (signal.aborted || !current()) return;
+          if (isSettingsReadDenied(reason) || reason instanceof PracticeOpeningError &&
+              (reason.code === 'attachmentUpdated' || reason.code === 'attachmentRevisionMissing')) onInvalidated(reason);
+        });
+        return fromOffline(first);
+      }
+      fresh = first ?? await freshRead;
+    } else fresh = await freshRead;
+  } catch (reason) {
     localAbort.abort();
     return readFailed(reason);
   }
@@ -254,7 +285,7 @@ export async function resolveMusicXmlSource(source: PlaybackSource, signal: Abor
     if (!response.ok) {
       const revision = response.status === 409 ? responseRevision(response) : undefined;
       if (revision !== undefined) throw new PracticeOpeningError(revision > fresh.revision ? "attachmentUpdated" : "attachmentRevisionMissing");
-      throw new SettingsRequestError(response.status);
+      throw await driveReadError(response);
     }
     if (!bytes || bytes.byteLength !== fresh.sizeBytes) throw new Error('musicxml_size_mismatch');
     // Cache lookup is optional. A captured identity fence is mandatory, so

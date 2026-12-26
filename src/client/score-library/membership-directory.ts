@@ -3,7 +3,7 @@ import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnos
 import { localDatabase } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from "../platform/local-workspace";
 import { captureNavigationIdentity, NAVIGATION_FRESH_MS, onMembershipDirectoryChange, onNavigationReset, onDriveAccessRevoked } from "../settings/navigation-events";
-import { SettingsRequestError } from "../settings/settings-request";
+import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
 import { getReadResource, revalidateReadResources } from "../settings/read-resource";
 import { readLocalDriveDirectories } from "./local-drive-directory";
 import { driveCacheOwnerKey, rememberDriveSummary } from "./drive-library-cache";
@@ -46,8 +46,10 @@ export async function loadMembershipDirectory(userId: string, signal: AbortSigna
   const response = await diagnosticFetch("/api/choirs", { signal });
   signal.throwIfAborted();
   if (!response.ok) {
-    if ([401, 403, 404].includes(response.status)) void workspace.then(scope => scope && current() && !signal.aborted ? withLocalWorkspaceTransaction(scope, "rw", [], () => localDatabase.system.delete(membershipSnapshotKey(scope.ownerKey))) : undefined).catch(() => undefined);
-    throw new SettingsRequestError(response.status);
+    const error = await driveReadError(response);
+    signal.throwIfAborted();
+    if (isSettingsReadDenied(error)) void workspace.then(scope => scope && current() && !signal.aborted ? withLocalWorkspaceTransaction(scope, "rw", [], () => localDatabase.system.delete(membershipSnapshotKey(scope.ownerKey))) : undefined).catch(() => undefined);
+    throw error;
   }
   const payload = await parseDiagnosticResponse(response, choirMembershipsResponseSchema);
   signal.throwIfAborted();

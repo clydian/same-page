@@ -1,11 +1,9 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { Button } from 'react-aria-components';
 import { FileMusic, Play, Upload } from 'lucide-react';
 import { useMessages } from '../../i18n';
 import { useApplicationIdentity } from '../auth/application-identity';
 import { LoadingStatus } from '../components/loading-status';
-import { attachmentWorkspace, readAttachmentDirectory } from '../score-library/attachments/attachment-directory';
 import type { AttachmentChanged } from '../score-library/attachments/use-attachment-mutation';
 import { AttachmentEntry } from '../score-library/attachments/attachment-entry';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
@@ -36,19 +34,11 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   const { score, choirId } = source;
   const metadata = useLibraryAttachments(choirId, [score], active && !uploading, `${owner}:${source.sessionId ?? 'guest'}`,
     availability === 'unavailable' ? undefined : owner, { includeEmpty: true });
-  // Retained PDFs have no current counters. Scope their directory to this
-  // owner and use it only when cloud reads are unavailable.
-  const retained = useLiveQuery(async () => {
-    if (!offline || score.attachmentCount !== undefined) return null;
-    const workspace = await attachmentWorkspace(owner, choirId, score.id).catch(() => null);
-    return workspace ? readAttachmentDirectory(workspace, score, true).catch(() => null) : null;
-  }, [offline, owner, choirId, score.id, score.updatedAt, score.attachmentCount]);
   const directoryStatus = metadata.statusFor(score.id);
-  const readingCache = offline && (score.attachmentCount === undefined ? retained === undefined : directoryStatus === 'loading');
-  const loading = checking || readingCache || (active && (metadata.pending || directoryStatus === 'loading') && !metadata.error);
-  const items = (loading || availability === 'unavailable' || (active && metadata.error) ? [] : (offline ? retained : null) ?? metadata.items)
+  const items = (availability === 'unavailable' ? [] : metadata.items)
     .filter(item => item.kind === 'musicxml' && !item.trashExpiresAt)
     .sort((left, right) => Number(right.source === 'generated') - Number(left.source === 'generated'));
+  const loading = !items.length && (checking || directoryStatus === 'loading' || (active && metadata.pending && !metadata.error));
   const empty = active && !loading && !metadata.error && directoryStatus === 'ready' && items.length === 0;
 
   // A confirmed session change invalidates any rows and unsaved input for it.
@@ -60,7 +50,7 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
     <div className="score-playback-picker" aria-busy={loading}>
       {loading && <LoadingStatus>{t('readingPracticeScores')}</LoadingStatus>}
       {(availability === 'unavailable' || (offline && !loading && !items.length)) && <p role="status">{t('listUnavailable')}</p>}
-      {active && metadata.error && <div className="score-playback-feedback">
+      {active && metadata.error && !items.length && <div className="score-playback-feedback">
         <p role="status">{t('listUnavailable')}</p>
         <Button className="secondary-button" onPress={metadata.retry}>{t('retry')}</Button>
       </div>}

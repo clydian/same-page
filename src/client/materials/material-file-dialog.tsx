@@ -1,6 +1,6 @@
 import { AudioOfflineFeedback } from "../components/audio-offline-feedback";
 import { Download, File } from "lucide-react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { useMessages } from "../../i18n";
 import { ATTACHMENT_LIMITS } from "../../shared/attachments";
 import type { MaterialEntry } from "../../shared/drive-materials";
@@ -19,8 +19,9 @@ import { connections, connectionUrl } from "../connection/connection";
 const loadPdf = () => import("../score-library/attachments/pdf-preview");
 const loadMarkdown = () => import("../score-library/attachments/markdown-preview");
 
-export function MaterialFileDialog({ entry, path, choirId, userId, online, onClose }: {
-  entry: MaterialEntry; path: string; choirId: string; userId: string; online: boolean; onClose: () => void;
+export function MaterialFileDialog({ entry, path, choirId, userId, sessionId, online, directoryReady, onDenied, onClose }: {
+  entry: MaterialEntry; path: string; choirId: string; userId: string; sessionId: string | null; online: boolean;
+  directoryReady: boolean; onDenied(status: number): void; onClose(): void;
 }) {
   const t = useMessages("library");
   const { kind, contentType } = materialFileFormat(entry.name) ?? {};
@@ -32,14 +33,15 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, onClo
   const [audioOffline, setAudioOffline] = useState(false);
   const [denied, setDenied] = useState(false);
   const [preferNetwork] = useState(online);
+  const reportDenial = useEffectEvent(onDenied);
   const reportFailure = useCallback(() => setFailed(true), []);
 
   useEffect(() => {
     if (!canPreview || !contentType) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
-    void readMaterialPreview(userId, choirId, entry, path, preferNetwork, controller.signal).then(async blob => {
-      if (controller.signal.aborted) return;
+    const show = async (blob: Blob | null) => {
+      if (controller.signal.aborted || objectUrl) return;
       if (!blob) {
         if (kind === "audio" && navigator.onLine === false) setAudioOffline(true);
         else setFailed(true);
@@ -53,16 +55,20 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, onClo
       } else {
         setContent(objectUrl);
       }
-    }).catch(error => {
+    };
+    void readMaterialPreview(userId, choirId, entry, path, preferNetwork, controller.signal, { sessionId, show }).then(show).catch(error => {
       if (controller.signal.aborted) return;
-      setDenied(error instanceof MaterialRequestError && [401, 403, 404].includes(error.status));
+      if (error instanceof MaterialRequestError && [401, 403, 404].includes(error.status)) {
+        setDenied(true);
+        if (error.confirmedDenial) reportDenial(error.status);
+      }
       setFailed(true);
     });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [canPreview, choirId, contentType, entry, isDocument, kind, path, preferNetwork, userId]);
+  }, [canPreview, choirId, contentType, entry, isDocument, kind, path, preferNetwork, sessionId, userId]);
 
   const cannotPreview = !canPreview || failed;
   const size = cannotPreview ? "compact"
@@ -70,7 +76,7 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, onClo
     : isDocument || kind === "pdf" ? "tall" : "compact";
   const downloadLabel = t("attachmentListDownload");
   useSyncExternalStore(connections.subscribe, connections.getSnapshot);
-  const downloadUrl = denied ? undefined : online ? connectionUrl(path) : blobUrl;
+  const downloadUrl = denied || !directoryReady ? undefined : online ? connectionUrl(path) : blobUrl;
   if (audioOffline) return <AudioOfflineFeedback onDismiss={onClose} />;
   if (kind === "audio" && !preferNetwork && !content && !cannotPreview) return null;
   const unavailable = <div className="material-file-unavailable">

@@ -87,7 +87,7 @@ it("isolates loading and errors to unread scores while preserving other open att
   rerender({ ...initialProps, scores: [first, second] });
   expect(result.current.statusFor(first.id)).toBe("ready");
   expect(result.current.statusFor(second.id)).toBe("loading");
-  await act(async () => request.resolve(new Response(null, { status: 503 })));
+  await act(async () => request.resolve(new Response("gateway", { status: 403 })));
   expect(result.current.items).toEqual([firstAttachment]);
   expect(result.current.statusFor(first.id)).toBe("ready");
   expect(result.current.statusFor(second.id)).toBe("error");
@@ -98,9 +98,9 @@ it("isolates loading and errors to unread scores while preserving other open att
   expect(result.current.statusFor(second.id)).toBe("ready");
 });
 
-it.each([401, 403, 404])("drops cached attachment metadata after explicit access failure %s", async status => {
+it.each([[401, "unauthorized"], [403, "forbidden"], [404, "not_found"]] as const)("drops cached attachment metadata after explicit access failure %s", async (status, error) => {
   fetchMock.mockResolvedValueOnce(Response.json({ attachments: [firstAttachment] }))
-    .mockResolvedValueOnce(new Response(null, { status }));
+    .mockResolvedValueOnce(Response.json({ error }, { status }));
   const { result, rerender } = renderHook(useAttachments, { initialProps });
   await waitFor(() => expect(result.current.statusFor(first.id)).toBe("ready"));
   rerender({ ...initialProps, scores: [first, second] });
@@ -145,7 +145,7 @@ it("shows expired metadata immediately, updates in the background and retains it
 
 it("does not refetch fresh rows when opening another score and forgets collapsed rows after revocation", async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ attachments: [firstAttachment] }))
-    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    .mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status: 403 }));
   const { result, rerender } = renderHook(useAttachments, { initialProps });
   await waitFor(() => expect(result.current.items).toEqual([firstAttachment]));
   rerender({ ...initialProps, scores: [second] });

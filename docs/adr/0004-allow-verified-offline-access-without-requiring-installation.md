@@ -52,15 +52,17 @@ protected files rather than transferring them to a guest. File cleanup removes
 only matching raw files in addition to PDFs, leaving notes and directories intact.
 A cached attachment directory, verified retained-score authority, complete matching
 shell and fully verified optional bundle are required for **offline use** of a stored original.
-Explicit HTTP 401/403/404 clears attachment authority and raw files; network errors
+Confirmed API denial or deletion clears attachment authority and raw files; network errors
 and service failures may use a verified local copy. Prepared player objects remain
 memory-only. No playback position, mix or speed is persisted.
 
 
 Issue #551 separates authorized online source reuse from offline certification.
-Every explicit online open obtains fresh attachment metadata and verifies the
-expected revision before choosing a matching memory preparation, a size/checksum
-verified stored original, or a revision-locked network response. Local reads have
+Each online open requests fresh metadata in parallel with offline verification.
+A fully offline-ready copy can open immediately. A later denial or revision
+change stops that opening. Without offline eligibility, fresh metadata still
+precedes reuse of a matching memory preparation, a checksum-verified original
+or a revision-locked download. Local reads have
 a bounded budget; unavailable storage may forgo all local reuse and writes while
 continuing the freshly authorized network path. Local content never grants cloud
 authority. Confirmed denial, identity changes, cleanup and late writes retain the

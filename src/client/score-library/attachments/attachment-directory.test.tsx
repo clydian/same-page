@@ -105,7 +105,7 @@ it.each(["drive denial", "attachment denial", "library attachment denial", "owne
   await save(score, [audio], signal());
   if (reason === "drive denial") await rememberDriveAccessRevoked(workspace, signal());
   if (reason === "attachment denial" || reason === "library attachment denial") {
-    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 403 }));
+    const fetcher = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ error: "forbidden" }, { status: 403 }));
     try {
       const refresh = reason === "attachment denial" ? prepareAttachmentDirectory(workspace, score, signal())
         : refreshLibraryAttachmentDirectories(score.choirId, [score], workspace.ownerKey, signal());

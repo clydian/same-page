@@ -82,6 +82,11 @@ it('restores practice choices for a retained PDF with no attachment counters aft
   expect(playbackStore.getSnapshot()?.attachment.id).toBe('xml');
   expect(fetchMock).not.toHaveBeenCalled();
   stopPlayback();
+  fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}));
+  rerender(<ReaderPracticeLauncher {...props} source={retainedSource} availability="online" open />);
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  expect(screen.getByRole('button', { name: '练习.xml' })).toBeEnabled();
+  expect(screen.queryByRole('status')).toBeNull();
   rerender(<ReaderPracticeLauncher {...props} source={retainedSource} availability="unavailable" open />);
   expect(screen.queryByRole('button', { name: '练习.xml' })).toBeNull();
   expect(screen.getByText('暂时无法读取练习谱。')).toBeVisible();

@@ -100,7 +100,9 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
     if (owner) for (const row of JSON.parse(scoreKey) as ScoreRevision[]) {
       const score = { id: row[0], updatedAt: row[1], attachmentCount: row[2] ?? undefined };
       const workspace = await attachmentWorkspace(owner, choirId, row[0]).catch(() => null);
-      const items = workspace ? await readAttachmentDirectory(workspace, score).catch(() => null) : null;
+      // A retained PDF has no attachment counters. Its saved list can still
+      // populate the practice picker while cloud metadata is pending.
+      const items = workspace ? await readAttachmentDirectory(workspace, score, score.attachmentCount === undefined).catch(() => null) : null;
       if (items) entries.set(row[0], { revision: JSON.stringify(row), items, readAt: 0, attempt: -1 });
     }
     return { key, entries };

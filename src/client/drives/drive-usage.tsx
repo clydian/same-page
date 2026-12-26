@@ -1,12 +1,12 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { useCallback } from "react";
 import { catalogBillingVersion, drivePaidPlans, driveBillingSchema, sandboxUpgradeSchema } from "../../shared/drive-paid-plans";
-import { driveReadError } from "./read-drive-overview";
-import { isSettingsReadDenied } from "../settings/settings-request";
+import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
 import { NAVIGATION_FRESH_MS } from "../settings/navigation-events";
 import { z } from "zod";
 import { Button } from "react-aria-components";
 import { Link, useLocation } from "react-router-dom";
+import { PendingText } from "../components/loading-status";
 import { TaskHeader } from "../components/task-header";
 import { useReadResource } from "../settings/use-read-resource";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
@@ -69,7 +69,7 @@ export function DriveUsage({ choirId, userId, isOwner, preview }: { choirId: str
           </Link>}
         </div>
       </div>
-      {metrics ? <UsageMetrics data={metrics} /> : <p className="drive-usage-note" role="status">{resource.error ? t("usage.error") : t("usage.working")}</p>}
+      {metrics ? <UsageMetrics data={metrics} /> : <p className="drive-usage-note" role="status">{resource.error ? t("usage.error") : <PendingText>{t("usage.working")}</PendingText>}</p>}
     </section>
     {upgrade && <SandboxDriveUpgrade key={`${userId}:${choirId}`} userId={userId} choirId={choirId} upgrade={upgrade} />}
   </>;

@@ -15,7 +15,7 @@ test("a blurred admission form and its pending submission veto background update
   t.after(() => release());
   await page.route("**/api/**", async route => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname.endsWith("/bootstrap")) return route.fulfill({ status: 403, body: "{}" });
+    if (pathname.endsWith("/bootstrap")) return route.fulfill({ status: 403, json: { error: "forbidden" } });
     if (pathname === "/api/guest/choirs/visual-choir") return route.fulfill({ json: { choir: { id: "visual-choir", name: "开放云盘", guestAdmissionMode: "open" }, entryKind: "admission" } });
     if (pathname === "/api/choirs/join") { await pending; return route.fulfill({ status: 503, body: "{}" }); }
     return route.fulfill(fixture.resolve({ pathname, method: route.request().method(), identity: "admin", cookie: "" }));
