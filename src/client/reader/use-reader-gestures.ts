@@ -160,6 +160,8 @@ export function useReaderGestures({
     // The drained sequence will swallow its release; retire the child
     // placement too so the next touch can start a new note.
     if (twoFingerOnly && points.current.size > 0) interruptNotes();
+    // A drained pointerup cannot finish a drag started with the old viewport.
+    if (points.current.size > 0) pageTurn?.cancel(0, true);
     cancelZoom();
     cancelDismiss();
     cancelPairSampling();

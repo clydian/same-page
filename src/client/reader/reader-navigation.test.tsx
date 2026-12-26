@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 function flush() { act(() => { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(callback => callback(0)); }); }
-function Harness({ editing, initialZoom }: { editing: boolean; initialZoom: number }) {
+function Harness({ editing, initialZoom, revision }: { editing: boolean; initialZoom: number; revision?: string }) {
   const viewport = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [page, changePage] = useState(2);
@@ -27,7 +27,7 @@ function Harness({ editing, initialZoom }: { editing: boolean; initialZoom: numb
     return () => leases.forEach(lease => lease.cancel());
   }, [pager.beginPageRender]);
   const handlers = useReaderGestures({ containerRef: viewport, contentRef: content, zoom,
-    twoFingerOnly: editing, onZoomChange: changeZoom, onTap() {}, pageTurn: pager.gesture, pageTurnExtent: 1000 });
+    twoFingerOnly: editing, gestureRevision: revision, onZoomChange: changeZoom, onTap() {}, pageTurn: pager.gesture, pageTurnExtent: 1000 });
   return <div ref={viewport} data-testid="viewport" data-page={page} data-zoom={zoom} data-progress={pager.progress} {...handlers}>
     <div ref={content} data-testid="paper" />
   </div>;
@@ -43,6 +43,18 @@ function contact(type: string, id: number, x: number, time: number, y = 200) {
   Object.defineProperty(event, "timeStamp", { value: time });
   fireEvent(screen.getByTestId("viewport"), event);
 }
+it("cancels a partial page turn when the viewport changes before release", () => {
+  const view = render(<Harness editing={false} initialZoom={1} revision="1000x800" />);
+  const viewport = screen.getByTestId("viewport");
+  send("pointerdown", 600, 0, false);
+  send("pointermove", 300, 100, false);
+  expect(Number(viewport.dataset.progress)).toBeCloseTo(-0.3);
+  view.rerender(<Harness editing={false} initialZoom={1} revision="1000x720" />);
+  send("pointerup", 300, 120, false);
+  expect(viewport).toHaveAttribute("data-progress", "0");
+  expect(viewport).toHaveAttribute("data-page", "2");
+});
+
 for (const editing of [false, true]) {
   for (const zoom of [1, 2]) {
     it(`${editing ? "editing" : "reading"} at zoom ${zoom} consumes pan, reverses and shares page completion`, () => {
