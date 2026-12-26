@@ -27,6 +27,7 @@ try {
   await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   const path = "/choirs/" + choirId + "/scores/" + scoreId;
   const sent = [];
+  const resumeRetry = Promise.withResolvers();
   let attempts = 0;
   let revoked = false;
   let changeDuringSend = false;
@@ -40,6 +41,12 @@ try {
       return route.fulfill({ status: 403, json: { category: "contextChanged" } });
     }
     sent.push(body);
+    if (sent.length === 1)
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: 'data: {"type":"text-delta","id":"1","delta":"先看预备拍"}\n\n',
+      });
+    if (sent.length === 2) await resumeRetry.promise;
     if (body.question === "新草稿" && ++attempts !== 2)
       return route.fulfill({
         json: {
@@ -134,6 +141,9 @@ try {
   await input.fill("新草稿");
   await retry.click();
   await expect.poll(() => sent.length).toBe(2);
+  // The pending text also feeds the snapshot when leaving the reader.
+  await expect(dialog.getByText("先看预备拍")).toBeVisible();
+  resumeRetry.resolve();
   await expect(retry).toBeVisible();
   assert.equal(sent.length, 2);
   assert.equal(sent[1].page, 1);
