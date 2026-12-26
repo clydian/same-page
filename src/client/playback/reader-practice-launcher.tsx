@@ -1,6 +1,6 @@
 import { useMessages } from '../../i18n';
 import { useEffect, useRef } from 'react';
-import { Button, Tooltip, TooltipTrigger } from 'react-aria-components';
+import { ReaderToolButton } from '../reader/reader-tool-button';
 import { FileMusic, Play } from 'lucide-react';
 import { AttachmentModule } from '../score-library/attachments/attachment-module';
 import { LibraryTaskDialog } from '../score-library/library-task-dialog';
@@ -38,9 +38,9 @@ export function ReaderPracticeLauncher({ open, onOpenChange, ...picker }: Omit<S
   };
   return <>
     <div className="reader-playback-entries">
-      <TooltipTrigger><Button ref={trigger} className="reader-playback-entry" aria-label={t('practiceScores')} aria-haspopup="dialog" aria-expanded={open} onPress={() => onOpenChange(!open)}>
+      <ReaderToolButton placement="left" ref={trigger} className="reader-playback-entry" aria-label={t('practiceScores')} aria-haspopup="dialog" aria-expanded={open} onPress={() => onOpenChange(!open)}>
         <FileMusic size={21} aria-hidden="true" /><Play className="attachment-play-badge" size={12} fill="currentColor" aria-hidden="true" />
-      </Button><Tooltip className="practice-tooltip" placement="top">{t('practiceScores')}</Tooltip></TooltipTrigger>
+      </ReaderToolButton>
     </div>
     <AttachmentModule load={loadPicker} props={{ ...picker, open, onClose }}
       fallback={open && <span role="status">{t('readingPracticeScores')}</span>}
