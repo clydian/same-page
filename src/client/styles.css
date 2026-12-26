@@ -2422,6 +2422,24 @@ h1 {
   box-shadow: none;
 }
 
+/* Keep the moving track shared, but give each fitted neighbor its own
+   backing instead of painting across pages. Only the current paper zooms. */
+.page-reader__viewport[data-zoom="1"] .page-reader__pager-window:not([data-mixed-widths])
+  .page-reader__sheet:not([data-page-turn-current]) {
+  z-index: -1;
+  transform: translateZ(0);
+
+  & .page-reader__paper {
+    transform: none;
+  }
+
+  /* Independently antialiased edges can both be translucent at the same
+     pixel. Extend only the paper beneath the join, never the bitmap or ink. */
+  & .pdf-page-canvas {
+    box-shadow: -1px 0 var(--paper-background), 1px 0 var(--paper-background);
+  }
+}
+
 .annotated-pdf-page {
   position: relative;
   flex: none;
