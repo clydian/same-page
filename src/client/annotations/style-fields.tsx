@@ -5,6 +5,8 @@ import { inkSvgPaths } from "./ink-geometry";
 import { Button, Label, Slider, SliderOutput, SliderThumb, SliderTrack } from "react-aria-components";
 import type { AnnotationTool } from "./annotation-overlay";
 import type { ToolStyle } from "./tool-style";
+import { isShapeTool, shapeIconPaths } from "./shape-tools";
+
 export function StyleFields({ tool, value, onChange, onCommit, preview = true }: {
   tool: AnnotationTool; value: ToolStyle; onChange(value: ToolStyle): void;
   onCommit?(value: ToolStyle): void; preview?: boolean;
@@ -17,7 +19,9 @@ export function StyleFields({ tool, value, onChange, onCommit, preview = true }:
     {tool === "highlighter" && <div className="annotation-pressure-options" role="group" aria-label={t("highlighterTip")}>{(["round", "chisel"] as const).map(nib => <Button key={nib} aria-pressed={value.nib === nib} onPress={() => choose({ ...value, nib })}>{nib === "round" ? t("roundTip") : t("chiselTip")}</Button>)}</div>}
     {tool === "ink" && <div className="annotation-pressure-options" role="group" aria-label={t("strokeMode")}>{(["uniform", "pressure"] as const).map(mode => <Button key={mode} aria-pressed={value.pressureMode === mode} onPress={() => choose({ ...value, pressureMode: mode })}>{mode === "uniform" ? t("uniformWidth") : t("pressureSensitive")}</Button>)}</div>}
     {preview && <svg className="annotation-style-sample" viewBox="0 0 240 52" aria-label={t("stylePreview")}>
-      {tool === "text" ? <text x={value.textAlign === "left" ? 12 : value.textAlign === "right" ? 228 : 120} textAnchor={value.textAlign === "left" ? "start" : value.textAlign === "right" ? "end" : "middle"} y="32" fontSize={value.fontScale * 700} fill="currentColor">{t("exampleAnnotation")}</text> : tool === "highlighter" ? <g transform="scale(.24 .052)">{inkSvgPaths({ kind: "ink", brush: "highlighter", nib: value.nib, pressureMode: "uniform", strokeWidth: value.strokeWidth * 2, pageNumber: 1, points: Array.from({ length: 16 }, (_, i) => ({ x: .1 + i * .053, y: .5 + Math.sin(i / 3) * .12 })) }, 240 / 52).map((path, index) => <path key={index} d={path} fill="currentColor" opacity={value.opacity} fillRule="evenodd" />)}</g> : <path d="M16 30 Q60 8 108 28 T224 22" fill="none" stroke="currentColor" strokeWidth={value.strokeWidth * 700} opacity={1} strokeLinecap="round" />}
+      {isShapeTool(tool) ? <path d={shapeIconPaths[tool]} transform="translate(120 26) scale(2.5) translate(-12 -12)"
+        fill="none" stroke="currentColor" strokeWidth={value.strokeWidth * 260} strokeLinejoin="round" strokeLinecap="round" />
+        : tool === "text" ? <text x={value.textAlign === "left" ? 12 : value.textAlign === "right" ? 228 : 120} textAnchor={value.textAlign === "left" ? "start" : value.textAlign === "right" ? "end" : "middle"} y="32" fontSize={value.fontScale * 700} fill="currentColor">{t("exampleAnnotation")}</text> : tool === "highlighter" ? <g transform="scale(.24 .052)">{inkSvgPaths({ kind: "ink", brush: "highlighter", nib: value.nib, pressureMode: "uniform", strokeWidth: value.strokeWidth * 2, pageNumber: 1, points: Array.from({ length: 16 }, (_, i) => ({ x: .1 + i * .053, y: .5 + Math.sin(i / 3) * .12 })) }, 240 / 52).map((path, index) => <path key={index} d={path} fill="currentColor" opacity={value.opacity} fillRule="evenodd" />)}</g> : <path d="M16 30 Q60 8 108 28 T224 22" fill="none" stroke="currentColor" strokeWidth={value.strokeWidth * 700} opacity={1} strokeLinecap="round" />}
     </svg>}
   </div>;
 }

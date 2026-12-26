@@ -13,7 +13,7 @@ import { ReaderGuide } from "../reader/reader-guide";
 import { ReaderLayerPanel } from "../reader/reader-layer-panel";
 import { useReaderHint } from "../reader/use-reader-hint";
 import { readerOpeningFacts, readerOpeningLabel } from "../reader/reader-opening";
-import { MAX_READER_ZOOM } from "../reader/reader-zoom";
+import { FIT_ZOOM_TOLERANCE, MAX_READER_ZOOM } from "../reader/reader-zoom";
 import { useCompactLayout } from "../platform/use-compact-layout";
 import { useReaderFullscreen } from "../reader/use-reader-fullscreen";
 import { clearGuestNotes, GUEST_NOTE_LAYER_ID } from "../annotations/guest-notes";
@@ -306,6 +306,12 @@ function ReaderPageContent() {
       choirId,
       scoreId,
     });
+  const { message: toolMessage, setMessage: showToolHint } = useFeedbackMessage();
+  const fingerHintShown = useRef(false);
+  const handlePageZoom = useCallback((next: number) => {
+    if (next !== zoom && toolMessage) showToolHint(null);
+    setZoom(next);
+  }, [zoom, toolMessage, showToolHint, setZoom]);
   const { message: historyMessage, setMessage: showHistory } = useFeedbackMessage();
   useEffect(() => editor?.subscribeHistory((action, page) => {
     showHistory(page === currentPage ? null : t(action === "undo" ? "undoneOnPage" : "redoneOnPage", { page }), { duration: 2500 });
@@ -377,6 +383,13 @@ function ReaderPageContent() {
     if (!editableLayer || !editor?.begin()) return;
     showHistory(null);
     startTool(pencil);
+    fingerHintShown.current = false;
+    showToolHint(null);
+    const hintKey = `reader-tool-style-hint:${preferenceOwner}`;
+    if (!pencil && !readStringPreference(hintKey)) {
+      showToolHint(t("toolStyleHint"), { duration: 4000 });
+      writeStringPreference(hintKey, "seen");
+    }
     setChromeVisible(true);
     setMoreOpen(false);
     setReaderPanel(null);
@@ -502,6 +515,11 @@ function ReaderPageContent() {
     editing,
     tool,
     allowFingerWriting,
+    onFingerWritingBlocked: () => {
+      if (fingerHintShown.current) return;
+      fingerHintShown.current = true;
+      showToolHint(t("fingerWritingDisabled"), { duration: 4000 });
+    },
     toolColor,
     toolStyle,
     onPencilStart: canEnterWithPencil ? () => beginEditing(true) : undefined,
@@ -536,9 +554,9 @@ function ReaderPageContent() {
       {!xmlPracticing && chromeVisible && !guide.visible ? (
       <header className="reader-chrome" data-no-native-selection data-editing={editing || undefined} aria-label={t("readerControls")} style={annotationInteraction === "composing-text" ? { display: "none" } : undefined}>
           {editing && annotationInteraction !== "composing-text" && <p className="reader-edit-gesture-hint">
-            <span role="status">{historyMessage}</span>
-            {!historyMessage && <><strong>{t("editing")}</strong><span className="reader-edit-gesture-hint__detail">
-              <span aria-hidden="true">·</span>{layout === "page" ? t("twoFingerPageSwipe") : t("twoFingerScroll")}
+            <span role="status">{historyMessage ?? toolMessage}</span>
+            {!historyMessage && !toolMessage && <><strong>{t("editing")}</strong><span className="reader-edit-gesture-hint__detail">
+              <span aria-hidden="true">·</span>{layout !== "page" ? t("twoFingerScroll") : zoom > 1 + FIT_ZOOM_TOLERANCE ? t("twoFingerPan") : t("twoFingerPageSwipe")}
             </span></>}
           </p>}
           {!editing && <div className="reader-chrome__leading">
@@ -770,13 +788,21 @@ function ReaderPageContent() {
             entryToolMode={entryToolMode}
             onEntryToolChange={setEntryToolMode}
             allowFingerWriting={allowFingerWriting}
-            onFingerWritingChange={setAllowFingerWriting}
+            onFingerWritingChange={allowed => {
+              setAllowFingerWriting(allowed);
+              fingerHintShown.current = false;
+              showToolHint(null);
+            }}
             toolColor={toolColor}
             toolStyle={toolStyle}
             onStyleChange={setToolStyle}
             onColorChange={setToolColor}
             activeLayerId={activeLayerId}
-            onToolChange={selectTool}
+            onToolChange={next => {
+              selectTool(next);
+              showToolHint(null);
+              if (next === "select") showToolHint(t("lassoHint"), { duration: 3500, once: "lasso" });
+            }}
             onLayerChange={selectEditingLayer}
             onOpenLayers={tab => { setLayerPanelTab(tab); setReaderPanel("layers"); }}
           />
@@ -855,7 +881,7 @@ function ReaderPageContent() {
             currentPage={currentPage}
             zoom={zoom}
             fitRequest={fitRequest}
-            onZoomChange={setZoom}
+            onZoomChange={handlePageZoom}
             onToggleChrome={toggleChrome}
             onDismiss={!xmlPracticing && !editing && !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !guide.visible ? closeScore : undefined}
             annotationProps={annotationPageProps}

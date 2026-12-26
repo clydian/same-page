@@ -5,6 +5,17 @@ export const shapeTools = ["rectangle", "ellipse", ...symbolTools] as const;
 export type SymbolTool = typeof symbolTools[number];
 export type ShapeTool = typeof shapeTools[number];
 
+export const shapeIconPaths = {
+  rectangle: "M3 5H21V19H3Z",
+  ellipse: "M21 12a9 6 0 1 0-18 0 9 6 0 1 0 18 0Z",
+  line: "M3 18L21 6",
+  slur: "M3 16Q12 3 21 16",
+  breath: "M6 7L12 17L18 7",
+  arrow: "M3 19L20 5M12 5H20V13",
+  crescendo: "M21 6L3 12L21 18",
+  decrescendo: "M3 6L21 12L3 18",
+} satisfies Record<ShapeTool, string>;
+
 export function isShapeTool(tool: string): tool is ShapeTool {
   return shapeTools.some(shape => shape === tool);
 }

@@ -203,7 +203,7 @@ test(`chromium: text mode can drag a shape into trash`, async context => {
   const page = await openMemberReader(browser, { width: 834, height: 1000 });
   await showReaderChrome(page);
   await page.getByRole('button', { name: '编辑', exact: true }).click();
-  await page.getByRole('button', { name: '形状', exact: true }).click();
+  await page.getByRole('button', { name: '形状与音乐记号', exact: true }).click();
   await page.getByRole('menuitemradio', { name: '矩形', exact: true }).click();
   const overlay = page.locator('.annotation-overlay[data-editing] > svg');
   const box = await overlay.boundingBox();

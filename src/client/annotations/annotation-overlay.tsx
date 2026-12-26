@@ -62,6 +62,7 @@ export function AnnotationOverlay({
   onPencilStart,
   tool,
   allowFingerWriting = true,
+  onFingerWritingBlocked,
   toolColor = tool === "highlighter" ? "#facc15" : "#dc2626",
   activeLayerId,
   toolStyle = defaultToolStyle(tool),
@@ -78,6 +79,7 @@ export function AnnotationOverlay({
   onPencilStart?(): void;
   tool: AnnotationTool;
   allowFingerWriting?: boolean;
+  onFingerWritingBlocked?(): void;
   toolColor?: string;
   toolStyle?: ToolStyle;
   onTextStyleChange?(style: Pick<ToolStyle, "fontScale" | "textAlign">): void;
@@ -311,6 +313,8 @@ export function AnnotationOverlay({
     return () => window.removeEventListener("blur", blurSelection);
   }, []);
 
+  // Wait for release so navigation can cancel the first touch of a pinch.
+  const blockedTouch = useRef<number | null>(null);
   const pointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (pages?.forwardObjectPointer(pageNumber, "down", event)) return;
     if (!canStartEdit || editor?.isMoving() || editor?.getSnapshot() === "finishing" || !activeLayerId) return;
@@ -359,7 +363,10 @@ export function AnnotationOverlay({
       });
       return;
     }
-    if (!allowFingerWriting && event.pointerType === "touch") return;
+    if (!allowFingerWriting && event.pointerType === "touch") {
+      blockedTouch.current = event.isPrimary ? event.pointerId : null;
+      return;
+    }
     capturePointer(event.currentTarget, event.pointerId);
     const position = point(event);
     const initialStroke: Extract<AnnotationPayload, { kind: "ink" }> = {
@@ -424,6 +431,11 @@ export function AnnotationOverlay({
   };
 
   const pointerUp = (event: ReactPointerEvent<SVGSVGElement>) => {
+    if (blockedTouch.current === event.pointerId) {
+      blockedTouch.current = null;
+      if (event.type === "pointerup") onFingerWritingBlocked?.();
+      return;
+    }
     if (pages?.forwardObjectPointer(pageNumber, "up", event)) return;
     if (editor?.getSnapshot() === "finishing") return;
     const region = lasso.current;
@@ -446,6 +458,7 @@ export function AnnotationOverlay({
   };
 
   const interrupt = () => {
+    blockedTouch.current = null;
     setHover(null);
     cancelLasso();
     text.interruptPlacement();

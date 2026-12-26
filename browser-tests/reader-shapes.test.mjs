@@ -35,10 +35,10 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await button("编辑").click();
 
   await context.setOffline(true);
-  const menu = page.getByRole("menu", { name: "形状", exact: true });
+  const menu = page.getByRole("menu", { name: "形状与音乐记号", exact: true });
   const svg = paper().locator(".annotation-overlay > svg");
   const handle = button("移动标注", paper());
-  const shapes = button("形状");
+  const shapes = button("形状与音乐记号");
   await shapes.press("Enter");
   await expect(menu.getByRole("menuitemradio")).toHaveCount(8);
   await expect(menu.getByRole("menuitemradio", { name: "矩形" })).toBeFocused();
@@ -93,8 +93,10 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   await expect(svg.locator("g > ellipse")).toHaveCount(1);
   await shapes.click();
   await expect(menu.getByRole("menuitemradio", { name: "渐弱", exact: true })).toHaveAttribute("aria-checked", "true");
+  const widthSlider = page.getByRole("slider", { name: "线条粗细" });
+  await expect(widthSlider).toBeVisible();
   await menu.getByRole("menuitemradio", { name: "渐弱", exact: true }).click();
-  await expect(page.getByRole("slider", { name: "线条粗细" })).toBeVisible();
+  await expect(widthSlider).toBeFocused();
   await page.keyboard.press("Escape");
   await button("撤销").click();
   await expect(ink()).toHaveCount(5);

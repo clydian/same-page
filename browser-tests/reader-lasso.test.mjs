@@ -163,7 +163,7 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   await expect(chosen).toHaveCount(2);
   await expectAligned();
   await button("返回笔记工具").click();
-  await controls.getByRole("button", { name: "形状", exact: true }).click();
+  await controls.getByRole("button", { name: "形状与音乐记号", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "矩形", exact: true }).click();
   await lasso([[.45, .29], [.55, .35], [.57, .37]]);
   await expect(svg.locator("g > rect")).toHaveCount(1);
