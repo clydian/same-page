@@ -79,8 +79,15 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.getByRole("button",{name:"彻底删除云盘",exact:true}).click();
   await page.getByLabel("输入云盘名称“周末排练”确认").fill("周末排练");
-  await page.getByRole("button",{name:"确认彻底删除",exact:true}).click();
+  const [purgeResponse] = await Promise.all([
+    page.waitForResponse(response => response.url() === `${fixture.origin}/api/choirs/${driveId}/purge` && response.request().method() === "POST"),
+    page.getByRole("button", { name: "确认彻底删除", exact: true }).click(),
+  ]);
+  assert.equal(purgeResponse.status(), 204);
+  await expect(page).toHaveURL(`${fixture.origin}/app/drives`);
   await expect(page.getByRole("heading", { name: "选择云盘", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: /本地链路云盘/ })).toBeVisible();
+  const remainingDrive = page.getByRole("link", { name: /本地链路云盘/ });
+  await expect(remainingDrive).toBeVisible();
+  await expect(remainingDrive).toHaveAttribute("href", libraryPath);
   assert.equal((await context.request.get(`${fixture.origin}/api/choirs/${driveId}/bootstrap`)).status(),404);
 });
