@@ -101,10 +101,13 @@ export function collectMusicXmlTempoMeasures(document: Node[]): MusicXmlTempoMea
     if (!measure.complete) { carriedBpm = null; return; }
     const groups = new Map<number, TempoInstruction[]>();
     for (const event of instructions[index] ?? []) {
-      const group = groups.get(event.quarter) ?? [];
-      group.push(event); groups.set(event.quarter, group);
+      // Resolve part copies at MIDI precision before applying relative ratios.
+      // Six triplet eighths can accumulate to 1.9999999999999998 quarters.
+      const tick = Math.round(event.quarter * 960);
+      const group = groups.get(tick) ?? [];
+      group.push(event); groups.set(tick, group);
     }
-    for (const [quarter, group] of [...groups].sort(([left], [right]) => left - right)) {
+    for (const [tick, group] of [...groups].sort(([left], [right]) => left - right)) {
       const absolute = group.filter((event): event is TempoInstruction & { kind: 'absolute' } => event.kind === 'absolute');
       const winningPriority = Math.max(...absolute.map(event => event.priority));
       const winner = absolute.filter(event => event.priority === winningPriority).at(-1);
@@ -124,7 +127,7 @@ export function collectMusicXmlTempoMeasures(document: Node[]): MusicXmlTempoMea
       // outside this numeric automation model, so its absence stays explicit.
       const visible = group.some(event => event.visible && event.kind === 'absolute' && event.bpm === bpm);
       const unitQuarters = group.filter((event): event is TempoInstruction & { kind: 'absolute' } => event.kind === 'absolute').find(event => event.bpm === bpm && event.unitQuarters)?.unitQuarters;
-      measure.events.push({ quarter, bpm, visible, ...(unitQuarters ? { unitQuarters } : {}) });
+      measure.events.push({ quarter: tick / 960, bpm, visible, ...(unitQuarters ? { unitQuarters } : {}) });
     }
   });
   return measures;
