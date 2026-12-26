@@ -2422,6 +2422,25 @@ h1 {
   box-shadow: none;
 }
 
+/* Keep neighbors below the current sheet and move all three on one track. */
+.page-reader__pager-window[data-fitted-sheets] {
+  & .page-reader__sheet:not([data-page-turn-current]) {
+    z-index: -1;
+    transform: translateZ(0);
+  }
+
+  & .page-reader__sheet:not([data-page-turn-current]) .page-reader__paper {
+    transform: none;
+  }
+
+  /* Rendered PDF canvases are opaque. An extra paper fill behind their
+     antialiased edges would tint the overlapping pixels on full-bleed pages. */
+  & .pdf-page-canvas:has([data-pdf-canvas-active]),
+  & .pdf-page-canvas canvas[data-pdf-canvas-active] {
+    background: transparent;
+  }
+}
+
 .annotated-pdf-page {
   position: relative;
   flex: none;

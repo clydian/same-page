@@ -119,14 +119,21 @@ export function PageLayout({
   const visibleWidth = Math.min(gestureExtent, renderedWidth);
   const previousWidth = previous ? calculateFittedPageWidth(size.width, size.height, previousRatio) : visibleWidth;
   const nextWidth = next ? calculateFittedPageWidth(size.width, size.height, nextRatio) : visibleWidth;
-  // Touching papers are separated by half the sum of their widths. Keep
-  // gesture thresholds in viewport units and cap travel at the next center.
-  const leftDistance = (visibleWidth + previousWidth) / 2;
-  const rightDistance = (visibleWidth + nextWidth) / 2;
+  const equalWidths = previousWidth === visibleWidth && nextWidth === visibleWidth;
+  const fittedSheets = zoom === 1 && equalWidths && pageItems.length > 1 && visibleWidth >= 2;
+  const moving = pager.progress !== 0 || pager.phase === "settling";
+  const equalHeights = previousRatio === pageRatio && nextRatio === pageRatio;
+  // Keep preloaded sheets clear of fractional clip edges at rest. Only
+  // overlap moving, matching papers: a taller neighbor would peek out
+  // above and below a short page. Use the same spacing for travel.
+  const fittedSpacing = !moving ? Math.ceil(visibleWidth) + 1
+    : equalHeights ? Math.floor(visibleWidth) - 1 : visibleWidth;
+  const leftDistance = fittedSheets ? fittedSpacing : (visibleWidth + previousWidth) / 2;
+  const rightDistance = fittedSheets ? fittedSpacing : (visibleWidth + nextWidth) / 2;
   const distance = pager.progress < 0 ? rightDistance : leftDistance;
   const offset = pager.phase === "settling" ? pager.progress * distance
     : Math.max(-rightDistance, Math.min(leftDistance, pager.progress * gestureExtent));
-  const mixedWidths = pager.phase !== "idle" && (previousWidth !== visibleWidth || nextWidth !== visibleWidth);
+  const mixedWidths = pager.phase !== "idle" && !equalWidths;
   const margin = (visibleWidth - distance) * Math.abs(offset) / distance;
   // A long drag may already have centered the destination. No CSS
   // transitionend will fire in that case, so finish through the same gate.
@@ -211,6 +218,7 @@ export function PageLayout({
           <div
             className="page-reader__pager-window"
             ref={previewBoundaryRef}
+            data-fitted-sheets={fittedSheets || undefined}
             data-mixed-widths={mixedWidths || undefined}
             data-turn-settling={pager.phase === "settling" || undefined}
             style={{
@@ -237,8 +245,6 @@ export function PageLayout({
                   data-page-turn-target={item.page === pager.targetPage || undefined}
                   key={pager.renderKey(item.page)}
                   style={item.position === 0 ? undefined : {
-                    // Lay out neighboring sheets together. Separate transforms can
-                    // round touching edges to different device pixels in WebKit.
                     width: size.width, height: size.height,
                     left: position.x - Math.max(0, (size.width - renderedWidth) / 2)
                       + (item.position < 0 ? -leftDistance : rightDistance),
