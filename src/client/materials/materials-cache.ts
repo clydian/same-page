@@ -142,7 +142,7 @@ async function readWithMaterialCache<T>(
     signal.throwIfAborted();
     return fresh;
   } catch (error) {
-    if (cache && error instanceof MaterialRequestError) {
+    if (cache && error instanceof MaterialRequestError && error.confirmedDenial) {
       if (error.status === 401 || error.status === 403) await cache.invalidate().catch(() => {});
       else if (error.status === 404 && target.id) {
         await cache.invalidate({ id: target.id, parentId: target.kind === "file" ? target.parentId : undefined }).catch(() => {});

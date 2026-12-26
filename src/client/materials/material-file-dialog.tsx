@@ -59,7 +59,7 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, direc
       if (controller.signal.aborted) return;
       if (error instanceof MaterialRequestError && [401, 403, 404].includes(error.status)) {
         setDenied(true);
-        reportDenial(error.status);
+        if (error.confirmedDenial) reportDenial(error.status);
       }
       setFailed(true);
     });

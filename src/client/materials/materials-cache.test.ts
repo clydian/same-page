@@ -142,19 +142,26 @@ it.each(["current", "other", "conflict", "denied", "revoked", "gateway"])("limit
   if (mode !== "current") expect(show).not.toHaveBeenCalled();
 });
 
-it("verifies online access without downloading the cached body and clears it on denial", async () => {
+it("verifies online access without downloading the cached body and only clears it on confirmed denial", async () => {
   const { drive, file, signal } = await cachedPdf();
   const preview = (online = true) => readMaterialPreview("reader", drive, file, "/file", online, signal);
   const send = vi.fn().mockResolvedValueOnce(new Response(null, {
     headers: { "X-Same-Page-Material-Revision": "1", "Content-Length": "1" },
   })).mockRejectedValueOnce(new DOMException("slow", "TimeoutError"))
-    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(new Response(null, { headers: { "X-Same-Page-Material-Revision": "2" } }))
+    .mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status: 403 }));
   vi.stubGlobal("fetch", send);
   expect((await preview())?.size).toBe(1);
   expect(send).toHaveBeenCalledExactlyOnceWith("/file", expect.objectContaining({ method: "HEAD", headers: { "X-Same-Page-Owner-User-Id": "reader" } }));
   await expect(preview()).rejects.toMatchObject({ name: "TimeoutError" });
   expect((await preview(false))?.size).toBe(1);
-  await expect(preview()).rejects.toMatchObject({ status: 403 });
+  for (const status of [403, 404]) {
+    await expect(preview()).rejects.toMatchObject({ status, confirmedDenial: false });
+    expect((await preview(false))?.size).toBe(1);
+  }
+  await expect(preview()).rejects.toMatchObject({ status: 403, confirmedDenial: true });
   expect(await preview(false)).toBeNull();
 });
 

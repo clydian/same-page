@@ -21,10 +21,13 @@ export async function driveReadError(response: Response) {
   if (![401, 403, 404].includes(status)) return new SettingsRequestError(status);
   const body = await response.json().catch(() => null) as { error?: unknown } | null;
   const code = typeof body?.error === "string" ? body.error : undefined;
-  const confirmed = status === 404
+  return confirmedDriveDenial(status, code) ? new SettingsRequestError(status, code) : new Error("drive_read_unavailable");
+}
+
+export function confirmedDriveDenial(status: number, code?: string) {
+  return status === 404
     ? code === "not_found" || code === "question_not_found" || code === "question_version_not_found" ||
       code === "question_score_not_found" || code === "attachment_not_found"
-    : code === "forbidden" || code === "identity_changed" || code === "unauthorized" ||
-      code === "authentication_required" || code === "membership_requires_admin" || code === "permission_denied";
-  return confirmed ? new SettingsRequestError(status, code) : new Error("drive_read_unavailable");
+    : (status === 401 || status === 403) && (code === "forbidden" || code === "identity_changed" || code === "unauthorized" ||
+      code === "authentication_required" || code === "membership_requires_admin" || code === "permission_denied");
 }

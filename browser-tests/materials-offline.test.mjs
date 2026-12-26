@@ -148,6 +148,11 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await openImage();
     await expect(dialog.getByRole("link")).toHaveCount(0);
     await close();
+    await page.route(imageUrl, route => route.fulfill({ status: 403 }), { times: 1 });
+    await row("合成站位图.png").click();
+    await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await close();
     await cold.resume();
 
     await button("新建资料").click();
@@ -189,9 +194,11 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     assert.equal(missingFile.status(), 404);
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
     await expect(dialog.getByRole("link")).toHaveCount(0);
-    assert.deepEqual(await cachedImageSizes(), [null, image.length]);
+    // A bare HEAD 404 blocks opening. Only the directory confirms deletion.
+    assert.deepEqual(await cachedImageSizes(), [image.length, image.length]);
     await close();
     await reconnect.resume();
+    await expect.poll(cachedImageSizes).toEqual([null, image.length]);
     await expect(row(staleName)).toHaveCount(0);
 
     // A fresh directory read removes the other file and its local copy without opening it.
@@ -224,12 +231,12 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
 
     // The service explicitly refused this download. A previously cached copy
     // must no longer be usable, even after losing the connection again.
-    await page.route(imageUrl, route => route.fulfill({ status: 403, json: { error: "forbidden" } }));
-    await row("合成站位图.png").click();
+    const unopenedUrl = await fileUrl("未打开的图片.png");
+    await page.route(unopenedUrl, route => route.fulfill({ status: 403, json: { error: "forbidden" } }), { times: 1 });
+    await row("未打开的图片.png").click();
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
     await expect(dialog.getByRole("link")).toHaveCount(0);
     await close();
-    await page.unroute(imageUrl);
     await tab("乐谱").click();
     await tab("资料").click();
     await openPdf();
