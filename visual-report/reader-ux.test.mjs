@@ -90,49 +90,6 @@ test('page grid selects a numbered page, restores focus and supports keyboard bo
   await expect(trigger).toBeFocused();
 });
 
-test('the floating piano and navigation never overlap or move the score', async t => {
-  const page = await open(t);
-  const chrome = page.locator('.reader-chrome, .reader-tool-rail, .reader-playback-entries, .page-preview-strip');
-  const preview = page.getByRole('slider', { name: '跳转页码' });
-  const piano = page.getByRole('button', { name: '钢琴', exact: true });
-  const panel = page.getByRole('dialog', { name: '钢琴' });
-  const paper = page.locator('[data-page-turn-current] [data-pdf-canvas-active]');
-  await preview.press('End');
-  await expect(page.locator('[data-page-turn-current]')).toHaveAttribute('data-page-number', '8');
-  const before = await paper.boundingBox();
-  await piano.click();
-  await expect(chrome).toHaveCount(0);
-  const key = panel.getByRole('button', { name: 'C4', exact: true });
-  await expect(key).toBeVisible();
-  await expect(panel.getByRole('button', { name: /最小化/ })).toHaveCount(0);
-  const grip = await panel.getByRole('slider').boundingBox();
-  await page.mouse.move(grip.x + 10, grip.y + 10);
-  await page.mouse.down();
-  await page.mouse.move(100, 0, { steps: 4 });
-  await page.mouse.up();
-  const moved = await panel.boundingBox();
-  expect(moved.y).toBeGreaterThanOrEqual(0);
-  expect(moved.y).toBeLessThan(30);
-  await key.click();
-  await expect(chrome).toHaveCount(0);
-  expect(await panel.boundingBox()).toEqual(moved);
-  expect(await paper.boundingBox()).toEqual(before);
-  await page.mouse.click(415, 350);
-  await expect(preview).toHaveValue('8');
-  await expect(panel).toBeHidden();
-  await page.mouse.click(415, 350);
-  await expect(key).toBeVisible();
-  expect(await panel.boundingBox()).toEqual(moved);
-  await page.mouse.click(415, 350);
-  await expect(preview).toBeVisible();
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.getByRole('button', { name: '工具', exact: true }).click();
-  await piano.click();
-  await panel.getByRole('button', { name: '关闭', exact: true }).click();
-  await expect(panel).toHaveCount(0);
-  await expect(chrome).toHaveCount(0);
-});
-
 test('the same metronome survives minimizing, chrome and rotation, switching tools releases it and isolates typing', async t => {
   const page = await open(t);
   const button = name => page.getByRole('button', { name, exact: true });

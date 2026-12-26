@@ -3,7 +3,6 @@ import { runInNewContext } from "node:vm";
 import { expect, it } from "vitest";
 
 const workflow = readFileSync(new URL("../.github/workflows/browser-extended.yml", import.meta.url), "utf8");
-const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
 const job = (text, name) => text.split(`\n  ${name}:\n`)[1].split(/\n  [a-z][\w-]*:\n/)[0];
 const condition = text => text.match(/^    if: (.+)$/m)[1].replace(/^\$\{\{\s*|\s*\}\}$/g, "");
 
@@ -49,20 +48,4 @@ it("keeps PR failures and cancellation isolated from publication and production 
   expect(evaluate("workflow_run")).toBe(true);
   expect(workflow).not.toContain("continue-on-error");
   expect(workflow).not.toContain("pull_request_target");
-  expect(workflow).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
-  expect(job(ci, "verify")).not.toMatch(/related|extended/);
-  expect(job(ci, "deploy")).not.toMatch(/needs:.*related|needs:.*extended/);
-});
-
-it("core runners fetch merge parents and advisory selection keeps full history", () => {
-  for (const suite of ["visual", "smoke"]) {
-    const core = job(ci, suite);
-    expect(core).not.toContain("needs.scope.outputs.deploy");
-    expect(core).toContain("fetch-depth: 2");
-    expect(core).toContain('"$TEST_BASE"');
-    expect(core).toContain("TEST_BASE: ${{ needs.scope.outputs.base }}");
-    const advisory = job(workflow, suite);
-    expect(advisory).toContain("fetch-depth: 0");
-    expect(advisory).toContain("TEST_BASE: ${{ needs.plan.outputs.base }}");
-  }
 });

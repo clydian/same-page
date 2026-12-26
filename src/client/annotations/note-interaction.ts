@@ -10,7 +10,7 @@ type CreatedShape = { id: string; layerId: string; payload: ShapePayload };
 type Active = { pointerId: number; layerId: string } & (
   | { kind: "ink"; id: string; payload: Ink; lastPoint: Point; checkpointAt: number }
   | { kind: "shape"; id: string; gesture: ShapeGesture; payload: ShapePayload | null; commit: (target: CreatedShape) => Promise<boolean> }
-  | { kind: "eraser"; ids: Set<string> }
+  | { kind: "eraser"; pageNumber: number; ids: Set<string> }
 );
 
 export interface NoteInteractionSnapshot {
@@ -53,7 +53,7 @@ export class NoteInteraction {
   private frame: number | null = null;
   private snapshot = empty;
   private listeners = new Set<() => void>();
-  constructor(private editor: (Pick<AnnotationEditor, "persist"> & Partial<Pick<AnnotationEditor, "getEditRevision" | "getCommittedObject" | "subscribe">>) | null) {}
+  constructor(private editor: (Pick<AnnotationEditor, "persist" | "erase"> & Partial<Pick<AnnotationEditor, "getEditRevision" | "getCommittedObject" | "subscribe">>) | null) {}
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -84,9 +84,9 @@ export class NoteInteraction {
     if (changed) this.publish();
   }
 
-  begin(pointerId: number, layerId: string, payload: Ink | "eraser", time: number) {
+  begin(pointerId: number, layerId: string, payload: Ink | { kind: "eraser"; pageNumber: number }, time: number) {
     if (this.active) return;
-    if (payload === "eraser") this.active = { kind: "eraser", pointerId, layerId, ids: new Set() };
+    if (payload.kind === "eraser") this.active = { ...payload, pointerId, layerId, ids: new Set() };
     else {
       this.active = { kind: "ink", pointerId, layerId, id: crypto.randomUUID(), payload: { ...payload, points: payload.points.map(sampleInkPoint) }, lastPoint: payload.points.at(-1)!, checkpointAt: time };
       void this.saveInk(this.active, false);
@@ -171,11 +171,11 @@ export class NoteInteraction {
       return this.saveInk(active);
     }
     if (reason !== "release" && reason !== "finish") return true;
-    const saved = await Promise.all([...active.ids].map(id => this.editor?.persist({ id, layerId: active.layerId, payload: null, deleted: true }) ?? true));
+    const saved = await this.editor?.erase(active.layerId, active.pageNumber, active.ids) ?? true;
     // Keep the finish preview until its writes settle, as the editor waits for
     // reliable local completion. Never clear a newer gesture's preview.
     if (finishingEraser && !this.active) this.publish();
-    return saved.every(Boolean);
+    return saved;
   };
 
   dispose = () => { this.checkpoint(); this.cancelFrame(); };

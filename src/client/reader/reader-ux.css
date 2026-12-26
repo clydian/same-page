@@ -423,6 +423,8 @@
 @media (prefers-reduced-motion: reduce) { .reader-hint { animation: none; } .page-reader__content, .continuous-reader__inner { transition: none; } }
 
 /* Annotation tools share the quiet material of the editing status. */
+.annotation-object-properties:not(.annotation-group-properties) { bottom: var(--properties-bottom, 80px); }
+.annotation-object-properties[data-above] { top: calc(max(12px, env(safe-area-inset-top)) + 60px); bottom: auto; }
 .annotation-object-properties {
   position: fixed; z-index: 45; top: auto; right: auto; left: 50%; transform: translateX(-50%);
   width: max-content; max-width: calc(100vw - 24px); max-height: calc(100dvh - 220px);
@@ -585,7 +587,7 @@
 .annotation-composer-layer > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
   body:has(.annotation-object-properties) .reader-shell .annotation-controls { display: none; }
-  .annotation-object-properties { bottom: max(12px, env(safe-area-inset-bottom)) !important; }
+  .annotation-object-properties:not([data-above]) { bottom: max(12px, env(safe-area-inset-bottom)); }
   .annotation-object-style, .annotation-object-style .annotation-style-fields { display: contents; }
   .annotation-object-properties .annotation-style-label { display: none; }
   .reader-panel.reader-layers-dialog { border-radius: 22px 22px 0 0; }

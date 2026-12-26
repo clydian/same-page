@@ -26,7 +26,7 @@ function verifyOfflineScoreWithDiagnostics(record: OfflineScoreRecord, report: R
   if (!tasks) { tasks = new Map(); verificationTasks.set(record.blob, tasks); }
   let task = tasks.get(identity);
   if (!task) {
-    task = withOfflineVerificationSlot(verify => verify(record, report))
+    task = withOfflineVerificationSlot(verify => verify(record, report, { retryRead: true }))
       .finally(() => tasks.delete(identity));
     tasks.set(identity, task);
   }
@@ -40,8 +40,8 @@ export async function withOfflineVerificationSlot<T>(run: (verify: typeof verify
   else running++;
   let read: ReturnType<typeof verifyRecord> | undefined;
   try {
-    return await run((record, report) => {
-      read = verifyRecord(record, report);
+    return await run((...args) => {
+      read = verifyRecord(...args);
       return read;
     });
   } finally {
@@ -54,7 +54,8 @@ export async function withOfflineVerificationSlot<T>(run: (verify: typeof verify
   }
 }
 
-async function verifyRecord(record: OfflineScoreRecord, report = diagnosticScope()) {
+// Replacement readback runs under a write lock and must roll back on first failure.
+async function verifyRecord(record: OfflineScoreRecord, report = diagnosticScope(), { retryRead = false } = {}) {
   let step: DiagnosticStep = "offline-file";
   const invalid = () => {
     report({ operation: "storage", category: "validation", stage: "decode", step, errorType: "ValidationError" });
@@ -62,7 +63,7 @@ async function verifyRecord(record: OfflineScoreRecord, report = diagnosticScope
   };
   try {
     if (!record.blob.size || !record.verifiedAt) return invalid();
-    const bytes = await readOfflineFileBytes(record.blob);
+    const bytes = await readOfflineFileBytes(record.blob, retryRead);
     if (await sha256Hex(bytes) !== record.sha256) return invalid();
     step = "offline-snapshot";
     return hasCompleteOfflineSnapshot(record) ? bytes : invalid();
@@ -142,9 +143,25 @@ export async function sha256Hex(data: ArrayBuffer) {
 
 // Some storage engines can leave a Blob read pending. Release verification slots
 // and let the reader choose its online source without waiting indefinitely.
-export function readOfflineFileBytes(blob: Blob): Promise<ArrayBuffer> {
+export async function readOfflineFileBytes(blob: Blob, retryRead = true): Promise<ArrayBuffer> {
+  const budget = 15_000;
+  const retryDelay = 150;
+  const deadline = performance.now() + budget;
+  try {
+    return await readOnce(blob, budget);
+  } catch (error) {
+    if (!retryRead || !(error instanceof DOMException) || error.name !== "NotReadableError") throw error;
+    if (performance.now() + retryDelay >= deadline) throw error;
+    await new Promise(resolve => setTimeout(resolve, retryDelay));
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) throw error;
+    return readOnce(blob, remaining);
+  }
+}
+
+function readOnce(blob: Blob, timeout: number): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new DOMException("offline_file_read_timeout", "TimeoutError")), 15_000);
+    const timer = setTimeout(() => reject(new DOMException("offline_file_read_timeout", "TimeoutError")), timeout);
     void blob.arrayBuffer().then(resolve, reject).finally(() => clearTimeout(timer));
   });
 }

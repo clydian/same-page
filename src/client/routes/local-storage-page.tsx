@@ -132,16 +132,24 @@ function LocalStorage({ choirId, userId, ready }: { choirId: string; userId: str
   </div>;
 }
 
-function LocalFileRow({ item, name, checked, toggle }: { item: LocalFileItem; name: string; checked?: boolean; toggle(): void }) {
+type LocalFileRowProps = { item: LocalFileItem; name: string; checked?: boolean; toggle(): void };
+
+function LocalFileRow(props: LocalFileRowProps) {
+  const [attempt, setAttempt] = useState(0);
+  return <LocalFileEntry key={attempt} {...props} retried={attempt > 0} retry={() => setAttempt(value => value + 1)} />;
+}
+
+function LocalFileEntry({ item, name, checked, toggle, retried, retry }: LocalFileRowProps & { retried: boolean; retry(): void }) {
+  const reader = useMessages("reader");
   const t = useMessages("library");
   const { ownerKey, choirId, scoreId } = item.scope;
   const experience = ownerKey.startsWith("experience:");
   const offline = useOfflineScore(item.pdf ? createLocalWorkspace(ownerKey, choirId, scoreId) : null);
   const status = item.kind !== "scores" ? null : !item.pdf ? t("localStorageCachedMusicXml")
-    : !offline ? t("localStorageVerifying") : offline.readFailed ? t("localStorageVerificationFailedReopenTry")
+    : !offline ? t("localStorageVerifying") : offline.readFailed ? reader("retryOfflineRead")
     : !offline.record ? t("localStorageCopyNotAvailableNeeds")
     : item.currentVersionId && offline.record.versionId !== item.currentVersionId ? t("localStorageNeedsUpdateOldVersion")
-    : null;
+    : retried ? t("localStorageAvailableOffline") : null;
   const selecting = checked !== undefined;
   const Wrapper = selecting ? "label" : "div";
   const details = [
@@ -151,7 +159,10 @@ function LocalFileRow({ item, name, checked, toggle }: { item: LocalFileItem; na
     {selecting && <input type="checkbox" aria-label={name} checked={checked} onChange={toggle} />}
     <span>
       {!selecting && item.kind === "scores" ? <FileOpenLink to={`/choirs/${choirId}/scores/${scoreId}${experience ? "?experience=1" : ""}`}>{name}</FileOpenLink> : <strong>{name}</strong>}
-      {details && <small>{details}</small>}
+      {details && <small role={retried ? "status" : undefined}>{details}</small>}
+      {!selecting && item.pdf && offline?.readFailed && <Button className="secondary-button" aria-description={name} onPress={retry}>
+        {t("offlineScoreControlRetryVerification")}
+      </Button>}
     </span>
     <span className="storage-size">{formatBytes(item.size)}</span>
   </Wrapper></li>;

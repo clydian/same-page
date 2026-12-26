@@ -2,6 +2,12 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    groups:
+      react-runtime:
+        applies-to: version-updates
+        patterns:
+          - react
+          - react-dom
     # A2UI still requires Zod 3. Review Zod majors manually across workspaces.
     ignore:
       - dependency-name: zod

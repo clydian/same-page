@@ -345,7 +345,7 @@ export function AnnotationOverlay({
     }
     if (tool === "eraser") {
       capturePointer(event.currentTarget, event.pointerId);
-      notes.begin(event.pointerId, activeLayerId, "eraser", event.timeStamp);
+      notes.begin(event.pointerId, activeLayerId, { kind: "eraser", pageNumber }, event.timeStamp);
       eraseAt(event);
       return;
     }
@@ -680,7 +680,7 @@ export function AnnotationOverlay({
       </div>
       {editing ? createPortal(
         <>
-          {activePage && (canStartEdit || finishing) && tool === "select" && selected?.payload && editor && <ObjectProperties layers={layers} onMoved={name => moveFeedback.setMessage(t("movedNoteToLayer", { name }), { duration: 5000 })} editor={editor} layerId={selected.layerId} key={selected.id} payload={selected.payload} adjustment={adjustment} disabled={finishing || persistence === "failed"} personal={!layerColors.has(selected.layerId)} onEditText={editSelectedText} />}
+          {activePage && (canStartEdit || finishing) && tool === "select" && selected?.payload && editor && <ObjectProperties pageRef={overlayRef} layers={layers} onMoved={name => moveFeedback.setMessage(t("movedNoteToLayer", { name }), { duration: 5000 })} editor={editor} layerId={selected.layerId} key={selected.id} payload={selected.payload} adjustment={adjustment} disabled={finishing || persistence === "failed"} personal={!layerColors.has(selected.layerId)} onEditText={editSelectedText} />}
           {activePage && group && tool === "select" && editor && <GroupProperties
             selection={group} adjustment={adjustment} editor={editor}
             disabled={!canMove || persistence === "failed" || transformingObject} alignBaselines={alignBaselines} />}

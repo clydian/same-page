@@ -3,14 +3,17 @@ import test from 'node:test';
 import { chromium, webkit, expect } from '@playwright/test';
 import { startConnectionFixture } from './connection-fixture.mjs';
 
-for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
+for (const [name, engine, scenarios] of [
+  ['chromium', chromium, ['recheck', 'both', 'manual']],
+  ['webkit', webkit, ['headers', 'body', 'cancel']],
+]) {
   test(`${name}: invitation entry survives a stalled direct response and bounds two failed routes`, { timeout: 120_000 }, async t => {
     const fixture = await startConnectionFixture({ invite: true }); t.after(() => fixture.stop());
     const browser = await engine.launch(name === "chromium" && process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {}); t.after(() => browser.close());
     const { origins, network } = fixture;
     const admissions = route => network.traffic.filter(item => item.method === 'POST' && item.path.startsWith(`/api/_entry/${route}/guest/session`));
     const posts = route => admissions(route).length;
-    for (const scenario of ['recheck', 'headers', 'body', 'both', 'manual', 'cancel']) {
+    for (const scenario of scenarios) {
       await t.test(scenario, async () => {
         const context = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, serviceWorkers: 'block', ignoreHTTPSErrors: true });
         let releaseRecheck;

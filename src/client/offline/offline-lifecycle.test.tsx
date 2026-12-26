@@ -172,7 +172,12 @@ it("distinguishes file corruption, incomplete snapshots and temporary Blob read 
   clearDiagnostics();
   const error = new DOMException("private PDF name", "NotReadableError");
   const read = vi.spyOn(record.blob, "arrayBuffer").mockRejectedValueOnce(error);
+  expect(await verifyOfflineScore(record)).toBe(true);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(exportDiagnostics()).records).toEqual([]);
+  read.mockClear().mockRejectedValue(error);
   await expect(verifyOfflineScore(record)).rejects.toBe(error);
+  expect(read).toHaveBeenCalledTimes(2);
   expect(JSON.parse(exportDiagnostics()).records).toEqual([expect.objectContaining({ step: "offline-file", category: "internal" })]);
   expect(exportDiagnostics()).not.toContain("private");
   read.mockRestore();

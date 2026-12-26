@@ -143,7 +143,7 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
           </section>
         </div>
         : signedOut ? <p><Link className="primary-button" to={loginHref(target)}>{entry('drive.login')}</Link></p>
-        : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1">{entry('drive.join')}</Link></p>
+        : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1" state={isPracticePath(target) ? { practiceReturn: target } : undefined}>{entry('drive.join')}</Link></p>
           : <p role="status">{t(online ? 'sight.publishedError' : 'sight.connectToLoad')}{online && <>{' '}
             <button type="button" className="text-button" onClick={retry}>{entry('identity.retryConnection')}</button></>}</p>}
     </main>
