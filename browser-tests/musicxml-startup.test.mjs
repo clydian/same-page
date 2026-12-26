@@ -100,20 +100,21 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
         page.on('request', request => requests.push(new URL(request.url()).pathname));
         const library = `${fixture.origin}/app/choirs/${fixture.choirId}`;
         const directoryPath = `/api/choirs/${fixture.choirId}/attachments`;
-        const expandDirectory = async (target, count) => {
+        const refreshDirectory = async action => {
           // Persisted rows can appear before the fresh directory read completes.
           // Finish that exact transport before a file click unmounts the library.
-          const attachments = target.getByRole('button', { name: `本地链路测试：${count} 个附件`, exact: true });
           const [response] = await Promise.all([
-            target.waitForResponse(response => {
+            page.waitForResponse(response => {
               const url = new URL(response.url());
               return url.pathname === directoryPath && url.searchParams.get('scoreIds') === fixture.scoreId;
             }),
-            attachments.click(),
+            action(),
           ]);
           assert.equal(response.status(), 200);
           assert.equal(await response.finished(), null);
         };
+        const expandDirectory = () => refreshDirectory(() =>
+          page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click());
         let holdDirectory = false;
         const evidence = `artifacts/verification/musicxml-startup/${engine}-${scenario}`, timings = [];
         await context.route(url => url.pathname === directoryPath, async route => {
@@ -186,13 +187,14 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             }
           };
           const returnToLibrary = async () => {
-            await closePractice(page);
+            // Returning restores the open directory and triggers its own refresh.
+            await refreshDirectory(() => closePractice(page));
             await expect(page).toHaveURL(library);
             await expect(page.getByTestId('musicxml-player')).toHaveCount(0);
           };
           if (scenario === 'audio-only') {
             await page.goto(library);
-            await expandDirectory(page, 2);
+            await expandDirectory();
             await page.getByRole('button', { name: '试听.wav', exact: true }).click();
             await expect(page.locator('.practice-audio-preview').getByRole('button', { name: '播放', exact: true })).toBeEnabled();
             assert.deepEqual(requests.filter(path => /musicxml-engine|alphaTab\.|soundfont|\.sf2$/.test(path)), [], 'ordinary audio must not load the optional XML engine');
@@ -200,7 +202,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             await page.screenshot({ path: `${evidence}/audio-without-xml-engine.png` });
           } else {
             await page.goto(library);
-            await expandDirectory(page, 2);
+            await expandDirectory();
             if (scenario === 'local-storage-timeout') storageLock = await holdOriginalStorage(page);
             const initial = await open('network', scenario === 'prepared-reopen');
             if (scenario === 'local-storage-timeout') assert.equal(initial.retryRequired, true, 'a stalled store must not block authorized playback');
@@ -231,14 +233,12 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             if (scenario === 'prepared-reopen' || scenario === 'local-storage-timeout') {
               let reopenTier = 'prepared';
               await returnToLibrary();
-              await expandDirectory(page, 2);
               if (initial.retryRequired) {
                 // The abandoned opening cannot retain a prepared-cache identity.
                 // A later local open establishes its own authorized preparation.
                 const local = await open('local');
                 reopenTier = local.retryRequired ? 'local' : 'prepared';
                 await returnToLibrary();
-                await expandDirectory(page, 2);
               }
               await open(reopenTier);
             } else if (scenario === 'local-directory-boundary') {
@@ -247,7 +247,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
               await page.reload();
               holdDirectory = true;
               let directoryReady = false;
-              const expanding = expandDirectory(page, 2).then(() => { directoryReady = true; });
+              const expanding = expandDirectory().then(() => { directoryReady = true; });
               await directoryHeld.promise;
               await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
               assert.equal(directoryReady, false, 'a cached row must not finish the directory boundary while its fresh request is held');
