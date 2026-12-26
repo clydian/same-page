@@ -6,6 +6,7 @@ import { readContextSession } from "../auth/context-session";
 import { AuthorizationError } from "../auth/authorization";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
+import { readJsonObject } from "../json-object";
 import { RECOVERY_PERIOD_MS } from "./cleanup";
 
 export const lifecycleRoutes = new Hono<AppEnvironment>();
@@ -47,7 +48,7 @@ lifecycleRoutes.post("/user/lifecycle/reauthenticate", async (context) => {
   if (principal?.kind !== "user") return context.json({ error: "unauthorized" }, 401);
   const session = await readContextSession(context);
   if (!session) return context.json({ error: "unauthorized" }, 401);
-  const body = await context.req.json().catch(() => null);
+  const body = await readJsonObject(context.req);
   if (body?.expectedUserId !== principal.userId) return context.json({ error: "identity_changed" }, 409);
   const now = Date.now();
   await context.env.DB.prepare(`INSERT INTO lifecycle_reauthentication
@@ -62,7 +63,7 @@ lifecycleRoutes.post("/user/lifecycle/reauthenticate", async (context) => {
 lifecycleRoutes.post("/user/lifecycle/delete", async (context) => {
   const session = await readContextSession(context);
   if (!session) return context.json({ error: "unauthorized" }, 401);
-  const confirmation = await context.req.json().catch(() => null);
+  const confirmation = await readJsonObject(context.req);
   if (confirmation?.expectedUserId !== session.user.id) return context.json({ error: "identity_changed" }, 409);
   if (confirmation?.confirm !== true) return context.json({ error: "confirmation_required" }, 400);
   const now = Date.now();
@@ -83,7 +84,7 @@ lifecycleRoutes.post("/user/lifecycle/delete", async (context) => {
 lifecycleRoutes.post("/user/lifecycle/restore", async (context) => {
   const session = await readContextSession(context);
   if (!session) return context.json({ error: "unauthorized" }, 401);
-  const body = await context.req.json().catch(() => null);
+  const body = await readJsonObject(context.req);
   if (body?.confirm !== true || typeof body.deletionId !== "string") return context.json({ error: "confirmation_required" }, 400);
   const now = Date.now();
   const restored = await context.env.DB.prepare(`DELETE FROM user_lifecycle WHERE user_id = ? AND deletion_id = ?

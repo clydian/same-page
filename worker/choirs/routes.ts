@@ -15,6 +15,7 @@ import {
   resolveContextPrincipal,
 } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
+import { readJsonObject } from "../json-object";
 import { measureServerTiming } from "../performance/server-timing";
 import {
   createGuestSessionToken,
@@ -63,7 +64,7 @@ choirRoutes.post("/guest/session", async (context) => {
 choirRoutes.post("/guest/install-handoff", async (context) => {
   context.header("Cache-Control", "no-store");
   const principal = await resolveContextGuestPrincipal(context);
-  const body = await context.req.json<{ choirId?: string }>().catch(() => null);
+  const body = await readJsonObject(context.req);
   if (!principal || body?.choirId !== principal.choirId) return context.json({ error: "unauthorized" }, 401);
   const claims = await verifyGuestSessionToken(getCookie(context, GUEST_SESSION_COOKIE) ?? "", context.env.INVITE_SECRET);
   if (!claims) return context.json({ error: "unauthorized" }, 401);
@@ -72,7 +73,7 @@ choirRoutes.post("/guest/install-handoff", async (context) => {
 
 choirRoutes.post("/guest/install-handoff/redeem", async (context) => {
   context.header("Cache-Control", "no-store");
-  const body = await context.req.json<{ token?: unknown }>().catch(() => null);
+  const body = await readJsonObject(context.req);
   const claims = typeof body?.token === "string" ? await verifyInstallHandoff(body.token, context.env.INVITE_SECRET) : null;
   if (!claims) return context.json({ error: "expired" }, 401);
   const choir = await readGuestChoir(context.env.DB, claims);
@@ -262,7 +263,7 @@ choirRoutes.put("/choirs/:choirId/join-code", async (context) => {
   const { DB: db } = context.env;
   const choirId = context.req.param("choirId");
   const actor = await requireOperation(db, await resolveContextPrincipal(context), choirId, "manageInvites");
-  const body = await context.req.json().catch(() => null);
+  const body = await readJsonObject(context.req);
   const parsed = joinCodeSchema.safeParse(body?.joinCode);
   if (!parsed.success) return context.json({ error: "invalid_join_code" }, 400);
   const hash = await hashJoinCode(parsed.data, context.env.INVITE_SECRET);
