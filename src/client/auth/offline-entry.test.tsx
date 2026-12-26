@@ -82,7 +82,7 @@ it.each(["valid", "corrupt"] as const)("keeps the directory entry unopenable unt
   try {
     const name = await screen.findByText(/^a$/, { selector: ".file-row__name" });
     await waitFor(() => expect(read).toHaveBeenCalled());
-    expect(name.closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+    expect(name.closest("button")).toHaveAttribute("title", "正在确认打开方式");
     expect(screen.queryByRole("link", { name: /^a$/ })).not.toBeInTheDocument();
     await act(async () => { release(); await gate; });
     if (kind === "valid") {
@@ -128,13 +128,21 @@ it("retains navigation metadata across a cold start without claiming cloud files
   await waitFor(() => expect(screen.getByRole("button", { name: "上传 PDF" })).toBeEnabled());
   view.unmount();
   clearDriveLibraryCache();
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
   authClient.$store.atoms.session.set({ ...authClient.$store.atoms.session.get(), data: null, isPending: true });
   open("/choirs/drive");
   await screen.findByText("cloud");
   expect(screen.queryByRole("link", { name: /^cloud$/ })).not.toBeInTheDocument();
   expect(screen.queryByText("需联网打开")).not.toBeInTheDocument();
-  expect(screen.getByText("cloud").closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+  const blocked = await screen.findByTitle("此设备没有可用的离线副本");
+  fireEvent.click(blocked);
+  const hint = "当前离线，请联网后再下载乐谱。";
+  expect(await screen.findByText(hint)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "关闭操作提示" }));
+  await waitFor(() => expect(screen.queryByText(hint)).not.toBeInTheDocument());
+  fireEvent.click(await screen.findByRole("button", { name: /离线副本：cloud.*尚未保存供离线使用/ }));
+  expect(await screen.findByText(hint)).toBeVisible();
   expect(screen.queryByRole("link", { name: /^a$/ })).not.toBeInTheDocument();
   expect(await localDatabase.offlineScores.get("a")).toBeDefined();
 });

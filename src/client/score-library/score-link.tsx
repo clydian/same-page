@@ -3,14 +3,14 @@ import { loadReaderPage } from "../reader/reader-runtime";
 import { readerHref } from "../reader/reader-entry";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, type ReactNode, type MouseEvent } from "react";
-import { FileOpenLink, type OpenFileMenu } from "./file-open-link";
+import { FileOpenButton, FileOpenLink, type OpenFileMenu } from "./file-open-link";
 import { useOfflineScore } from "../offline/use-offline-score";
 import { experienceOwnerKey, authenticatedLocalOwnerKey, createLocalWorkspace, currentLocalOwnerKey } from "../platform/local-workspace";
 
-export function ScoreLink({ userId, choirId, scoreId, local, experience = false, explainUnavailable = true, label, description, children, onOpen, onClick, onLongPress }: {
+export function ScoreLink({ userId, choirId, scoreId, local, experience = false, onUnavailable, label, description, children, onOpen, onClick, onLongPress }: {
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   onLongPress?: OpenFileMenu;
-  explainUnavailable?: boolean; label: string; description: string; experience?: boolean; userId?: string; choirId: string; scoreId: string; local: boolean; children: ReactNode; onOpen: () => void;
+  onUnavailable?: (reason?: string) => void; label: string; description: string; experience?: boolean; userId?: string; choirId: string; scoreId: string; local: boolean; children: ReactNode; onOpen: () => void;
 }) {
   const t = useMessages("library");
   const guestOwner = useLiveQuery(async () => {
@@ -26,8 +26,13 @@ export function ScoreLink({ userId, choirId, scoreId, local, experience = false,
   const unavailable = local && !ready
     ? inspected ? offline?.readFailed ? t("scoreLinkLocalCopyCannotVerified") : t("localLibraryNoOfflineCopyAvailable") : t("scoreLinkConfirmingHowOpen")
     : undefined;
-  return <FileOpenLink aria-label={label} aria-description={unavailable ? `${description}，${unavailable}` : description} className="file-row__open"
-    to={readerHref({ choirId, scoreId, experience })} unavailable={unavailable} onLongPress={onLongPress}
+  if (unavailable) return <FileOpenButton className="file-row__open" aria-label={label} aria-description={unavailable}
+    title={unavailable} onLongPress={onLongPress}
+    onClick={() => onUnavailable?.(!inspected || offline?.readFailed ? unavailable : undefined)}>
+    {children}
+  </FileOpenButton>;
+  return <FileOpenLink aria-label={label} aria-description={description} className="file-row__open"
+    to={readerHref({ choirId, scoreId, experience })} onLongPress={onLongPress}
     onClick={event => {
       // An immediate tap can beat the idle preload. Prepare code in parallel
       // with any file work owned by the caller.
@@ -37,6 +42,6 @@ export function ScoreLink({ userId, choirId, scoreId, local, experience = false,
       onClick?.(event);
       if (!event.defaultPrevented) onOpen();
     }}>
-    {children}{unavailable && explainUnavailable && <span className="file-row__unavailable">{unavailable}</span>}
+    {children}
   </FileOpenLink>;
 }

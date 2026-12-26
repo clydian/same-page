@@ -5,15 +5,14 @@ import "./file-open-link.css";
 type Point = { x: number; y: number };
 export type OpenFileMenu = (point?: Point) => void;
 type Props = Pick<LinkProps, "children" | "className" | "onClick" | "aria-label" | "aria-description" | "target" | "rel"> &
-  ({ to: string; href?: never; unavailable?: string; onLongPress?: OpenFileMenu } | { href: string; to?: never; unavailable?: never; onLongPress?: never });
+  ({ to: string; href?: never; onLongPress?: OpenFileMenu } | { href: string; to?: never; onLongPress?: never });
 type TouchPress = { pointerId: number; started: number; x: number; y: number; contacts: Set<number>; blocked: boolean };
 const MAX_TAP_MS = 500;
 const MAX_TAP_MOVEMENT = 10;
 
-export function FileOpenLink({ className = "", onClick, to, href, unavailable, onLongPress, ...props }: Props) {
-  const { events, withdrawClick } = useFilePress<HTMLAnchorElement>(to ?? href, unavailable, onLongPress);
+export function FileOpenLink({ className = "", onClick, to, href, onLongPress, ...props }: Props) {
+  const { events, withdrawClick } = useFilePress<HTMLAnchorElement>(to ?? href, onLongPress);
   const shared = { ...props, ...events, className: `file-open-link ${className}` };
-  if (unavailable) return <div {...shared} aria-disabled="true" title={unavailable} />;
   const anchor = { ...shared,
     draggable: onLongPress ? false : undefined,
     onDragStart: onLongPress ? (event: React.DragEvent<HTMLAnchorElement>) => event.preventDefault() : undefined,
@@ -25,14 +24,14 @@ export function FileOpenLink({ className = "", onClick, to, href, unavailable, o
   return to !== undefined ? <Link {...anchor} to={to} /> : <a {...anchor} href={href} />;
 }
 
-export function FileOpenButton({ className = "", onClick, onLongPress, ...props }: Pick<ComponentProps<"button">, "className" | "onClick" | "children"> & { onLongPress?: OpenFileMenu }) {
-  const { events, withdrawClick } = useFilePress<HTMLButtonElement>(undefined, undefined, onLongPress);
+export function FileOpenButton({ className = "", onClick, onLongPress, ...props }: Pick<ComponentProps<"button">, "className" | "onClick" | "children" | "aria-label" | "aria-description" | "title"> & { onLongPress?: OpenFileMenu }) {
+  const { events, withdrawClick } = useFilePress<HTMLButtonElement>(undefined, onLongPress);
   return <button {...props} {...events} type="button" className={`file-open-link ${className}`} onClick={event => {
     if (!withdrawClick(event)) onClick?.(event);
   }} />;
 }
 
-function useFilePress<T extends HTMLElement>(destination?: string, unavailable?: string, openMenu?: OpenFileMenu) {
+function useFilePress<T extends HTMLElement>(destination?: string, openMenu?: OpenFileMenu) {
   const target = useRef<HTMLElement>(null);
   const setTarget = useCallback((node: HTMLElement | null) => { target.current = node; }, []);
   const press = useRef<TouchPress | null>(null);
@@ -42,7 +41,7 @@ function useFilePress<T extends HTMLElement>(destination?: string, unavailable?:
     if (press.current) press.current.blocked = true;
     target.current?.removeAttribute("data-touch-active");
     return () => cancelHold.current?.();
-  }, [destination, unavailable, openMenu]);
+  }, [destination, openMenu]);
   const clear = () => {
     cancelHold.current?.();
     press.current = null;
