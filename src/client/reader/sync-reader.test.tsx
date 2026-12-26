@@ -153,3 +153,17 @@ it("requires a verified preview response to reopen in the experience workspace b
     view.unmount();
   } finally { unsubscribe(); }
 });
+
+it("distinguishes a confirmed account change from an ordinary 409 without invalidating the score", async () => {
+  const states: string[] = [];
+  const unsubscribe = subscribeReaderSync(workspace, result => { states.push(result.state); });
+  const read = () => syncReader(workspace, { passive: true, push: false });
+  try {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "identity_changed" }, { status: 409 }));
+    await expect(read()).rejects.toThrow("local_workspace_owner_changed");
+    expect(states).toEqual([]);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "other_conflict" }, { status: 409 }));
+    await expect(read()).rejects.toThrow("reader_sync_failed");
+    expect(states).toEqual(["service-unavailable"]);
+  } finally { unsubscribe(); }
+});

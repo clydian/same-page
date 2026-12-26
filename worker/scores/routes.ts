@@ -192,6 +192,10 @@ scoreRoutes.get("/choirs/:choirId/scores/:scoreId/sync", async (context) => {
   if (!parsed.success) return context.json({ error: "invalid_sync_query" }, 400);
   const { principal, access } = await resolveContextChoirReadAccess(context, choirId);
   if (!principal) return context.json({ error: "forbidden" }, 403);
+  const expectedOwner = context.req.header("X-Same-Page-Owner-User-Id");
+  if (expectedOwner && (principal.kind !== "user" || principal.userId !== expectedOwner)) {
+    return context.json({ error: "identity_changed" }, 409);
+  }
   const row = await measureServerTiming(context, "d1", () =>
     context.env.DB.prepare(
       `SELECT ${scoreSummaryColumns}, ${scoreAttachmentProjection(context)},

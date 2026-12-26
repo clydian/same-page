@@ -242,9 +242,9 @@ export class ReaderSession {
   private async confirmCloud() {
     try { await syncReader(this.workspace, { push: false, signal: AbortSignal.any([this.abort.signal, this.layerAbort.signal]) }); }
     catch (error) {
-      if (this.disposed || this.layerAbort.signal.aborted || this.state.experienceRequired || this.state.cloudState !== "checking") return;
+      if (error instanceof LocalWorkspaceOwnerChangedError || this.disposed || this.layerAbort.signal.aborted || this.state.experienceRequired || this.state.cloudState !== "checking") return;
       await this.applyCloud({ state: error instanceof ReaderSyncError
-        ? error.status === 401 || error.status === 403 ? "permission-denied" : error.status >= 500 ? "service-unavailable" : "missing"
+        ? error.state
         : error instanceof DiagnosticResponseError ? "service-unavailable" : "network-unavailable" });
     }
   }

@@ -1,3 +1,4 @@
+export { NoteEvents } from "./annotations/live";
 import { appTransition, website } from "./website";
 import { publicIntroPath } from "../src/shared/public-intro-paths";
 import { servePublicIntro } from "./public-intro";

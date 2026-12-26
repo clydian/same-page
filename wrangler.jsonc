@@ -75,6 +75,7 @@
       "0 * * * *", "* * * * *"
     ]
   },
+  "durable_objects": { "bindings": [{ "name": "NOTE_EVENTS", "class_name": "NoteEvents" }] },
   "migrations": [
     {
       "tag": "pdf-renderer-v1",
@@ -87,6 +88,7 @@
       "deleted_classes": [
         "PdfRenderer"
       ]
-    }
+    },
+    { "tag": "note-events-v1", "new_sqlite_classes": ["NoteEvents"] }
   ]
 }

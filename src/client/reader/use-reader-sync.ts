@@ -1,3 +1,4 @@
+import { watchNotes } from "./live-notes";
 import { useAppLocale } from "../../i18n";
 import type { AnnotationConflictRecord } from "../platform/local-database";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -30,6 +31,10 @@ export function useReaderSync(workspace: LocalWorkspace | null, access: ReaderSy
     return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
   }, []);
   const { authenticatedUserId, sessionId, trashed, confirmIdentity } = access;
+  useEffect(() => {
+    if (workspace && authenticatedUserId && sessionId && workspace.ownerKey === `user:${authenticatedUserId}` &&
+        online && !trashed && typeof WebSocket !== "undefined") return watchNotes(workspace, sessionId, confirmIdentity);
+  }, [workspace, authenticatedUserId, sessionId, online, trashed, confirmIdentity]);
   const actions = useMemo(() => workspace ? new ReaderAnnotationActions(workspace, {
     authenticated: Boolean(authenticatedUserId && sessionId), online, trashed, confirmIdentity,
   }) : null, [workspace, authenticatedUserId, sessionId, online, trashed, confirmIdentity]);

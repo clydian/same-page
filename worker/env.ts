@@ -1,4 +1,5 @@
 export interface Env {
+  NOTE_EVENTS?: DurableObjectNamespace<import("./annotations/live").NoteEvents>;
   ASSISTANT_QUALITY?: R2Bucket;
   ASSISTANT_QUALITY_USER?: string;
   ASSISTANT_GEMMA?: string;
@@ -46,6 +47,7 @@ export interface Env {
 export interface AppEnvironment {
   Bindings: Env;
   Variables: {
+    verifiedSessionId?: string;
     serverTiming?: import("./performance/server-timing").RequestServerTiming;
   };
 }

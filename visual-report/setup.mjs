@@ -7,6 +7,9 @@ let server;
 async function visualWorker({ configPath }) {
   const config = JSON.parse(await readFile(configPath, "utf8"));
   config.main = fileURLToPath(new URL("./worker.mjs", import.meta.url));
+  // The stateless visual entry does not export the production DO classes.
+  delete config.durable_objects;
+  delete config.migrations;
   await writeFile(configPath, JSON.stringify(config));
 }
 

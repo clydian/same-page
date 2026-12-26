@@ -5,7 +5,7 @@ import { createAuth } from "../auth/create-auth";
 import { getSessionCookie } from "better-auth/cookies";
 import { cookieAttributes, createEntryCredential, credentialSeconds, ENTRY_COOKIE, entryRequest, FLOW_COOKIE } from "./credential";
 
-const allowedHeaders = new Set(["content-type", "range", "if-range", "if-none-match", "x-same-page-attachments", "x-assistant-feedback", "x-same-page-owner-user-id", "x-same-page-session", "x-same-page-visit"]);
+const allowedHeaders = new Set(["content-type", "range", "if-range", "if-none-match", "x-same-page-attachments", "x-same-page-passive", "x-assistant-feedback", "x-same-page-owner-user-id", "x-same-page-session", "x-same-page-visit"]);
 const methods = "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS";
 
 export async function connectionBoundary(request: Request, env: Env, ctx: WaitUntilContext | undefined, dispatch: (request: Request, env: Env) => Promise<Response>) {
@@ -62,6 +62,7 @@ export async function connectionBoundary(request: Request, env: Env, ctx: WaitUn
       return Response.json({ error: "entry_identity_conflict" }, { status: 409, headers });
     }
     let response = await dispatch(adapted, routedEnv);
+    if (response.webSocket) return response;
     // Better Auth's public JSON includes its raw session token. New entry
     // clients use HttpOnly cookies exclusively; keep that token server-side.
     if (effective.pathname.startsWith("/api/auth/") && response.ok && response.headers.get("content-type")?.includes("application/json")) {
