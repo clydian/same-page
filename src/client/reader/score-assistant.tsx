@@ -427,10 +427,11 @@ export default function ScoreAssistant(
     };
     moving.current = true;
     if (!retained) update(turn);
-    stream("");
+    // Keep the visible text and exit snapshot until the retry supplies its own text.
+    receivedText.current = previous?.partial ?? "";
+    stream(receivedText.current);
     if (!previous) edit("");
     if (turn.attached) setTemporary(true);
-    receivedText.current = previous?.partial ?? "";
     let received = "";
     let frame = 0;
     setPending(true);

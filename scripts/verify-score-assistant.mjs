@@ -27,6 +27,8 @@ try {
   await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   const path = "/choirs/" + choirId + "/scores/" + scoreId;
   const sent = [];
+  const resumeRetry = Promise.withResolvers();
+  let interrupted = false;
   let attempts = 0;
   let revoked = false;
   let changeDuringSend = false;
@@ -40,6 +42,14 @@ try {
       return route.fulfill({ status: 403, json: { category: "contextChanged" } });
     }
     sent.push(body);
+    if (body.question === "如何起拍" && !interrupted) {
+      interrupted = true;
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: 'data: {"type":"text-delta","id":"1","delta":"先看预备拍"}\n\n',
+      });
+    }
+    if (body.question === "如何起拍") await resumeRetry.promise;
     if (body.question === "新草稿" && ++attempts !== 2)
       return route.fulfill({
         json: {
@@ -212,13 +222,20 @@ try {
   await expect(retry).toHaveCount(0);
   await expect(dialog.getByLabel("想追问什么")).toHaveCount(1);
   await expect(input).toHaveValue("如何起拍");
+  await input.press("Enter");
+  await retry.click();
+  await expect.poll(() => sent.length).toBe(7);
+  // The pending text also feeds the snapshot when leaving the reader.
+  await expect(dialog.getByText("先看预备拍")).toBeVisible();
+  resumeRetry.resolve();
+  await expect(dialog.getByText("回答超时")).toBeVisible();
   await input.fill("取消授权");
   revoked = true;
   await input.press("Enter");
   await expect(dialog.getByText("无法访问此谱版或附件。")).toBeVisible();
   await expect(input).toHaveCount(0);
   await expect(image).toHaveCount(0);
-  assert.equal(sent.length, 5);
+  assert.equal(sent.length, 7);
   console.log(
     "Verified keyboard crop, original-image retry, draft preservation, Markdown recovery and denied access.",
   );
