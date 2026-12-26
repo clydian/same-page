@@ -1,0 +1,329 @@
+{
+  "before": {
+    "WKnext": {
+      "x": 848,
+      "rgb": [
+        229,
+        229,
+        229
+      ],
+      "dark_pixels": 2160,
+      "minimum": 229,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "WKprev": {
+      "x": 771,
+      "rgb": [
+        229,
+        229,
+        229
+      ],
+      "dark_pixels": 2160,
+      "minimum": 229,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "CRnext": {
+      "x": 848,
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "dark_pixels": 0,
+      "minimum": 255,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "CRprev": {
+      "x": 771,
+      "rgb": [
+        224,
+        224,
+        224
+      ],
+      "dark_pixels": 2160,
+      "minimum": 224,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "idleLayers": [
+      {
+        "name": "#document",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "root": true
+        }
+      },
+      {
+        "name": "<div class=\"reader-stage\"",
+        "memory": 0,
+        "width": 810,
+        "reason": {
+          "clipsCompositingDescendants": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__pager-track\" data-page-turn-phase=\"idle\" data-page-turn-progress=\"0",
+        "memory": 0,
+        "width": 2430,
+        "reason": {
+          "transform3D": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__content page-reader__paper\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "transformWithCompositedDescendants": true
+        }
+      },
+      {
+        "name": "<canvas aria-hidden=\"true\" width=\"1620\" height=\"2160\" data-pdf-canvas-active=\"\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "canvas": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__content page-reader__paper\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "transformWithCompositedDescendants": true
+        }
+      },
+      {
+        "name": "<canvas aria-hidden=\"true\" width=\"1620\" height=\"2160\" data-pdf-canvas-active=\"\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "canvas": true
+        }
+      },
+      {
+        "name": "<div class=\"annotation-overlay\" tabindex=\"-1\" data-pencil-entry=\"true\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "overlap": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__content page-reader__paper\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "transformWithCompositedDescendants": true
+        }
+      },
+      {
+        "name": "<canvas aria-hidden=\"true\" width=\"1620\" height=\"2160\" data-pdf-canvas-active=\"\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "canvas": true
+        }
+      }
+    ],
+    "liveMin": {
+      "next0.png": 251,
+      "next1.png": 254,
+      "next2.png": 250,
+      "prev0.png": 255,
+      "prev1.png": 250,
+      "prev2.png": 249
+    },
+    "darkPaperEdge": [
+      26,
+      26,
+      108,
+      26,
+      26
+    ]
+  },
+  "after": {
+    "WKnext": {
+      "x": 848,
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "dark_pixels": 0,
+      "minimum": 255,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "WKprev": {
+      "x": 771,
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "dark_pixels": 0,
+      "minimum": 255,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "CRnext": {
+      "x": 848,
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "dark_pixels": 0,
+      "minimum": 255,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "CRprev": {
+      "x": 771,
+      "rgb": [
+        255,
+        255,
+        255
+      ],
+      "dark_pixels": 0,
+      "minimum": 255,
+      "shape": [
+        2160,
+        1620,
+        3
+      ]
+    },
+    "idleLayers": [
+      {
+        "name": "#document",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "root": true
+        }
+      },
+      {
+        "name": "<div class=\"reader-stage\"",
+        "memory": 0,
+        "width": 810,
+        "reason": {
+          "clipsCompositingDescendants": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__pager-track\" data-page-turn-phase=\"idle\" data-page-turn-progress=\"0",
+        "memory": 0,
+        "width": 810,
+        "reason": {
+          "transform3D": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__sheet\" data-page-number=\"1\" aria-hidden=\"true\" inert=\"\"",
+        "memory": 3507840,
+        "width": 812,
+        "reason": {
+          "transform3D": true
+        }
+      },
+      {
+        "name": "<canvas aria-hidden=\"true\" width=\"1620\" height=\"2160\" data-pdf-canvas-active=\"\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "canvas": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__sheet\" data-page-number=\"2\"",
+        "memory": 0,
+        "width": 810,
+        "reason": {
+          "overlap": true
+        }
+      },
+      {
+        "name": "<div class=\"page-reader__content page-reader__paper\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "overlap": true
+        }
+      },
+      {
+        "name": "<canvas aria-hidden=\"true\" width=\"1620\" height=\"2160\" data-pdf-canvas-active=\"\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "canvas": true
+        }
+      },
+      {
+        "name": "<div class=\"annotation-overlay\" tabindex=\"-1\" data-pencil-entry=\"true\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "overlap": true
+        }
+      },
+      {
+        "name": "<div aria-hidden=\"true\" inert=\"\" class=\"page-reader__sheet\" data-page-number=\"3\"",
+        "memory": 3507840,
+        "width": 812,
+        "reason": {
+          "transform3D": true,
+          "stacking": true
+        }
+      },
+      {
+        "name": "<canvas aria-hidden=\"true\" width=\"1620\" height=\"2160\" data-pdf-canvas-active=\"\"",
+        "memory": 3499200,
+        "width": 810,
+        "reason": {
+          "canvas": true
+        }
+      }
+    ],
+    "liveMin": {
+      "next0.png": 255,
+      "next1.png": 255,
+      "next2.png": 255,
+      "prev0.png": 255,
+      "prev1.png": 255,
+      "prev2.png": 255
+    },
+    "darkPaperEdge": [
+      26,
+      26,
+      134,
+      26,
+      26
+    ]
+  }
+}
