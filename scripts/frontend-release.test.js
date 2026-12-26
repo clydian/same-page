@@ -56,7 +56,7 @@ it('requires a two-engine matrix tied to these exact two sealed artifact probes'
  const expected={stable:'a'.repeat(40),candidate:'b'.repeat(40),stableProbe:'c'.repeat(64),candidateProbe:'d'.repeat(64)};
  const good={version:1,passed:true,engines:['chromium','webkit'],...expected};
  expect(()=>verifyCompatibilityReport(good,expected)).not.toThrow();
- for(const patch of [{passed:false},{stable:'other'},{candidateProbe:'other'},{engines:['chromium']}]) expect(()=>verifyCompatibilityReport({...good,...patch},expected)).toThrow();
+ for(const patch of [{passed:false},{stable:'other'},{candidate:'other'},{stableProbe:'other'},{candidateProbe:'other'},{engines:['chromium']}]) expect(()=>verifyCompatibilityReport({...good,...patch},expected)).toThrow();
 });
 
 const privateBucket = () => ({
@@ -133,12 +133,12 @@ it('rechecks backend identity and every sealed resource after a transient downlo
  const {createHash} = await import('node:crypto');
  const sha = 'a'.repeat(40), calls = [];
  const bytes = 'sealed candidate bytes';
- const files = {'assets/example.js': {sha256:createHash('sha256').update(bytes).digest('hex')}};
+ const files = {'assets/example.js': {contentType:'text/javascript',sha256:createHash('sha256').update(bytes).digest('hex')}};
  await verifyOnlineFrontend({origin:'https://example.test',sha,files,fetchImpl:async url => {
   calls.push(url.pathname);
   if (url.pathname === '/api/health') return Response.json({buildId:sha});
   if (calls.length === 2) throw new DOMException('private response', 'TimeoutError');
-  return new Response(bytes, {headers:{'cache-control':'max-age=31536000,immutable'}});
+  return new Response(bytes, {headers:{'x-same-page-frontend':sha,'content-type':'text/javascript','cache-control':'max-age=31536000,immutable'}});
  }});
  expect(calls).toEqual(['/api/health',`/_releases/${sha}/assets/example.js`,`/_releases/${sha}/assets/example.js`]);
  let downloads = 0;
@@ -153,7 +153,7 @@ it('waits three seconds for an old backend to become the expected build before d
  const {verifyOnlineFrontend} = await import('./frontend-release.mjs');
  const {createHash} = await import('node:crypto');
  const sha = 'a'.repeat(40), bytes = 'sealed candidate bytes', calls = [];
- const files = {'assets/example.js': {sha256:createHash('sha256').update(bytes).digest('hex')}};
+ const files = {'assets/example.js': {contentType:'text/javascript',sha256:createHash('sha256').update(bytes).digest('hex')}};
  let healthReads = 0;
  vi.useFakeTimers();
  try {
@@ -161,7 +161,7 @@ it('waits three seconds for an old backend to become the expected build before d
    sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),fetchImpl:async url => {
    calls.push(url.pathname);
    if (url.pathname === '/api/health') return Response.json({buildId:++healthReads === 1 ? 'b'.repeat(40) : sha});
-   return new Response(bytes, {headers:{'cache-control':'max-age=31536000,immutable'}});
+   return new Response(bytes, {headers:{'x-same-page-frontend':sha,'content-type':'text/javascript','cache-control':'max-age=31536000,immutable'}});
   }});
   await vi.advanceTimersByTimeAsync(2_999);
   expect(calls).toEqual(['/api/health']);

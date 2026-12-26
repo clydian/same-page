@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readReleaseObject, releaseOperation, releaseRequest } from './release-request.mjs';
 import { forEachReleaseFile } from './release-files.mjs';
-import { immutableScriptCache, isReleaseScriptPath } from './deployment-identity.mjs';
+import { immutableScriptCache } from './deployment-identity.mjs';
 import { verifyRelease } from './release-artifact.mjs';
 import { assertStorageCompatibility } from './release-contract.mjs';
 const hash = data => createHash('sha256').update(data instanceof ArrayBuffer ? new Uint8Array(data) : data).digest('hex');
@@ -82,7 +82,7 @@ export async function uploadFrontend({bucket,cwd,manifest,contract}) {
       assert.equal(source.notices, stem + '-LICENSE.header.txt');
     }
     await ensureSource(bucket, shared, body, entry);
-  });
+  }, 8);
   await immutablePut(bucket,base+'storage.json',JSON.stringify(contract));
   const probe=await readFile(path.join(cwd,'dist/release-storage-probe.js'));assert.equal(hash(probe),manifest.probeDigest);
   await immutablePut(bucket,base+'storage-probe.js',probe);
@@ -148,18 +148,29 @@ export async function verifyOnlineFrontend({origin,sha,files,fetchImpl=fetch,sle
     }
   }, { timeoutMs: 60_000 });
   await forEachReleaseFile(Object.entries(files), async ([file,entry]) => {
-    const {bytes, cacheControl} = await releaseRequest(`Candidate resource ${file}`, new URL(`/_releases/${sha}/${file}`,origin), {
+    const {bytes, headers} = await releaseRequest(`Candidate resource ${file}`, new URL(`/_releases/${sha}/${file}`,origin), {
       init: {redirect:'error'}, retryRead: true, fetchImpl,
       read: async response => {
         assert.equal(response.status,200);
-        return {bytes: await response.arrayBuffer(), cacheControl: response.headers.get('cache-control')};
+        return {bytes: await response.arrayBuffer(), headers: response.headers};
       },
     });
     assert.equal(hash(new Uint8Array(bytes)),entry.sha256, `candidate resource hash mismatch: ${file}`);
-    if (isReleaseScriptPath('/' + file)) {
-      assert.match(cacheControl ?? '', immutableScriptCache, `hashed script must be immutable: ${file}`);
+    assert.equal(headers.get('x-same-page-frontend'), sha, `wrong frontend: ${file}`);
+    assert.equal(headers.get('content-type')?.split(';')[0].trim().toLowerCase(), entry.contentType.split(';')[0], `wrong MIME: ${file}`);
+    const cache = headers.get('cache-control') ?? '';
+    if (file === 'index.html') {
+      const { defaultAppShellPermissions } = await import('../src/shared/app-shell-permissions.ts');
+      assert.equal(headers.get('permissions-policy'), defaultAppShellPermissions);
+      assert.equal(headers.get('content-location'), `/_releases/${sha}/index.html`);
     }
-  });
+    if (file === 'sw.js') {
+      assert.match(cache, /no-store/);
+      assert.equal(headers.get('service-worker-allowed'), files['app-scope.json'] ? '/app/' : '/');
+    } else {
+      assert.match(cache, immutableScriptCache, `resource must be immutable: ${file}`);
+    }
+  }, 8);
 }
 export async function openFrontendReleaseBucket({ account, token }) {
   assert.match(account ?? '', /^[a-f0-9]{32}$/);
@@ -283,6 +294,9 @@ async function main() {
   }
   const pointer=(await query('SELECT stable,beta,revision FROM release_channels WHERE id=1')).results[0];
   assert.ok(pointer,'Stable and Beta must already be initialized');
+  if (process.env.GITHUB_ACTIONS && ['upload', 'admit'].includes(action)) {
+    assert.equal(pointer.beta, process.env.VERIFIED_BETA, 'Beta changed after coverage check');
+  }
   const bucket = await openFrontendReleaseBucket({ account, token });
   if (action === 'restore-alphatab') {
     try {
@@ -307,11 +321,14 @@ async function main() {
   assert.equal(hash(priorBytes),stableManifest.storageDigest,'stable storage contract was modified');
   assertStorageCompatibility(JSON.parse(new TextDecoder().decode(priorBytes)),contract);
   if(action==='upload') {
-    const {verifyArtifactStorage}=await import('./verify-release-storage.mjs');
-    const candidateProbe=await readFile('dist/release-storage-probe.js');
-    const report=await verifyArtifactStorage({
-      stable:{id:pointer.stable,bytes:stableProbe,digest:stableManifest.probeDigest},
-      candidate:{id:sha,bytes:candidateProbe,digest:manifest.probeDigest},
+    // Only the successful platform job in this run supplies this output.
+    // A promotion during CI requires fresh verification outside the lock.
+    const { report, stableStorage, candidateStorage } = JSON.parse(process.env.STORAGE_PROOF);
+    assert.equal(stableStorage, stableManifest.storageDigest, 'Stable storage changed, rerun CI');
+    assert.equal(candidateStorage, manifest.storageDigest, 'Candidate storage changed');
+    verifyCompatibilityReport(report, {
+      stable: pointer.stable, candidate: sha,
+      stableProbe: stableManifest.probeDigest, candidateProbe: manifest.probeDigest,
     });
     const digest=await uploadFrontend({bucket,cwd:process.cwd(),manifest,contract});
     await query('INSERT INTO frontend_releases(build_id,manifest_digest,contract,published_at,ready) VALUES(?,?,?,?,0) ON CONFLICT(build_id) DO NOTHING',[sha,digest,contract.contract,Date.now()]);
