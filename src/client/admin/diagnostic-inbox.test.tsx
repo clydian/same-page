@@ -38,3 +38,16 @@ it("requires deletion confirmation, deletes once, and returns to the filtered li
   await waitFor(() => expect(adminFetch).toHaveBeenCalledWith(`/reports/${id}`, expect.objectContaining({ method: "DELETE" })));
   expect(adminFetch).toHaveBeenLastCalledWith("/reports?status=new", expect.anything());
 });
+it("shows the latest merged failure first without reordering the submitted records", async () => {
+  const request = { id, time: 2, operation: "auth", stage: "request", category: "internal", count: 1, retryable: true, requestId: null, serverBuild: null };
+  const storage = { ...request, id: crypto.randomUUID(), time: 3, count: 2, operation: "storage", stage: "decode", step: "offline-file", errorType: "NotReadableError" };
+  const earlier = { ...request, id: crypto.randomUUID(), time: 1, operation: "drive" };
+  const report = { ...detail.report, records: [storage, earlier, request] };
+  vi.mocked(adminFetch).mockResolvedValueOnce(Response.json({ ...detail, report }));
+  open(`/admin/reports/${id}`);
+  const rows = await screen.findAllByRole("listitem");
+  expect(rows[0]).toHaveTextContent("storage / decode / offline-file · 2 次");
+  expect(rows[0]).toHaveTextContent("NotReadableError");
+  expect(rows[1]).toHaveTextContent("auth / request");
+  expect(JSON.parse(document.querySelector("pre")!.textContent!).records).toEqual(report.records);
+});

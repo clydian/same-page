@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyRelease } from './release-artifact.mjs';
@@ -42,7 +42,7 @@ export async function readStableStorageProbe({ reviewed, fetchImpl = fetch }) {
   assert.equal(digest(baseline.storage), baseline.storageDigest, 'stable storage digest mismatch');
   const storage = JSON.parse(baseline.storage);
   assertStorageCompatibility(reviewed.storage, storage);
-  return { storage, id: baseline.buildId, bytes: Buffer.from(baseline.probe), digest: baseline.probeDigest, source: 'current-stable' };
+  return { storage, storageDigest: baseline.storageDigest, id: baseline.buildId, bytes: Buffer.from(baseline.probe), digest: baseline.probeDigest, source: 'current-stable' };
 }
 
 export async function verifyBuiltStorage({ cwd = process.cwd(), sha, fetchImpl = fetch }) {
@@ -60,11 +60,13 @@ export async function verifyBuiltStorage({ cwd = process.cwd(), sha, fetchImpl =
   const output = path.join(cwd, 'artifacts/verification/release-storage');
   await mkdir(output, { recursive: true });
   await writeFile(path.join(output, 'reviewed-baseline.json'), JSON.stringify({ ...report, baselineSource: stable.source }, null, 2));
-  return report;
+  return { report, stableStorage: stable.storageDigest, candidateStorage: manifest.files["dist/release-storage.json"] };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [sha] = process.argv.slice(2);
   assert.ok(sha, 'usage: verify-built-storage.mjs SHA');
-  console.log(JSON.stringify(await verifyBuiltStorage({ sha })));
+  const proof = JSON.stringify(await verifyBuiltStorage({ sha }));
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `proof=${proof}\n`);
+  console.log(proof);
 }

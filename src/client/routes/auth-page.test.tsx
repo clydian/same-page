@@ -695,7 +695,7 @@ describe("AuthPage", () => {
         "/api/choirs/join-current-guest",
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ displayName: "小花" }),
+          body: JSON.stringify({ displayName: "小花", choirId: "choir-1" }),
         }),
       );
     });

@@ -13,6 +13,7 @@ test(`real Worker attachments: save, recover, preview and restore (chromium)`, {
   const account = fixture.accounts[0];
   assert.equal((await context.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: account.email, password: account.password } })).status(), 200);
   const page = await context.newPage();
+  await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
   page.on("dialog", dialog => dialog.accept());
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   const url = `${fixture.origin}/choirs/${fixture.choirId}`;
@@ -53,6 +54,14 @@ test(`real Worker attachments: save, recover, preview and restore (chromium)`, {
   const secondReference = page.getByRole("link", { name: "另一首的参考", exact: true });
   await expect(secondReference.getByText("example.org", { exact: true })).toBeVisible();
   await expect(secondReference).toHaveAttribute("href", "https://example.org/second");
+
+  await page.getByRole("link", { name: "本地链路测试", exact: true }).click();
+  await page.locator("[data-pdf-canvas-active]").first().waitFor();
+  await page.locator(".page-reader__viewport").click();
+  await page.getByRole("button", { name: "返回云盘", exact: true }).click();
+  await expect(page.getByRole("button", { name: "排练笔记.md", exact: true })).toBeVisible();
+  await expect(secondReference).toBeVisible();
+
   await scoreAttachments.click();
   await expect(page.getByRole("button", { name: "排练笔记.md", exact: true })).toHaveCount(0);
   await expect(scoreAttachments).toHaveAttribute("aria-expanded", "false");

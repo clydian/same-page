@@ -6,7 +6,7 @@ import { DriveSuggestion } from "../components/drive-suggestion";
 import { useInstall } from "../install/install-context";
 import "./drive-preparation.css";
 
-export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
+export function DrivePreparation({ joinChoirId, onJoin }: { joinChoirId?: string; onJoin?: () => void }) {
   const t = useMessages("library");
   const entry = useMessages("entry");
   const system = useMessages("system");
@@ -28,7 +28,7 @@ export function DrivePreparation({ joinChoirId }: { joinChoirId?: string }) {
     action={<>
       {install?.promptInstall && <Button className="primary-button" onPress={install.promptInstall}>{system("installEntry.install")}</Button>}
       {offerInstall && <Button className="secondary-button" onPress={install.open}>{system("installEntry.how")}</Button>}
-      {joinChoirId && <Link className="primary-button" to={loginHref(`/choirs/${joinChoirId}`)}>{entry("authIdentify")}</Link>}
+      {onJoin ? <Button className="primary-button" onPress={onJoin}>{joinTitle}</Button> : joinChoirId && <Link className="primary-button" to={loginHref(`/choirs/${joinChoirId}`)}>{entry("authIdentify")}</Link>}
     </>}>
     {both ? <ol className="preparation-steps">
       <li><span className="preparation-step-marker" aria-hidden="true">1</span>

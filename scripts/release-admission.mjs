@@ -4,6 +4,9 @@ import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { liveBeta } from "./ci-scope.mjs";
+import { coversBeta } from "./release-coverage.mjs";
+
 function github({ repository, token, fetchImpl = fetch }, endpoint = "deployments") {
   assert.match(repository, /^[\w.-]+\/[\w.-]+$/);
   assert.ok(token, "GitHub token is required");
@@ -17,6 +20,20 @@ function github({ repository, token, fetchImpl = fetch }, endpoint = "deployment
     assert.ok(response.ok, `GitHub release record failed: HTTP ${response.status}`);
     return response.json();
   };
+}
+
+// Only yield to an already verified main push waiting for this same lock.
+// Discovery is optional. A lookup failure cannot authorize skipping a release.
+export async function successor({ cwd, sha, repository, get, beta }) {
+  const { workflow_runs: runs } = await get("actions/workflows/ci.yml/runs?branch=main&event=push&per_page=10");
+  for (const run of runs) {
+    const head = run.head_sha;
+    if (run.event !== "push" || run.head_branch !== "main" || run.head_repository?.full_name !== repository ||
+        run.path !== ".github/workflows/ci.yml" || run.conclusion || head === sha ||
+        !/^[a-f0-9]{40}$/.test(head) || !Number.isSafeInteger(run.id)) continue;
+    if (spawnSync("git", ["merge-base", "--is-ancestor", sha, head], { cwd }).status !== 0) continue;
+    if (await coversBeta({ cwd, get, id: run.id, sha: head, beta, waiting: true })) return head;
+  }
 }
 
 // The caller must hold the same production lock across admission, migration,
@@ -40,6 +57,18 @@ export async function admitRelease({ cwd, sha, runId, ...options }) {
   };
   if (previous !== sha && isAncestor(sha, previous)) return { proceed: false, previous };
   assert.ok(isAncestor(previous, sha), "divergent release history requires a forward recovery commit");
+  if (options.checkCoverage) {
+    const beta = await liveBeta(options.fetchImpl);
+    const get = github(options, "");
+    const covered = await coversBeta({ cwd, get, id: runId, sha, beta });
+    if (options.push) {
+      const newer = await successor({ cwd, sha, repository: options.repository, get, beta })
+        .catch(() => console.warn("Successor evidence unavailable; keeping current candidate"));
+      if (newer) return { proceed: false, previous: newer };
+    }
+    assert.ok(covered, "Incomplete checks against current Beta; revalidate main outside production");
+    appendFileSync(process.env.GITHUB_ENV, `VERIFIED_BETA=${beta}\n`);
+  }
   const record = await api("", {
     ref: sha, environment: "production-release", auto_merge: false, required_contexts: [],
     production_environment: true, description: `Verified source ${sha}`,
@@ -67,7 +96,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const main = await github(options, "git/ref/heads/main")("");
       assert.equal(main.object?.sha, options.sha, "main moved while waiting for production admission");
     }
-    const result = await admitRelease(options);
+    const result = await admitRelease({ ...options, checkCoverage: true, push: process.env.GITHUB_EVENT_NAME === "push" });
     appendFileSync(process.env.GITHUB_OUTPUT, `proceed=${result.proceed}\ndeployment_id=${result.deploymentId ?? ""}\n`);
     console.log(result.proceed ? `Admitted ${options.sha}` : `Skipped ancestor of ${result.previous}`);
     if (result.proceed) await recordReleaseStatus({ ...options, deploymentId: result.deploymentId, state: "in_progress" });

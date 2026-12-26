@@ -23,6 +23,7 @@ type JoinStep = { kind: "invite" } | { kind: "display-name"; choir: ChoirSummary
 // Keep the controller mounted when closed so admission can unregister its
 // dialog before navigating; cancellation still owns pending entry cleanup.
 type JoinDriveProps = {
+  admitted?: { choir: ChoirSummary; onJoined(): void };
   open: boolean; onClose(): void; onBack?(): void; identity: ApplicationIdentity; replaceEntry?: boolean; invitation?: ReturnType<typeof readInviteLink>;
 };
 
@@ -35,7 +36,7 @@ export function JoinDrivePanel(props: Omit<JoinDriveProps, "open" | "onBack"> & 
   return <JoinDriveFlow {...props} open inline />;
 }
 
-function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inline = false, focused = false, replaceEntry = false }: JoinDriveProps & { inline?: boolean; focused?: boolean }) {
+function JoinDriveFlow({ open, onClose, identity, onBack, admitted, invitation = null, inline = false, focused = false, replaceEntry = false }: JoinDriveProps & { inline?: boolean; focused?: boolean }) {
   const t = useMessages("entry");
   const viewportRef = useInputVisibility(inline ? "page" : "overlay");
   const navigate = useNavigate();
@@ -49,7 +50,7 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
   const waitingForIdentity = session.isPending || identityUnavailable || (Boolean(identity.localUserId) && !identity.authenticatedUserId && identity.onlineState !== "signed-out");
   const admissionPaused = waitingForIdentity || Boolean(invitation && location.hash);
   const linkHandled = useRef(false);
-  const [joinStep, setJoinStep] = useState<JoinStep>({ kind: "invite" });
+  const [joinStep, setJoinStep] = useState<JoinStep>(admitted ? { kind: "display-name", choir: admitted.choir } : { kind: "invite" });
   const [joinCode, setJoinCode] = useState(invitation?.code ?? "");
   const [joinCodeComposing, setJoinCodeComposing] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -104,7 +105,7 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
     // Opening and cancelling the picker must not revoke a guest's current
     // drive cookie when no new admission has been attempted.
     const pending = pendingEntryRef.current;
-    if (pending) {
+    if (pending && !admitted) {
       pendingEntryRef.current = null;
       setClearingGuestSession(true);
       void cancelDriveEntry(pending).finally(() => setClearingGuestSession(false));
@@ -200,9 +201,14 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
     setSubmitting(false);
     if (result.kind === "enter") {
       pendingEntryRef.current = null;
+      if (admitted) {
+        onClose();
+        admitted.onJoined();
+        return;
+      }
       finishJoinDialog(); setEntryDestination(`/choirs/${result.choir.id}`);
     } else if (result.kind === "failed") {
-      if (result.restart) setJoinStep({ kind: "invite" });
+      if (result.restart && !admitted) setJoinStep({ kind: "invite" });
       setJoinMessage(result.message);
     }
   };
@@ -284,7 +290,7 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
                       <Button type="submit" isDisabled={submitting || admissionPaused}>
                         {submitting ? t("join.submitting") : t("join.submit")}
                       </Button>
-                      <Button
+                      {!admitted && <Button
                         type="button"
                         className="text-button"
                         isDisabled={submitting || clearingGuestSession}
@@ -296,7 +302,7 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
                         }}
                       >
                         {t("join.return")}
-                      </Button>
+                      </Button>}
                     </Form>
                   </section>
                 )}

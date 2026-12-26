@@ -75,7 +75,7 @@ platform 的合成 PWA 检查保留 `DEBUG=pw:browser` 原生浏览器 stderr �
 根路径的一对用于多窗口交接、旧壳升级、产品介绍离线展示和诊断，带发布通道的一对用于离线播放器升级。每个版本分别生成并校验预缓存、存储契约和探针。平台兼容检查随后读取构建 job 封存的确切生产产物。
 
 日常部署要求 `verify` 成功、本次 main 变更选择发布，并且 repository variable
-`RELEASE_CHANNELS_ENABLED=true`。发布完成状态以 `deploy` 的结论为准。
+`RELEASE_CHANNELS_ENABLED=true`。等待期间可能让位给已验证的后代，实际发布以 Beta 指针和准入步骤为准。详见[累计检查与生产锁](production-release.md#日常发布与恢复)。
 若前一轮发布受阻，后续修复合入后未选择构建，先确认当前 main 尚未发布且没有同版部署在途。
 在 Actions → CI → Run workflow 选择 `main`，勾选“重新验证当前 main 并发布 Beta”。这会完整验证并沿用生产锁、迁移、Worker 部署和 Beta 准入，不切换 Stable。
 拿到锁时 main 已前进则停止。核对运行 SHA、`Admit verified frontend to beta` 步骤及同一产物的 Extended 结果。
