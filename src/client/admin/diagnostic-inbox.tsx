@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import { diagnosticCategories } from "../../shared/diagnostics";
-import { diagnosticReportSchema } from "../../shared/diagnostic-report";
+import { diagnosticReportSchema, type DiagnosticReport } from "../../shared/diagnostic-report";
 import { diagnosticInboxItemSchema, diagnosticInboxListSchema, diagnosticStatusLabels, diagnosticStatuses } from "../../shared/diagnostic-inbox";
 import { adminFetch, type AdminCapabilities } from "./api";
 import { ConfirmDialog } from "../settings/confirm-dialog";
@@ -81,6 +81,31 @@ function ReportList({ onError }: { onError(error: unknown): void }) {
   </section>;
 }
 
+function DiagnosticSummary({ report }: { report: DiagnosticReport }) {
+  // Repeated failures update their original slot. Preserve the submitted order in the full report.
+  const recent = [...report.records].sort((a, b) => b.time - a.time).slice(0, 3);
+  const opening = report.reader?.opening;
+  return <>
+    <h2>诊断信息</h2>
+    <dl className="diagnostic-inbox-facts">
+      <div><dt>反馈时的浏览器提示</dt><dd>{report.environment.onlineHint ? "在线" : "离线"}</dd></div>
+      {report.startup && <div><dt>启动时的身份与结果</dt><dd>{report.startup.identity} · {report.startup.outcome}</dd></div>}
+      {opening && <div><dt>反馈时的读谱进度</dt><dd>{opening.source} · {opening.phase} · 已用 {opening.elapsedMs} ms</dd></div>}
+    </dl>
+    <p>用户主动提交，共 {report.records.length} 条错误记录。{recent.length > 0 && "按设备记录时间从新到旧显示，最多 3 条。"}</p>
+    {recent.length > 0 && <ol className="admin-audit diagnostic-inbox-errors" role="list">
+      {recent.map(record => <li key={record.id}>
+        <strong>{labels[record.category]} · {record.operation} / {record.stage}{record.step && ` / ${record.step}`}</strong>
+        {" · "}{record.count} 次
+        <small>{[record.time <= 8.64e15 ? dateTime(record.time) : "设备时间未知", record.errorType, record.causeType, record.errorCode, record.pdfReason].filter(Boolean).join(" · ")}</small>
+        {record.opening && <small>打开乐谱 · {record.opening.source} / {record.opening.phase} · 阶段用时 {record.opening.phaseElapsedMs} ms</small>}
+        {record.render && <small>渲染 · {record.render.mode} / {record.render.reason} · 第 {record.render.page} 页</small>}
+        {record.requestId && <small>请求编号 {record.requestId}</small>}
+      </li>)}
+    </ol>}
+  </>;
+}
+
 function ReportDetail({ id, canDelete, onError }: { id: string; canDelete: boolean; onError(error: unknown): void }) {
   const location = useLocation(), navigate = useNavigate();
   const [data, setData] = useState<z.infer<typeof detailSchema> | null>(null);
@@ -123,7 +148,7 @@ function ReportDetail({ id, canDelete, onError }: { id: string; canDelete: boole
       <div className="admin-actions">{diagnosticStatuses.map(status => <button key={status} className="secondary-button" disabled={busy || data.status === status} onClick={() => void mutate(status)}>标记为{diagnosticStatusLabels[status]}</button>)}
         {canDelete && <button className="secondary-button destructive-button" disabled={busy} onClick={() => setConfirmDelete(true)}>删除反馈</button>}
       </div>
-      <h2>诊断信息</h2><p>共 {data.report.records.length} 条错误记录。以下内容由用户主动提交。</p>
+      <DiagnosticSummary report={data.report} />
       <details><summary>查看完整报告</summary><pre className="diagnostic-inbox-payload">{JSON.stringify(data.report, null, 2)}</pre></details>
       <ConfirmDialog busy={busy} onClose={() => setConfirmDelete(false)} confirmation={confirmDelete ? { title: "删除这份反馈？", message: "报告正文和问题描述将永久删除，无法恢复。处理记录仅保留反馈编号、操作人和时间。", action: "确认删除", destructive: true, onConfirm: () => mutate() } : null} />
     </>}
