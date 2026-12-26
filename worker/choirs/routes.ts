@@ -203,6 +203,10 @@ choirRoutes.post("/choirs/join-current-guest", async (context) => {
     return context.json({ error: "invalid_display_name" }, 400);
   }
 
+  // A second tab may have replaced the guest cookie since the form opened.
+  if (parsed.data.choirId !== undefined && parsed.data.choirId !== guest.choirId) {
+    return context.json({ error: "guest_session_changed" }, 409);
+  }
   const choir = await readGuestChoir(context.env.DB, guest);
   if (!choir) {
     return context.json({ error: "guest_session_required" }, 401);

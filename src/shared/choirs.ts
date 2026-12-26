@@ -31,6 +31,8 @@ export const joinChoirRequestSchema = z.discriminatedUnion("admission", [
 ]);
 
 export const joinCurrentGuestRequestSchema = z.object({
+  // Older clients only send the display name.
+  choirId: z.string().min(1).max(128).optional(),
   displayName: displayNameSchema,
 });
 
