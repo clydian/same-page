@@ -8,7 +8,6 @@ import { useMessages } from "../../i18n";
 import type { AttachmentRevealRequest } from "../score-library/attachments/use-attachment-reveal";
 import { readerHref } from "../reader/reader-entry";
 import { startPlayback, type PlaybackSource } from "../playback/playback-store";
-import { JoinDriveDialog } from "../drives/join-drive-dialog";
 import { DrivePreparation } from "../score-library/drive-preparation";
 import { useLibraryAttachmentPresentation } from "../score-library/attachments/use-library-attachment-presentation";
 import type { AttachmentChanged } from "../score-library/attachments/use-attachment-mutation";
@@ -77,6 +76,7 @@ import { LoadingStatus } from "../components/loading-status";
 
 const LibraryExportDialog = lazy(() => import("../score-library/library-export-dialog").then(module => ({ default: module.LibraryExportDialog })));
 
+const JoinDriveDialog = lazy(() => import("../drives/join-drive-dialog").then(module => ({ default: module.JoinDriveDialog })));
 const DriveSetup = lazy(() => import("../drives/drive-setup"));
 
 export default function ChoirPage() {
@@ -397,8 +397,10 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         identity.authenticatedUserId && <GoExpiryReminder choirId={choirId} userId={identity.authenticatedUserId} />}
       <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
-        {joiningGuest && canJoinGuest && <JoinDriveDialog open identity={identity}
-          admitted={{ choir, onJoined: refreshAfterMutation }} onClose={() => setJoiningGuest(false)} />}
+        {joiningGuest && canJoinGuest && <Suspense fallback={null}>
+          <JoinDriveDialog open identity={identity} admitted={{ choir, onJoined: refreshAfterMutation }}
+            onClose={() => setJoiningGuest(false)} />
+        </Suspense>}
         {showPreparation && <DrivePreparation
           onJoin={canJoinGuest ? () => setJoiningGuest(true) : undefined}
           joinChoirId={!access.local && !choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) ? choirId : undefined} />}

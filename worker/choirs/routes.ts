@@ -1,4 +1,5 @@
 import { createInstallHandoff, verifyInstallHandoff } from "../security/install-handoff";
+import { z } from "zod";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 
@@ -185,6 +186,11 @@ choirRoutes.get("/choirs/current-guest/join-state", async (context) => {
   });
 });
 
+// Only the join request carries this guard. Older clients send just the display name.
+const guestJoinRequest = joinCurrentGuestRequestSchema.extend({
+  choirId: z.string().min(1).max(128).optional(),
+});
+
 choirRoutes.post("/choirs/join-current-guest", async (context) => {
   const principal = await resolveContextPrincipal(context);
   if (!principal || principal.kind !== "user") {
@@ -196,7 +202,7 @@ choirRoutes.post("/choirs/join-current-guest", async (context) => {
     return context.json({ error: "guest_session_required" }, 401);
   }
 
-  const parsed = joinCurrentGuestRequestSchema.safeParse(
+  const parsed = guestJoinRequest.safeParse(
     await context.req.json().catch(() => null),
   );
   if (!parsed.success) {
