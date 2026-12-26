@@ -1,5 +1,6 @@
 import { materialDirectorySchema } from "../../shared/drive-materials";
 import { readBody } from "../../shared/read-transport";
+import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
 import { diagnosticFetch, diagnosticRead } from "../diagnostics/diagnostics";
 
 export function materialsPath(choirId: string, folderId?: string) {
@@ -36,7 +37,13 @@ export async function readMaterialContent(path: string, signal: AbortSignal, own
 
 export function materialOwnerHeader(owner?: string) { return owner ? { "X-Same-Page-Owner-User-Id": owner } : undefined; }
 
-export function loadMaterials(choirId: string, folderId: string | undefined, signal: AbortSignal, owner?: string) {
+export async function loadMaterials(choirId: string, folderId: string | undefined, signal: AbortSignal, owner?: string) {
   const path = `/api${materialsPath(choirId)}${folderId ? `?folder=${encodeURIComponent(folderId)}` : ""}`;
-  return requestMaterial(path, { signal, headers: materialOwnerHeader(owner) }).then(async response => materialDirectorySchema.parse(await response.json()));
+  const response = await diagnosticFetch(path, { credentials: "include", signal, headers: materialOwnerHeader(owner) });
+  if (!response.ok) {
+    const error = await driveReadError(response);
+    if (isSettingsReadDenied(error)) throw new MaterialRequestError(error.status, error.code);
+    throw error;
+  }
+  return materialDirectorySchema.parse(await response.json());
 }

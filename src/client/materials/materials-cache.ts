@@ -160,7 +160,7 @@ export function readMaterialDirectory(
   userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal,
   { requireFresh = false, preview, onFresh, current }: {
     requireFresh?: boolean;
-    preview?: { sessionId: string; show(items: MaterialEntry[]): void };
+    preview?: { sessionId: string; show(directory?: MaterialDirectory): void };
     onFresh?(directory: MaterialDirectory): void;
     current?: MaterialDirectory;
   } = {},
@@ -171,20 +171,26 @@ export function readMaterialDirectory(
     load: async cache => {
       const request = loadMaterials(choirId, folderId, signal, userId);
       let waiting = true;
-      let showing = false;
-      if (!requireFresh && !current && cache && preview && folderId) {
+      let local: Promise<void> | undefined;
+      if (!requireFresh && !current && cache && preview) {
         const active = captureNavigationIdentity();
-        void cache.read(async session => session === preview.sessionId ? restore(cache.owner) : null).then(saved => {
-          if (!waiting || !active() || signal.aborted || saved?.ancestors.at(-1)?.id !== folderId) return;
-          showing = true;
-          preview.show(saved.items.map(item => ({ ...item, text: null, url: null })));
+        local = cache.read(async session => session === preview.sessionId ? restore(cache.owner) : null).then(saved => {
+          if (!waiting || !active() || signal.aborted || !saved?.items.length || saved.ancestors.at(-1)?.id !== folderId) return;
+          preview.show({ ancestors: saved.ancestors, items: saved.items.map(item => ({ ...item, text: null, url: null })) });
         }).catch(() => {});
       }
-      const fresh = await request.finally(() => {
-        waiting = false;
-        // Withdraw the preview even if clearing a denied cache is slow.
-        if (showing && !signal.aborted) preview?.show([]);
+      const fresh = await request.catch(async error => {
+        if (error instanceof MaterialRequestError && [401, 403, 404].includes(error.status)) {
+          // Withdraw before persistent cleanup, even if the local read is late.
+          waiting = false;
+          if (!signal.aborted) preview?.show();
+        } else {
+          // A fast gateway failure must not flash an error ahead of local rows.
+          await local;
+        }
+        throw error;
       });
+      waiting = false;
       signal.throwIfAborted();
       onFresh?.(fresh);
       if (!cache) return fresh;

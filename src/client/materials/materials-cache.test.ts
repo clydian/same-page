@@ -96,33 +96,41 @@ it("patches only matching complete directories and fences delayed receipts after
   expect(child?.ancestors).toEqual([{ id: folder.id, name: "Renamed" }]);
   expect(applyMaterialReceipt(saved, material("Other", "folder", folder.id), true)).toBe(saved);
   expect(applyMaterialReceipt(saved, material("Deleted", "folder"), false)).toBe(saved);
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "forbidden" }, { status: 403 })));
   await expect(readMaterialDirectory("reader", drive, undefined, true, signal)).rejects.toMatchObject({ status: 403 });
   await update(folder, true);
   expect(await offline()).toBeUndefined();
 });
 
-it.each(["current", "other", "conflict", "denied", "revoked"])("limits a cold directory preview to the current session (%s)", async mode => {
+it.each(["current", "other", "conflict", "denied", "revoked", "gateway"])("limits a cold directory preview to the current session (%s)", async mode => {
   const { directory, drive, signal } = await cachedPdf();
   if (mode === "revoked") await localDatabase.driveDirectories.put({ ...directory, accessRevoked: true });
   const folder = material("Folder", "folder");
-  const child = { ...material("Cached", "file", folder.id), kind: "text" as const, text: "Private body" };
-  const saved = { ancestors: [{ id: folder.id, name: folder.name }], items: [child] };
-  await localDatabase.system.put({ key: materialDirectoryKey(directory.ownerKey, drive, folder.id), value: JSON.stringify(saved) });
+  const folderId = mode === "gateway" ? undefined : folder.id;
+  const child = { ...material("Cached", "file", folderId), kind: "text" as const, text: "Private body" };
+  const saved = { ancestors: folderId ? [{ id: folder.id, name: folder.name }] : [], items: [child] };
+  await localDatabase.system.put({ key: materialDirectoryKey(directory.ownerKey, drive, folderId), value: JSON.stringify(saved) });
   let release!: (response: Response) => void;
   vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { release = resolve; })));
   const show = vi.fn(), onFresh = vi.fn();
-  const read = readMaterialDirectory("reader", drive, folder.id, true, signal, {
+  const read = readMaterialDirectory("reader", drive, folderId, true, signal, {
     preview: { sessionId: mode === "other" ? "other" : "current", show }, requireFresh: mode === "conflict", onFresh,
   });
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  if (mode === "current" || mode === "denied") {
-    await vi.waitFor(() => expect(show).toHaveBeenCalledWith([{ ...child, text: null }]));
+  if (mode === "current" || mode === "denied" || mode === "gateway") {
+    await vi.waitFor(() => expect(show).toHaveBeenCalledWith({ ...saved, items: [{ ...child, text: null }] }));
+  }
+  if (mode === "gateway") {
+    release(new Response("gateway", { status: 403 }));
+    await expect(read).rejects.toThrow("drive_read_unavailable");
+    expect(show).toHaveBeenCalledOnce();
+    expect(await readMaterialDirectory("reader", drive, folderId, false, signal)).toEqual(saved);
+    return;
   }
   if (mode === "denied") {
-    release(new Response(null, { status: 403 }));
+    release(Response.json({ error: "forbidden" }, { status: 403 }));
     await expect(read).rejects.toMatchObject({ status: 403 });
-    expect(show).toHaveBeenLastCalledWith([]);
+    expect(show).toHaveBeenLastCalledWith();
     expect(onFresh).not.toHaveBeenCalled();
     return;
   }

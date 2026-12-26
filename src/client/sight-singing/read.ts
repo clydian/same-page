@@ -1,6 +1,6 @@
 import type { PracticeQuestionType } from '../../shared/sight-singing';
 import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnostics';
-import { SettingsRequestError } from '../settings/settings-request';
+import { driveReadError, SettingsRequestError } from '../settings/settings-request';
 
 export const publishedPath = (drive: string, type: PracticeQuestionType = 'sight-singing') => `/api/choirs/${encodeURIComponent(drive)}/${type}/questions`;
 
@@ -13,7 +13,7 @@ export async function readSightSinging<T>(path: string, schema: { parse(value: u
   const signal = lifetime ? AbortSignal.any([lifetime, deadline]) : deadline;
   const response = await diagnosticFetch(path, { signal, headers });
   signal.throwIfAborted();
-  if (!response.ok) throw new SettingsRequestError(response.status);
+  if (!response.ok) throw await driveReadError(response);
   const data = await parseDiagnosticResponse(response, schema);
   signal.throwIfAborted();
   return data;

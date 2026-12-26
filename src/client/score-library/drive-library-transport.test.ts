@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { onDriveAccessRevoked } from "../settings/navigation-events";
 import { driveLibraryTransport } from "./drive-library-transport";
 afterEach(() => vi.unstubAllGlobals());
 it("does not turn confirmed removed membership into an open admission form", async () => {
@@ -11,4 +12,15 @@ it("does not turn confirmed removed membership into an open admission form", asy
 it("keeps an expired authenticated session distinct from confirmed access revocation", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "authentication_required" }, { status: 403 })));
   expect(await driveLibraryTransport("drive").load(new AbortController().signal, true, true)).toEqual({ kind: "failed", authenticationRequired: true });
+});
+it("keeps a gateway status out of revocation and admission", async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response("gateway", { status: 403 }));
+  vi.stubGlobal("fetch", fetch);
+  const revoked = vi.fn();
+  const stop = onDriveAccessRevoked(revoked);
+  try {
+    expect(await driveLibraryTransport("drive").load(new AbortController().signal, true, true)).toEqual({ kind: "failed" });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(revoked).not.toHaveBeenCalled();
+  } finally { stop(); }
 });

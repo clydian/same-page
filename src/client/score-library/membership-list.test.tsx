@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
 import { MembershipDirectoryList } from './membership-list';
 import { useMembershipDirectory } from './use-membership-directory';
-import { observeNavigationResponse } from '../settings/navigation-events';
+import { notifyDriveAccessRevoked, observeNavigationResponse } from '../settings/navigation-events';
 import { getReadResource } from '../settings/read-resource';
 import { localDatabase } from '../platform/local-database';
 import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey } from '../platform/local-workspace';
@@ -89,7 +89,7 @@ it('keeps a revoked cached drive disabled when reopening while the next read is 
     { id: 'member-b', displayName: '歌者', isOwner: true, choir: { id: 'b', name: 'PPOE', guestAdmissionMode: 'invite' } },
   ] })));
   cleanup();
-  act(() => observeNavigationResponse('/api/choirs/a/bootstrap', undefined, new Response(null, { status: 403 })));
+  act(() => notifyDriveAccessRevoked('a'));
   render(<MemoryRouter><CurrentDriveDirectory /></MemoryRouter>);
   expect(await screen.findByRole('link', { name: /爱情.*已不可用/ })).toHaveAttribute('aria-disabled', 'true');
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));

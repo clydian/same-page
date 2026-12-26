@@ -1,5 +1,5 @@
 import { getCurrentLocale, getMessages } from "../../i18n";
-import { NAVIGATION_FRESH_MS, onDriveChange } from "../settings/navigation-events";
+import { NAVIGATION_FRESH_MS, notifyDriveAccessRevoked, onDriveChange } from "../settings/navigation-events";
 import { revokeDriveReadResources, type ReadState } from "../settings/read-resource";
 import { localDatabase } from "../platform/local-database";
 import { liveQuery } from "dexie";
@@ -124,13 +124,20 @@ export class DriveLibrary {
         ? (confirmed ? { kind: "opened", choir: cached.choir, result: cached.result, isMember: cached.isMember ?? false } : localAccess({ kind: "opened", choir: cached.choir, result: cached.result, isMember: cached.isMember ?? false }))
         : { kind: "loading", choir: readDriveSummary(this.ownerKey, this.choirId) ?? undefined },
     });
+    // A warm snapshot already covers the first paint. On a cold start keep
+    // restoration independent of session confirmation, which can restart load.
+    if (cached) {
+      void this.refreshIfStale();
+      return;
+    }
     this.localController = new AbortController();
     const signal = AbortSignal.any([this.ownerSignal, this.localController.signal]);
-    void this.readLocal(signal).then(access => {
+    const local = this.readLocal(signal);
+    void local.then(access => {
       if (signal.aborted || !access || !["loading", "failed"].includes(this.snapshot.access.kind)) return;
       this.publish({ access });
     }).catch(() => undefined);
-    void this.refreshIfStale();
+    void this.load(true, false, local);
   };
 
   stop = () => {
@@ -348,7 +355,7 @@ export class DriveLibrary {
     }
   };
 
-  private load(allowAdmission: boolean, requirePersistence = false): Promise<void> {
+  private load(allowAdmission: boolean, requirePersistence = false, initialLocal?: Promise<OpenedAccess | null>): Promise<void> {
     if (!this.isActive()) return Promise.resolve();
     if (this.request) return this.request.done;
     const controller = new AbortController();
@@ -365,7 +372,7 @@ export class DriveLibrary {
       signal.throwIfAborted();
       // A temporary cloud pause cannot replace newer displayed data with an older local write.
       if (!authenticated && this.ownerKey.startsWith("user:") && this.snapshot.access.kind === "opened") return this.snapshot.access;
-      if (!authenticated && this.ownerKey.startsWith("user:")) return this.readLocal(signal);
+      if (!authenticated && this.ownerKey.startsWith("user:")) return initialLocal ?? this.readLocal(signal);
       return this.transport.load(signal, allowAdmission, authenticated);
     })
       .then(async (access) => {
@@ -392,6 +399,7 @@ export class DriveLibrary {
         this.publish({ reading: { request: "pending", authority: access.kind === "denied" || access.kind === "not-found" ? "revoked" : access.kind === "opened" && !access.local ? "confirmed" : "unconfirmed" } });
         this.localController?.abort();
         if (access.kind === "denied" || access.kind === "not-found") {
+          notifyDriveAccessRevoked(this.choirId);
           revokeDriveReadResources(this.choirId);
           this.publish({ access: this.retainedAccess([]), refreshMessage: null });
           const captured = await workspace;

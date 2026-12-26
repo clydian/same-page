@@ -5,7 +5,7 @@ import type { AppLocale } from '../../i18n';
 import { SIGHT_SINGING_SCORE_MAX_BYTES } from '../../shared/sight-singing';
 import { diagnosticRead } from '../diagnostics/diagnostics';
 import { readBody } from '../../shared/read-transport';
-import { isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
+import { driveReadError, isSettingsReadDenied } from '../settings/settings-request';
 import { captureNavigationIdentity, onDriveChange } from '../settings/navigation-events';
 import { acquirePlaybackPreparation, clearPlaybackPreparation } from '../playback/playback-preparation';
 import { MUSICXML_READ_TIMEOUT_MS, readPlaybackAttachment, resolveMusicXmlSource, validateMusicXmlAttachment } from '../playback/musicxml-source';
@@ -140,8 +140,10 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
             }
           });
         if (!response.ok) {
-          if (response.status === 404 && !signal.aborted) questionMissing(question.id, lifetime.signal);
-          throw new SettingsRequestError(response.status);
+          const error = await driveReadError(response);
+          signal.throwIfAborted();
+          if (isSettingsReadDenied(error) && error.status === 404) questionMissing(question.id, lifetime.signal);
+          throw error;
         }
         if (!body) throw new Error('question_source_unavailable');
         return { bytes: body, name: question.snapshot.name, save: cache?.save };

@@ -10,6 +10,20 @@ export async function settingsResponse(response: Response) {
 }
 
 // These responses invalidate remembered display data for this endpoint.
-export function isSettingsReadDenied(error: unknown) {
+export function isSettingsReadDenied(error: unknown): error is SettingsRequestError & { status: 401 | 403 | 404 } {
   return error instanceof SettingsRequestError && [401, 403, 404].includes(error.status);
+}
+
+// Only use for read endpoints with JSON errors. Proxies also send 401/403/404,
+// but cannot confirm a change to membership or deletion of a saved item.
+export async function driveReadError(response: Response) {
+  const { status } = response;
+  if (![401, 403, 404].includes(status)) return new SettingsRequestError(status);
+  const body = await response.json().catch(() => null) as { error?: unknown } | null;
+  const code = typeof body?.error === "string" ? body.error : undefined;
+  const confirmed = status === 404
+    ? code === "not_found" || code === "question_not_found" || code === "question_score_not_found" || code === "attachment_not_found"
+    : code === "forbidden" || code === "identity_changed" || code === "unauthorized" ||
+      code === "authentication_required" || code === "membership_requires_admin" || code === "permission_denied";
+  return confirmed ? new SettingsRequestError(status, code) : new Error("drive_read_unavailable");
 }

@@ -48,7 +48,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const t = useMessages("library");
   const reader = useMessages("reader");
   const [directory, setDirectory] = useState(() => directories.get(folderId));
-  const [preview, setPreview] = useState<MaterialEntry[]>([]);
+  const [preview, setPreview] = useState<MaterialDirectory>();
   const reading = useRef<AbortController | null>(null);
   const [loadIssue, setLoadIssue] = useState<number | null>(null);
   const [task, setTask] = useState<Task | null>(null);
@@ -64,7 +64,8 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const base = `/api${materialsPath(choirId)}`;
   const scoresById = new Map(scores.map(score => [score.id, score]));
   const query = search.trim().toLocaleLowerCase();
-  const items = directory?.items ?? preview;
+  const displayed = directory ?? preview;
+  const items = displayed?.items ?? [];
   const pdfs = items.filter(isMaterialPdf);
   const canReorder = !query && canEdit && items.length > 1;
   const errors = issue instanceof MaterialRequestError ? issue : null;
@@ -82,7 +83,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       published = true;
       directories.set(folderId, result);
       setDirectory(result);
-      setPreview([]);
+      setPreview(undefined);
       setLoadIssue(null);
       if (writable) setTask(current => current?.action === "view" && !result.items.some(item => item.id === current.entry.id && item.updatedAt === current.entry.updatedAt) ? null : current);
     };
@@ -94,14 +95,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       if (published || controller.signal.aborted || (writable && !active())) return;
       if (result) showDirectory(result);
       else {
-        setPreview([]);
+        setPreview(undefined);
         directories.delete(folderId);
         setDirectory(undefined);
         setLoadIssue(0);
       }
     }).catch(error => {
-      if (controller.signal.aborted) return;
-      setPreview([]);
+      if (controller.signal.aborted || (writable && !active())) return;
       setLoadIssue(error instanceof MaterialRequestError ? error.status : 0);
       if (error instanceof MaterialRequestError && [401, 403, 404].includes(error.status)) {
         if (error.status === 404) directories.delete(folderId);
@@ -265,14 +265,14 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const filteredItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
   // Manual edits and export use the saved sequence, independently of display sorting.
   const shownItems = reordering && canReorder ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById));
-  const backgroundFailure = directory?.items.length && loadIssue !== null && loadIssue >= 500;
+  const backgroundFailure = displayed && (loadIssue === 0 || (loadIssue !== null && loadIssue >= 500));
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
     <main className="page-shell file-library materials-library" data-update-busy={reordering || task || busy ? "true" : undefined}>
       {folderId && <div className="material-folder-header">
         <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
           <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
-          {directory?.ancestors.map(({ id, name }) => <span key={id}>
+          {displayed?.ancestors.map(({ id, name }) => <span key={id}>
             <ChevronRight size={14} aria-hidden="true" />
             {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
           </span>)}
@@ -294,20 +294,15 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             </Popover>
           </MenuTrigger>)}
       </div>}
-      {!directory && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
+      {!displayed && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
         {writable && available && <Button className="secondary-button" onPress={() => setAttempt(value => value + 1)}>{t("retry")}</Button>}
       </div>}
       {!task && message && <p role="alert">{message}</p>}
-      {(directory || preview.length > 0) && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
+      {displayed && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
         {shownItems.map(item => {
           const name = displayName(item, scoresById);
-          // A retained folder can show names while online access is verified.
-          // Links, bodies and actions require the normal directory result.
-          if (!directory) return <li className="file-row material-row" key={item.id} aria-busy="true">
-            <div className="file-row__open"><MaterialIcon entry={item} /><span className="file-row__name">{name}</span></div>
-          </li>;
           const score = item.scoreId ? scoresById.get(item.scoreId) : undefined;
           const index = items.indexOf(item);
           const linkUrl = item.kind === "link" ? item.url : null;
@@ -319,6 +314,12 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
               {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
             </small>
           </span></>;
+          // Folder navigation only requests another scoped directory. Never
+          // derive body access, external links or mutations from a summary.
+          if (!directory) return <li className="file-row material-row" key={item.id}>
+            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
+              : <div className="file-row__open">{content}</div>}
+          </li>;
           const ordering = reordering && canReorder;
           const hasActions = !ordering && (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete);
           return <li className="file-row material-row" key={item.id}>

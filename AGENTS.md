@@ -20,6 +20,9 @@ and rollout transitions alongside changes to callers, tests, and documentation.
 
 ### Weak networks and offline use
 
+Show safe local content immediately and refresh in the background so a slow
+or active connection never delays it compared with offline use.
+
 Prioritize uninterrupted reading, playback and editing on unreliable networks.
 Do not interrupt active work or discard verified local data just to handle rare
 logout or revocation races. A timeout, disconnect or bare HTTP status alone
