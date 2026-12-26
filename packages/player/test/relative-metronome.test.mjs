@@ -99,3 +99,14 @@ test('explicit sound90 never masquerades as source printedquarter56 in actual na
  assert.ok(pieces.length>0);assert.ok(!pieces.join('\n').includes(' = 90'),'playback90 must not be printed as source56');
  assert.ok(!pieces.join('\n').includes(' = 56'),'bounded fix hides conflicting numeric automation; independent originalmark display is explicitly unfinished');
 });
+
+test('six triplet eighths and two quarters reach the same global tempo change', () => {
+  const quarter = note.replace('<duration>1', '<duration>3');
+  const triplet = note.replace('<type>quarter</type>',
+    '<type>eighth</type><time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>');
+  const xml = fixture(absolute(90)).replace('<divisions>1', '<divisions>3')
+    .replaceAll(note.repeat(4), quarter.repeat(4))
+    .replace(relation + quarter.repeat(4), quarter.repeat(2) + relation + quarter.repeat(2));
+  const parts = duplicatePart(xml, part => part.replace(quarter.repeat(2) + relation, triplet.repeat(6) + relation));
+  assert.deepEqual(tempos(parts), [[0, 90], [5760, 120]]);
+});
