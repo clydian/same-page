@@ -1,8 +1,9 @@
+import { visitClock } from '@same-page/player/playback-measures';
 import { model } from '@coderline/alphatab';
 import type { QuestionBeats } from '../../shared/sight-singing';
 import { practiceBeatAccent, type PracticeClick } from '../../shared/practice-beat';
 import type { RhythmTargetTiming } from './scoring';
-import { beatsInVisit, ticksPerBeat, visitClock, visitWindow, type Melody, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
+import { beatsInVisit, ticksPerBeat, visitWindow, type Melody, type MelodyScore, type MelodyVoice } from '../sight-singing/melody';
 
 export type RhythmTarget = RhythmTargetTiming & { visit: number; beatIndex: number };
 export type RhythmError = 'noTargets' | 'unsupportedMelody' | 'tooLong';
@@ -19,8 +20,8 @@ export function buildRhythmTimeline(document: MelodyScore, lane: MelodyVoice, fi
   if (!opening || !closing || first > last || (firstBeat ?? 1) > beatsInVisit(opening) ||
     (lastBeat ?? 1) > beatsInVisit(closing)) return 'noTargets';
   const openingTick = opening.start + visitWindow(opening, firstBeat).from;
-  const bpm = opening.tempoChanges.reduce((tempo, change) => change.tick <= openingTick ? change.tempo : tempo,
-    visitClock(opening, score.tempo, 0).bpmAtStart);
+  const clock = visitClock(opening, score.tempo, 0);
+  const bpm = clock.bpmAt(openingTick);
   const denominator = opening.masterBar.timeSignatureDenominator;
   const countBeats = opening.masterBar.timeSignatureNumerator;
   const countBeatSeconds = 240 / (bpm * denominator);
@@ -29,7 +30,7 @@ export function buildRhythmTimeline(document: MelodyScore, lane: MelodyVoice, fi
   const measures: Melody['measures'] = [], staffBeats: Melody['staffBeats'] = [];
   const staff = score.tracks[lane.track].staves[lane.staff];
   let previousPulse: { start: number; unit: number; clock: (tick: number) => number } | undefined;
-  let seconds = -visitClock(opening, score.tempo, 0).toSeconds(openingTick);
+  let seconds = -clock.toSeconds(openingTick);
   for (let visit = first; visit <= last; visit++) {
     const bar = bars[visit], master = bar.masterBar;
     const written = staff.bars[master.index];

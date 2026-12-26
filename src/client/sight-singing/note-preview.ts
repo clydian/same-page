@@ -1,4 +1,5 @@
-import { targetPitches, visitClock, type Melody, type MelodyScore } from './melody';
+import { visitClock } from '@same-page/player/playback-measures';
+import { targetPitches, type Melody, type MelodyScore } from './melody';
 import { samePart, type Part } from './notation-score';
 import type { SingingLine, SingingPart } from './singing-part';
 

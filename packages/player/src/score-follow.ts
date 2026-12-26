@@ -1,3 +1,5 @@
+import { playbackSeconds } from './playback-measures.ts';
+
 export type ScoreFollowMode = "following" | "manual";
 
 export interface PointerPosition {
@@ -44,17 +46,14 @@ export function playbackMillisecondsUntil(
 ): number | null {
   if (![bar.start, bar.end, tick, end, tempo, speed].every(Number.isFinite) ||
     tempo <= 0 || speed <= 0 || tick < bar.start || tick >= end || end !== bar.end) return null;
-  let cursor = tick, bpm = tempo, milliseconds = 0, previous = bar.start;
+  let previous = bar.start;
   for (const change of bar.tempoChanges ?? []) {
     // Collection-local or incomplete coordinates cannot establish a deadline.
     if (!Number.isFinite(change.tick) || !Number.isFinite(change.tempo) || change.tempo <= 0 ||
       change.tick < previous || change.tick > end) return null;
     previous = change.tick;
-    if (change.tick <= tick) continue;
-    milliseconds += (change.tick - cursor) / 960 * 60000 / bpm;
-    cursor = change.tick; bpm = change.tempo;
   }
-  return (milliseconds + (end - cursor) / 960 * 60000 / bpm) / speed;
+  return playbackSeconds(bar.tempoChanges ?? [], tick, end, tempo) * 1000 / speed;
 }
 
 /** One owner for immediate positioning and deadline-bound system transitions. */
