@@ -13,8 +13,8 @@ import { experienceOwnerKey, authenticatedLocalOwnerKey, createLocalWorkspace, r
 import { useOfflineScore, useOfflinePreparation } from "../offline/use-offline-score";
 import "./offline-score-control.css";
 
-export function OfflineScoreControl({ score, authenticatedUserId, authenticatedSessionId, experience = false, disabled = false, onOnlineOpen }: {
-  score: ScoreSummary; authenticatedUserId: string | null; authenticatedSessionId: string | null; disabled?: boolean; experience?: boolean; onOnlineOpen?: () => void;
+export function OfflineScoreControl({ score, authenticatedUserId, authenticatedSessionId, experience = false, disabled = false, onUnavailable, onOnlineOpen }: {
+  score: ScoreSummary; authenticatedUserId: string | null; authenticatedSessionId: string | null; disabled?: boolean; experience?: boolean; onUnavailable?: () => void; onOnlineOpen?: () => void;
 }) {
   const { locale } = useAppLocale();
   const t = useMessages("library");
@@ -52,6 +52,8 @@ export function OfflineScoreControl({ score, authenticatedUserId, authenticatedS
   const stale = Boolean(record && record.versionId !== score.currentVersion.id);
   const needsDownload = !record || invalid || stale || failed;
   const state = downloading ? "downloading" : failed || invalid || readFailed ? "error" : stale ? "stale" : record ? "ready" : "missing";
+  // Keep the details dialog for saved copies, progress and verification failures.
+  const explainMissing = disabled && inspected && state === "missing" ? onUnavailable : undefined;
   const percent = attempt.phase === "preparing" && attempt.stage === "download" && attempt.totalBytes
     ? Math.min(100, Math.floor((attempt.loadedBytes ?? 0) / attempt.totalBytes * 100)) : null;
   const description = percent !== null ? t("offlineScoreControlDownloading", { percent: String(percent) }) : offlinePreparationDescription(attempt, inspected ? { record, invalid: Boolean(invalid), readFailed } : null, score.currentVersion.id, locale);
@@ -64,13 +66,11 @@ export function OfflineScoreControl({ score, authenticatedUserId, authenticatedS
         ref={triggerRef}
         className="offline-score-button"
         aria-label={t("offlineScoreControl", { name: String(scoreDisplayName(score.fileName)), description: String(description) })}
-        aria-haspopup="dialog"
-        aria-expanded={detailsOpen}
+        aria-haspopup={explainMissing ? undefined : "dialog"}
+        aria-expanded={explainMissing ? undefined : detailsOpen}
         aria-controls={detailsOpen ? detailsId : undefined}
         isDisabled={!workspace}
-        onPress={() => {
-          setDetailsOpen(true);
-        }}
+        onPress={() => explainMissing ? explainMissing() : setDetailsOpen(true)}
       >
         {downloading && percent !== null ? <ScoreDownloadProgress percent={percent} /> : <Icon aria-hidden="true" size={18} />}
       </Button>

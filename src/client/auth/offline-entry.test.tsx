@@ -1,3 +1,4 @@
+import { readOfflineSession, storeOfflineSession } from "./offline-session";
 import { InstallProvider } from "../install/install-provider";
 import { slowIndexedDbTasks } from "../../test/slow-indexeddb-tasks";
 import * as logoutFence from "./logout-fence";
@@ -81,7 +82,7 @@ it.each(["valid", "corrupt"] as const)("keeps the directory entry unopenable unt
   try {
     const name = await screen.findByText(/^a$/, { selector: ".file-row__name" });
     await waitFor(() => expect(read).toHaveBeenCalled());
-    expect(name.closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+    expect(name.closest("button")).toHaveAttribute("title", "正在确认打开方式");
     expect(screen.queryByRole("link", { name: /^a$/ })).not.toBeInTheDocument();
     await act(async () => { release(); await gate; });
     if (kind === "valid") {
@@ -127,23 +128,37 @@ it("retains navigation metadata across a cold start without claiming cloud files
   await waitFor(() => expect(screen.getByRole("button", { name: "上传 PDF" })).toBeEnabled());
   view.unmount();
   clearDriveLibraryCache();
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
   authClient.$store.atoms.session.set({ ...authClient.$store.atoms.session.get(), data: null, isPending: true });
   open("/choirs/drive");
   await screen.findByText("cloud");
   expect(screen.queryByRole("link", { name: /^cloud$/ })).not.toBeInTheDocument();
   expect(screen.queryByText("需联网打开")).not.toBeInTheDocument();
-  expect(screen.getByText("cloud").closest("[aria-disabled]")).toHaveAttribute("aria-disabled", "true");
+  const blocked = await screen.findByTitle("此设备没有可用的离线副本");
+  fireEvent.click(blocked);
+  const hint = "当前离线，请联网后再下载乐谱。";
+  expect(await screen.findByText(hint)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "关闭操作提示" }));
+  await waitFor(() => expect(screen.queryByText(hint)).not.toBeInTheDocument());
+  fireEvent.click(await screen.findByRole("button", { name: /离线副本：cloud.*尚未保存供离线使用/ }));
+  expect(await screen.findByText(hint)).toBeVisible();
   expect(screen.queryByRole("link", { name: /^a$/ })).not.toBeInTheDocument();
   expect(await localDatabase.offlineScores.get("a")).toBeDefined();
 });
 
-it.each([503, 401, 200])("keeps local files when cold-start authentication returns %s", async status => {
+it.each([503, 401, 204, 200])("keeps local files when cold-start authentication returns %s", async status => {
   await saved();
-  vi.stubGlobal("fetch", vi.fn(async () => status === 200 ? Response.json(null) : Response.json({ message: "unavailable" }, { status })));
+  await storeOfflineSession({ userId: "a", sessionId: "previous", expiresAt: Date.now() + 60_000 });
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (status === 200) return Response.json(null);
+    if (status === 204) return new Response(null, { status });
+    return Response.json({ message: "unavailable" }, { status });
+  }));
   open();
   await findSavedScoreLink();
-  await screen.findByText(status === 503 ? /暂时无法连接/ : /重新登录后同步/);
+  await screen.findByText(status === 200 ? /重新登录后同步/ : /暂时无法连接/);
+  expect((await readOfflineSession())?.sessionId).toBe(status === 200 ? undefined : "previous");
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
 });
 
@@ -231,7 +246,7 @@ it("recovers a transient session failure while remaining on the drive page", asy
   let unavailable = false;
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).includes("get-session")) {
-      if (unavailable) return Response.json({ message: "unavailable" }, { status: 503 });
+      if (unavailable) return Response.json({ message: "unavailable" }, { status: 403 });
       return authenticatedResponse();
     }
     return Response.json(String(input).endsWith("/bootstrap") ? bootstrap : { memberships: [] });
@@ -247,7 +262,11 @@ it("recovers a transient session failure while remaining on the drive page", asy
 
 it.each(["signed-out", "local-error", "hidden"] as const)("the real auth client's online event respects %s recovery boundaries", async state => {
   await saved();
-  const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => state === "local-error" ? authenticatedResponse() : Response.json({ message: "unavailable" }, { status: state === "signed-out" ? 401 : 503 }));
+  const fetchMock = vi.fn<typeof fetch>(async () => {
+    if (state === "local-error") return authenticatedResponse();
+    if (state === "signed-out") return Response.json(null);
+    return Response.json({ message: "unavailable" }, { status: 503 });
+  });
   vi.stubGlobal("fetch", fetchMock);
   const accept = state === "local-error" ? vi.spyOn(logoutFence, "acceptNewSession").mockRejectedValue(new DOMException("local failure", "UnknownError")) : null;
   const visibility = state === "hidden" ? vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden") : null;

@@ -16,9 +16,10 @@ export function recoverSession(): Promise<void> {
 const delays = [750, 5_000, 15_000];
 export function useSessionRecovery(onlineState: OnlineIdentityState, isRefetching: boolean, status?: number) {
   const attempts = useRef(0);
-  // Network errors lack an HTTP status. Do not retry permission/validation or
-  // local acceptance errors. A successful settled check starts a new episode.
-  const transient = onlineState === "unreachable" && (!status || status >= 500);
+  // get-session confirms absence with JSON null. A gateway can return a
+  // bare 4xx while the same cookie still works on the next read.
+  const transient = onlineState === "unreachable" &&
+    (!status || status >= 500 || [401, 403, 404].includes(status));
   useEffect(() => {
     if (isRefetching) return;
     if (onlineState === "authenticated" || onlineState === "signed-out" || onlineState === "local-unavailable") attempts.current = 0;

@@ -2,6 +2,7 @@ import { useReturnState } from "../navigation/navigation-context";
 import { FeedbackMessage } from "../components/feedback-message";
 import { GoExpiryReminder } from "../drives/go-expiry-reminder";
 import { useFeedbackMessage } from "../components/use-feedback-message";
+import { connectionsEnabled } from "../connection/connection";
 import { ConnectionHelp } from "../connection/connection-control";
 import { useMessages } from "../../i18n";
 import type { AttachmentRevealRequest } from "../score-library/attachments/use-attachment-reveal";
@@ -87,6 +88,9 @@ export default function ChoirPage() {
 function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; identity: ApplicationIdentity; cacheOwner: DriveCacheOwnerKey }) {
   const [openedScoreId, setOpenedScoreId] = useReturnState<string | null>(`opened-score:${cacheOwner}:${choirId}`, null);
   const t = useMessages("library");
+  const entry = useMessages("entry");
+  const common = useMessages("common");
+  const system = useMessages("system");
   const navigate = useNavigate(), location = useLocation();
   const materials = useMatch("/choirs/:choirId/materials/:folderId?");
   const folderId = materials?.params.folderId;
@@ -344,6 +348,21 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const can = (operation: Operation) => capabilities.operations.operations.includes(operation);
   const managementVisible = hasManagement(capabilities) || access.managementVisible;
   const localFilesOnly = Boolean(access.local);
+  // Only a confirmed missing session for a remembered account warrants sign-in.
+  // Guest and retained scores do not imply permission to download.
+  const explainDownload = (reason?: string) => {
+    if (!reason) {
+      if (access.retained) reason = t("localLibraryNoOfflineCopyAvailable");
+      else if (!online) reason = t("scoreDownloadOffline");
+      else if (identity.onlineState === "checking") reason = entry("join.checkingIdentity");
+      else if (identity.onlineState === "local-unavailable") reason = entry("identity.localUnavailable");
+      else if (identity.onlineState === "signed-out" && userId && access.rememberedMembership && !choir.isPreviewEntry) reason = t("scoreDownloadLogin", { mine: common("mine"), account: common("account") });
+      else if (identity.onlineState === "unreachable" && connectionsEnabled) reason = t("scoreDownloadConnection", { mine: common("mine"), routes: system("connectionControl.title") });
+      else if (snapshot.reading.request === "pending") reason = t("scoreLinkConfirmingHowOpen");
+      else reason = t("scoreOpenNetworkRetry");
+    }
+    feedback.setMessage(reason, { duration: 5000 });
+  };
   // The install suggestion is device-local. Only a confirmed response can offer joining.
   const showPreparation = choir.isPreviewEntry || (!identity.restoring && !access.retained &&
     (access.local ? online && access.rememberedMembership && identity.onlineState !== "signed-out"
@@ -398,7 +417,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                       setOpenedScoreId(current => current === score.id ? null : current);
                     }
                   }}>
-                <ScoreFileRow score={score} sessionId={identity.authenticatedSessionId} explainUnavailable={false}
+                <ScoreFileRow score={score} sessionId={identity.authenticatedSessionId} onUnavailable={explainDownload}
                   experience={choir.isPreviewEntry === true} label={name} description={t("choirFileSize", { fileSize: formatFileSize(score.currentVersion.sizeBytes) })}
                   userId={userId} choirId={choirId} scoreId={score.id} local={localFilesOnly} hasGeneratedXml={presentation.hasGeneratedXml}
                   onOpen={scrollY => beforeScoreOpen(score, scrollY)}
@@ -424,7 +443,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                       setAttachmentReveal(expanding ? { scoreId: score.id, scope: revealScope, scrollY: window.scrollY } : undefined);
                       setExpandedScoreIds(current => { const next = new Set(current); if (expanding) next.add(score.id); else next.delete(score.id); return next; });
                     }} />
-                  <div className="file-row__offline"><OfflineScoreControl experience={choir.isPreviewEntry === true} score={score} authenticatedUserId={userId ?? null} authenticatedSessionId={identity.authenticatedSessionId} disabled={session.isPending || access.local} onOnlineOpen={() => {
+                  <div className="file-row__offline"><OfflineScoreControl experience={choir.isPreviewEntry === true} score={score} authenticatedUserId={userId ?? null} authenticatedSessionId={identity.authenticatedSessionId} disabled={session.isPending || access.local} onUnavailable={explainDownload} onOnlineOpen={() => {
                     beforeScoreOpen(score);
                     void navigate(readerHref({ choirId, scoreId: score.id, experience: choir.isPreviewEntry === true }));
                   }} /></div>

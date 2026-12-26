@@ -14,6 +14,9 @@
     "createPrompt": "Want to create a Drive for your team?"
   },
   "identity": {
+    "syncPaused": "Sync paused",
+    "syncHelp": "Can’t connect right now. Saved content is still available.",
+    "clearLocal": "Clear account data on this device",
     "localUnavailable": "We couldn't verify your local identity yet. Your saved content is still available.",
     "unreachable": "Could not connect.",
     "signedOut": "Log in again to sync. You can keep using saved content.",

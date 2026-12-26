@@ -14,6 +14,9 @@
     "createPrompt": "¿Quieres crear un unidad para tu equipo?"
   },
   "identity": {
+    "syncPaused": "Sincronización en pausa",
+    "syncHelp": "No se pudo conectar. El contenido guardado sigue disponible.",
+    "clearLocal": "Borrar los datos de la cuenta en este dispositivo",
     "localUnavailable": "La verificación de identidad local aún no se ha completado y el contenido guardado aún se conserva.",
     "unreachable": "No se pudo conectar.",
     "signedOut": "Después de iniciar sesión nuevamente y sincronizar, el contenido guardado se puede seguir usando.",

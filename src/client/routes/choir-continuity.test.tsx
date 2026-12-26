@@ -22,7 +22,7 @@ it.each(['temporary', 'missing-data', 'signed-out', 'new-session'] as const)('ke
   const input = await screen.findByRole('textbox', { name: '我在此云盘的显示名' });
   fireEvent.change(input, { target: { value: '尚未保存的名字' } });
   expect(input).toHaveValue('尚未保存的名字');
-  state.error = { status: 503 };
+  state.error = { status: boundary === 'missing-data' ? 401 : 503 };
   state.dataMissing = boundary === 'missing-data';
   view.rerender(tree());
   await waitFor(() => expect(screen.getByRole('button', { name: '保存' })).toBeDisabled());
@@ -35,11 +35,12 @@ it.each(['temporary', 'missing-data', 'signed-out', 'new-session'] as const)('ke
   expect(reopened).toBe(input);
   expect(reopened).toHaveValue('尚未保存的名字');
   if (boundary === 'signed-out' || boundary === 'new-session') {
-    if (boundary === 'signed-out') state.error = { status: 401 };
+    // get-session confirms sign-out with null data and no request error.
+    if (boundary === 'signed-out') state.dataMissing = true;
     else state.sessionId = 'another-session';
     view.rerender(tree());
     await waitFor(() => expect(screen.queryByRole('textbox', { name: '我在此云盘的显示名' })).not.toBeInTheDocument());
-    state.error = null;
+    state.dataMissing = false;
     view.rerender(tree());
     await screen.findByRole('button', { name: '修改显示名' });
     expect(screen.queryByRole('textbox', { name: '我在此云盘的显示名' })).not.toBeInTheDocument();

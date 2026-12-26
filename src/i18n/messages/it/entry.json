@@ -14,6 +14,9 @@
     "createPrompt": "Vuoi creare un drive per il tuo team?"
   },
   "identity": {
+    "syncPaused": "Sincronizzazione in pausa",
+    "syncHelp": "Impossibile connettersi al momento. I contenuti salvati restano disponibili.",
+    "clearLocal": "Cancella i dati dell’account su questo dispositivo",
     "localUnavailable": "La verifica dell'identità locale non è stata ancora completata e il contenuto salvato è ancora conservato.",
     "unreachable": "Connessione non riuscita.",
     "signedOut": "Dopo aver effettuato nuovamente l'accesso ed effettuato la sincronizzazione, è possibile continuare a utilizzare il contenuto salvato.",

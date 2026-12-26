@@ -38,7 +38,7 @@ it("retains the displayed owner through a session failure while local identity r
   expect(result.current.authenticatedUserId).toBe("another-owner");
 });
 
-it("treats a forbidden session read as a definitive cloud denial", async () => {
+it("withholds cloud access without treating a 403 as logout", async () => {
   const previous = { ...state };
   state.owner = Promise.resolve("user:owner" as LocalWorkspaceOwnerKey);
   state.data = null;
@@ -46,7 +46,7 @@ it("treats a forbidden session read as a definitive cloud denial", async () => {
   const { result, unmount } = renderHook(() => useApplicationIdentity());
   try {
     await waitFor(() => expect(result.current.localUserId).toBe("owner"));
-    expect(result.current.onlineState).toBe("signed-out");
+    expect(result.current.onlineState).toBe("unreachable");
     expect(result.current.authenticatedSessionId).toBeNull();
   } finally {
     unmount();

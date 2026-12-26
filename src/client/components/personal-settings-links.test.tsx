@@ -94,3 +94,24 @@ it("requests product admin access only once online", async () => {
   expect(await screen.findByRole("link", { name: "产品后台" })).toBeVisible();
   expect(fetch).toHaveBeenCalledOnce();
 });
+
+it("lets a brief failure recover quietly and keeps confirmed sign-out distinct", async () => {
+  vi.useFakeTimers();
+  try {
+    const local = { ...identity, authenticatedUserId: null, authenticatedSessionId: null };
+    const { rerender } = render(settings({ identity: { ...local, onlineState: "unreachable" } }));
+    const account = screen.getByRole("link", { name: "账户" });
+    act(() => vi.advanceTimersByTime(750));
+    expect(account).not.toHaveTextContent("暂时无法同步");
+    rerender(settings({ identity: { ...local, onlineState: "checking" } }));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(account).toHaveTextContent("暂时无法同步");
+    expect(account).not.toHaveTextContent("重新登录");
+    rerender(settings({ identity: { ...local, onlineState: "signed-out" } }));
+    expect(account).toHaveTextContent("重新登录");
+    expect(account).toHaveAttribute("href", "/user");
+    expect(screen.queryByRole("button", { name: "退出登录" })).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});

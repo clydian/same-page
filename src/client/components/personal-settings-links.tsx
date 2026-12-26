@@ -6,6 +6,7 @@ import { useMessages } from "../../i18n";
 import { buildVersion } from "../../shared/build";
 import type { ApplicationIdentity } from "../auth/application-identity";
 import { loginHref } from "../auth/login-return";
+import { useAccountIssue } from "../auth/use-account-issue";
 import { useLogout } from "../auth/logout-context";
 import { ConnectionSettings } from "../connection/connection-control";
 import { useNetworkStatus } from "../platform/use-network-status";
@@ -18,6 +19,8 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
   identity: Identity; drive?: Drive; choirId?: string; experience: boolean;
 }) {
   const t = useMessages("common");
+  const entry = useMessages("entry");
+  const issue = useAccountIssue(identity.onlineState, 1500);
   const logout = useLogout();
   const online = useNetworkStatus();
   const sessionKey = identity.authenticatedUserId && identity.authenticatedSessionId
@@ -35,7 +38,14 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
     <section aria-labelledby="workspace-app-settings">
       <h2 id="workspace-app-settings">{t("appSettings")}</h2>
       <div className="workspace-settings-list">
-        {identity.localUserId ? <SettingLink to="/user" icon={UserRound}>{t("account")}</SettingLink>
+        {identity.localUserId || issue ? <Link to="/user" className="workspace-settings-row">
+          <UserRound size={18} aria-hidden="true" />
+          <span>{t("account")}{issue && <small className="account-sync-status" role="status">
+            {issue === "local-unavailable" ? entry("identity.retryVerify") : entry("identity.syncPaused")}
+          </small>}</span>
+          {signedOut && <small className="account-sign-in">{entry("identity.loginAgain")}</small>}
+          <ChevronRight size={16} aria-hidden="true" />
+        </Link>
           : signedOut && <SettingLink to={choirId ? loginHref(`/choirs/${choirId}`) : "/login"} icon={LogIn}>{t("signIn")}</SettingLink>}
         <LanguageSelect settings />
         {identity.localUserId && <SettingLink to={experience ? "/appearance?experience=1" : "/appearance"} icon={Palette}>{t("appearance")}</SettingLink>}
@@ -46,7 +56,7 @@ export function PersonalSettingsLinks({ identity, drive, choirId, experience }: 
         <SettingLink to="/privacy" icon={ShieldCheck}>{t("privacy")}</SettingLink>
         <SettingLink to="/terms" icon={FileText}>{t("terms")}</SettingLink>
         {online && sessionKey && <AdminSettingsLink key={sessionKey} />}
-        {identity.localUserId && <Button className="workspace-settings-row" onPress={() => void logout.request()}>
+        {identity.localUserId && !signedOut && <Button className="workspace-settings-row" onPress={() => void logout.request()}>
           <LogOut size={18} aria-hidden="true" /><span>{t("signOut")}</span>
         </Button>}
       </div>
