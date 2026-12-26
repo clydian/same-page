@@ -681,6 +681,12 @@ describe("authentication and choir boundaries", () => {
       status: "display-name-required",
       choir: { id: provisioned.choirId },
     });
+    const staleJoin = await callWorker("/api/choirs/join-current-guest", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: `${memberCookie}; ${currentGuestCookie}` },
+      body: JSON.stringify({ choirId: "another-drive", displayName: "小花" }),
+    });
+    expect(staleJoin.status).toBe(409);
     const joinResponse = await callWorker("/api/choirs/join-current-guest", {
       method: "POST",
       headers: {

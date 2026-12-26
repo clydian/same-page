@@ -15,7 +15,7 @@ function isGuestLookup(request) {
 }
 
 test("invited guest crosses isolated browsers and cold-starts with only the copied cookie", { timeout: 120000 }, async t => {
-  const fixture = await startStorageFixture({ invite: true, authenticated: true });
+  const fixture = await startStorageFixture({ invite: true, authenticated: true, nonMember: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch(); t.after(() => browser.close());
   const wechat = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 }, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 MicroMessenger/8.0" });
@@ -126,6 +126,11 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   assert.equal(await freshLaunch.evaluate(() => document.featurePolicy.allowsFeature("camera")), false);
   await freshLaunch.close();
   const android = await browser.newContext({ locale: "zh-CN", viewport: { width: 360, height: 800 }, userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36" });
+  // The external browser may already have an account, but no membership.
+  const { email, password } = fixture.accounts[1];
+  assert.equal((await android.request.post(`${fixture.origin}/api/auth/sign-in/email`, {
+    headers: { origin: fixture.origin }, data: { email, password },
+  })).status(), 200);
   const androidPage = await android.newPage();
   await androidPage.goto(bridge);
   await expect(androidPage.getByText("打开浏览器菜单 ⋮", { exact: false })).toBeVisible();
@@ -147,6 +152,11 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(recovery.locator("..")).not.toHaveAttribute("open");
   await recovery.click();
   await expect(androidPage.getByText(/允许“创建桌面快捷方式”/)).toBeVisible();
+  await androidPage.getByRole("link", { name: "先看谱" }).click();
+  await androidPage.getByRole("button", { name: "加入云盘", exact: true }).click();
+  await androidPage.getByLabel("显示名", { exact: true }).fill("新团员");
+  await androidPage.getByRole("button", { name: "加入并进入" }).click();
+  await expect(androidPage.getByRole("button", { name: /^离线副本/ })).toBeEnabled();
   await android.close();
   const owner = fixture.accounts[0];
   assert.equal((await fresh.request.post(`${fixture.origin}/api/auth/sign-in/email`, { headers: { origin: fixture.origin }, data: { email: owner.email, password: owner.password } })).status(), 200);

@@ -76,6 +76,7 @@ import { LoadingStatus } from "../components/loading-status";
 
 const LibraryExportDialog = lazy(() => import("../score-library/library-export-dialog").then(module => ({ default: module.LibraryExportDialog })));
 
+const JoinDriveDialog = lazy(() => import("../drives/join-drive-dialog").then(module => ({ default: module.JoinDriveDialog })));
 const DriveSetup = lazy(() => import("../drives/drive-setup"));
 
 export default function ChoirPage() {
@@ -86,6 +87,7 @@ export default function ChoirPage() {
 }
 
 function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; identity: ApplicationIdentity; cacheOwner: DriveCacheOwnerKey }) {
+  const [joiningGuest, setJoiningGuest] = useState(false);
   const [openedScoreId, setOpenedScoreId] = useReturnState<string | null>(`opened-score:${cacheOwner}:${choirId}`, null);
   const t = useMessages("library");
   const entry = useMessages("entry");
@@ -364,6 +366,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     feedback.setMessage(reason, { duration: 5000 });
   };
   // The install suggestion is device-local. Only a confirmed response can offer joining.
+  const canJoinGuest = identity.authenticatedUserId && !access.local && !access.retained && !access.isMember && !choir.isPreviewEntry;
   const showPreparation = choir.isPreviewEntry || (!identity.restoring && !access.retained &&
     (access.local ? online && access.rememberedMembership && identity.onlineState !== "signed-out"
       : identity.onlineState === "authenticated" || identity.onlineState === "signed-out"));
@@ -394,7 +397,12 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         identity.authenticatedUserId && <GoExpiryReminder choirId={choirId} userId={identity.authenticatedUserId} />}
       <main className="page-shell file-library">
         {access.retained && <p role="status">{t("choirCloudDiskCannotAccessed")}</p>}
+        {joiningGuest && canJoinGuest && <Suspense fallback={null}>
+          <JoinDriveDialog open identity={identity} admitted={{ choir, onJoined: refreshAfterMutation }}
+            onClose={() => setJoiningGuest(false)} />
+        </Suspense>}
         {showPreparation && <DrivePreparation
+          onJoin={canJoinGuest ? () => setJoiningGuest(true) : undefined}
           joinChoirId={!access.local && !choir.isPreviewEntry && !(identity.authenticatedUserId && access.isMember) ? choirId : undefined} />}
         <section className="library-workspace" aria-label={t("score")} aria-busy={snapshot.reading.request === "pending"}>
           {search.trim() && <p className="visually-hidden" role="status">{t(localFilesOnly ? "localScoreSearchResultCount" : "scoreSearchResultCount", { count: visibleScores.length })}</p>}
