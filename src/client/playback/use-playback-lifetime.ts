@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { clearPlaybackPreparation } from './playback-preparation';
 import { attachmentFetch } from '../score-library/attachments/request';
 import { attachmentPath } from '../score-library/attachments/api';
-import { isSettingsReadDenied } from '../settings/settings-request';
+import { driveReadError, isSettingsReadDenied } from '../settings/settings-request';
 import { holdUpdate } from '../updates/update-safety';
 import { onDriveChange } from '../settings/navigation-events';
 import { playbackStore, stopPlayback, type PlaybackSource } from './playback-store';
@@ -23,7 +23,7 @@ export function usePlaybackLifetime(source: PlaybackSource) {
     const verify = async () => {
       try {
         const response = await attachmentFetch(attachmentPath(source.choirId, source.score.id, source.attachment.id), { signal: abort.signal });
-        if ([401, 403, 404].includes(response.status)) revoke();
+        if (!response.ok) throw await driveReadError(response);
       } catch (reason) {
         if (isSettingsReadDenied(reason)) revoke();
         // Temporary failure does not revoke an already loaded source.

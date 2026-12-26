@@ -118,7 +118,7 @@ it.each(["current", "other", "conflict", "denied", "revoked", "gateway"])("limit
   });
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
   if (mode === "current" || mode === "denied" || mode === "gateway") {
-    await vi.waitFor(() => expect(show).toHaveBeenCalledWith({ ...saved, items: [{ ...child, text: null }] }));
+    await vi.waitFor(() => expect(show).toHaveBeenCalledWith(saved));
   }
   if (mode === "gateway") {
     release(new Response("gateway", { status: 403 }));
@@ -143,36 +143,41 @@ it.each(["current", "other", "conflict", "denied", "revoked", "gateway"])("limit
 });
 
 it("verifies online access without downloading the cached body and only clears it on confirmed denial", async () => {
-  const { drive, file, signal } = await cachedPdf();
+  const { directory, drive, file, signal } = await cachedPdf();
   const preview = (online = true) => readMaterialPreview("reader", drive, file, "/file", online, signal);
   const send = vi.fn().mockResolvedValueOnce(new Response(null, {
     headers: { "X-Same-Page-Material-Revision": "1", "Content-Length": "1" },
   })).mockRejectedValueOnce(new DOMException("slow", "TimeoutError"))
     .mockResolvedValueOnce(new Response(null, { status: 403 }))
     .mockResolvedValueOnce(new Response(null, { status: 404 }))
-    .mockResolvedValueOnce(new Response(null, { headers: { "X-Same-Page-Material-Revision": "2" } }))
     .mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status: 403 }));
   vi.stubGlobal("fetch", send);
   expect((await preview())?.size).toBe(1);
   expect(send).toHaveBeenCalledExactlyOnceWith("/file", expect.objectContaining({ method: "HEAD", headers: { "X-Same-Page-Owner-User-Id": "reader" } }));
-  await expect(preview()).rejects.toMatchObject({ name: "TimeoutError" });
+  expect((await preview())?.size).toBe(1);
   expect((await preview(false))?.size).toBe(1);
   for (const status of [403, 404]) {
     await expect(preview()).rejects.toMatchObject({ status, confirmedDenial: false });
     expect((await preview(false))?.size).toBe(1);
   }
+  await materialFileRecords().delete(materialFileKey(directory.ownerKey, drive, file.id));
   await expect(preview()).rejects.toMatchObject({ status: 403, confirmedDenial: true });
+  expect(await readMaterialDirectory("reader", drive, undefined, false, signal)).toBeUndefined();
   expect(await preview(false)).toBeNull();
 });
 
-it("does not fall back to an old PDF if a different revision is online but the download fails", async () => {
+it("shows the saved PDF while HEAD is pending and stops on a changed revision", async () => {
   const { drive, file, signal } = await cachedPdf();
-  const send = vi.fn().mockResolvedValueOnce(new Response(null, {
-    headers: { "X-Same-Page-Material-Revision": "2", "Content-Length": "1" },
-  })).mockRejectedValueOnce(new TypeError("connection lost"));
+  const show = vi.fn(async () => {});
+  let release!: (response: Response) => void;
+  const send = vi.fn(() => new Promise<Response>(resolve => { release = resolve; }));
   vi.stubGlobal("fetch", send);
-  expect(await readMaterialPreview("reader", drive, file, "/file", true, signal)).toBeNull();
-  expect(send).toHaveBeenCalledTimes(2);
+  const read = readMaterialPreview("reader", drive, file, "/file", true, signal, { sessionId: "current", show });
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  expect(show).toHaveBeenCalledWith(expect.objectContaining({ size: 1 }));
+  release(new Response(null, { headers: { "X-Same-Page-Material-Revision": "2", "Content-Length": "1" } }));
+  await expect(read).rejects.toThrow("material_revision_unavailable");
+  expect(send).toHaveBeenCalledOnce();
 });
 
 it("keeps a captured PDF across ordinary refreshes but stops on session replacement or drive revocation", async () => {

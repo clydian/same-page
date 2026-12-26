@@ -20,8 +20,7 @@ and rollout transitions alongside changes to callers, tests, and documentation.
 
 ### Weak networks and offline use
 
-Show safe local content immediately and refresh in the background so a slow
-or active connection never delays it compared with offline use.
+Anything readable offline for the current account must open immediately online too, with permission checks and refreshes in the background.
 
 Prioritize uninterrupted reading, playback and editing on unreliable networks.
 Do not interrupt active work or discard verified local data just to handle rare

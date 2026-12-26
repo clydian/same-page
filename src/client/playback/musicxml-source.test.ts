@@ -40,6 +40,22 @@ beforeEach(() => {
   vi.mocked(attachmentFetch).mockImplementation(async () => new Response(bytes.slice(), { headers: { 'X-Attachment-Revision': '1' } }));
 });
 afterEach(() => { for (const lease of leases) lease.release(); clearPlaybackPreparations(); vi.useRealTimers(); vi.restoreAllMocks(); });
+it('opens a verified offline source while metadata is pending and reports a late denial', async () => {
+  let deny!: (reason: unknown) => void;
+  vi.mocked(readAttachment).mockReturnValueOnce(new Promise((_, reject) => { deny = reject; }));
+  vi.mocked(readOfflineMusicXml).mockResolvedValueOnce(bytes);
+  const lease = acquirePlaybackPreparation(source);
+  leases.push(lease);
+  const invalidate = vi.fn();
+  const result = await resolveMusicXmlSource(source, signal(), lease, { onInvalidated: invalidate });
+  expect(result).toMatchObject({ tier: 'offline', bytes, save: null });
+  expect(readAttachment).toHaveBeenCalledOnce();
+  expect(attachmentFetch).not.toHaveBeenCalled();
+  const error = new SettingsRequestError(403, 'forbidden');
+  deny(error);
+  await vi.waitFor(() => expect(invalidate).toHaveBeenCalledWith(error));
+});
+
 it('authorizes before choosing prepared input and never reads raw storage on a prepared hit', async () => {
   primePreparation(bytes);
   const result = await resolve();
@@ -95,9 +111,10 @@ it.each([['3', 'attachmentUpdated'], ['1', 'attachmentRevisionMissing']])('maps 
   await expect(resolve()).rejects.toMatchObject({ code });
   expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(access.save).not.toHaveBeenCalled();
 });
-it.each([401, 403, 404, 409])('a file rejection %s never accepts an available offline original', async status => {
+it.each([[401, 'unauthorized'], [403, 'forbidden'], [404, 'attachment_not_found'], [409, 'attachment_conflict']] as const)(
+  'a confirmed file rejection %s never accepts an available offline original', async (status, error) => {
   vi.mocked(readOfflineMusicXml).mockResolvedValue(bytes);
-  vi.mocked(attachmentFetch).mockResolvedValue(new Response(null, { status }));
+  vi.mocked(attachmentFetch).mockResolvedValue(Response.json({ error }, { status }));
   await expect(resolve()).rejects.toMatchObject({ status });
   expect(readOfflineMusicXml).not.toHaveBeenCalled(); expect(access.save).not.toHaveBeenCalled();
   expect(revokeOfflineMusicXml).toHaveBeenCalledTimes(status === 409 ? 0 : 1);
@@ -238,7 +255,7 @@ it('reports authorized original download progress from received bytes', async ()
   controller.enqueue(new Uint8Array([1,2]));controller.enqueue(new Uint8Array([3,4]));controller.close();
  }}), {headers:{'X-Attachment-Revision':'1'}}));
  const lease=acquirePlaybackPreparation(source);leases.push(lease);
- const result=await resolveMusicXmlSource(source,signal(),lease,undefined,progress=>updates.push(progress));
+ const result=await resolveMusicXmlSource(source,signal(),lease,{ onProgress: progress => updates.push(progress) });
  expect(result.bytes).toEqual(bytes);
  expect(updates).toEqual([{phase:'access'},{phase:'local'},{phase:'download',loaded:0,total:4},{phase:'download',loaded:2,total:4},{phase:'download',loaded:4,total:4}]);
 });
@@ -249,7 +266,7 @@ it('cancels a stalled original stream without accepting bytes or offline fallbac
   start(controller) { stream = controller; }, cancel,
  }), { headers: { 'X-Attachment-Revision': '1' } }));
  const updates: unknown[] = [], lease = acquirePlaybackPreparation(source); leases.push(lease);
- const result = resolveMusicXmlSource(source, abort.signal, lease, undefined, progress => updates.push(progress));
+ const result = resolveMusicXmlSource(source, abort.signal, lease, { onProgress: progress => updates.push(progress) });
  const rejection = expect(result).rejects.toThrow('cancelled');
  await vi.waitFor(() => expect(updates).toContainEqual({ phase: 'download', loaded: 0, total: 4 }));
  stream.enqueue(new Uint8Array([1, 2]));

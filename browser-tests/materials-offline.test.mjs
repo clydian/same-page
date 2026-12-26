@@ -145,11 +145,15 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     const cold = await holdDirectory();
     await tab("资料").click();
     await cold.waitForRequest();
+    // The saved image opens while both the directory and file check are pending.
+    let deny;
+    const pending = new Promise(resolve => { deny = resolve; });
+    await page.route(imageUrl, async route => { await pending; await route.fulfill({ status: 403 }); }, { times: 1 });
+    const head = page.waitForRequest(imageUrl);
     await openImage();
+    assert.equal((await head).method(), "HEAD");
     await expect(dialog.getByRole("link")).toHaveCount(0);
-    await close();
-    await page.route(imageUrl, route => route.fulfill({ status: 403 }), { times: 1 });
-    await row("合成站位图.png").click();
+    deny();
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
     await expect(dialog.getByRole("link")).toHaveCount(0);
     await close();
@@ -194,7 +198,7 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     assert.equal(missingFile.status(), 404);
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();
     await expect(dialog.getByRole("link")).toHaveCount(0);
-    // A bare HEAD 404 blocks opening. Only the directory confirms deletion.
+    // A bare HEAD 404 stops the preview. Only the directory confirms deletion.
     assert.deepEqual(await cachedImageSizes(), [image.length, image.length]);
     await close();
     await reconnect.resume();

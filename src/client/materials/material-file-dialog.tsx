@@ -19,8 +19,8 @@ import { connections, connectionUrl } from "../connection/connection";
 const loadPdf = () => import("../score-library/attachments/pdf-preview");
 const loadMarkdown = () => import("../score-library/attachments/markdown-preview");
 
-export function MaterialFileDialog({ entry, path, choirId, userId, online, directoryReady, onDenied, onClose }: {
-  entry: MaterialEntry; path: string; choirId: string; userId: string; online: boolean;
+export function MaterialFileDialog({ entry, path, choirId, userId, sessionId, online, directoryReady, onDenied, onClose }: {
+  entry: MaterialEntry; path: string; choirId: string; userId: string; sessionId: string | null; online: boolean;
   directoryReady: boolean; onDenied(status: number): void; onClose(): void;
 }) {
   const t = useMessages("library");
@@ -40,8 +40,8 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, direc
     if (!canPreview || !contentType) return;
     const controller = new AbortController();
     let objectUrl: string | undefined;
-    void readMaterialPreview(userId, choirId, entry, path, preferNetwork, controller.signal).then(async blob => {
-      if (controller.signal.aborted) return;
+    const show = async (blob: Blob | null) => {
+      if (controller.signal.aborted || objectUrl) return;
       if (!blob) {
         if (kind === "audio" && navigator.onLine === false) setAudioOffline(true);
         else setFailed(true);
@@ -55,7 +55,8 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, direc
       } else {
         setContent(objectUrl);
       }
-    }).catch(error => {
+    };
+    void readMaterialPreview(userId, choirId, entry, path, preferNetwork, controller.signal, { sessionId, show }).then(show).catch(error => {
       if (controller.signal.aborted) return;
       if (error instanceof MaterialRequestError && [401, 403, 404].includes(error.status)) {
         setDenied(true);
@@ -67,7 +68,7 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, direc
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [canPreview, choirId, contentType, entry, isDocument, kind, path, preferNetwork, userId]);
+  }, [canPreview, choirId, contentType, entry, isDocument, kind, path, preferNetwork, sessionId, userId]);
 
   const cannotPreview = !canPreview || failed;
   const size = cannotPreview ? "compact"
@@ -86,7 +87,7 @@ export function MaterialFileDialog({ entry, path, choirId, userId, online, direc
       <Download size={16} aria-hidden="true" />{downloadLabel}
     </a>}
   </div>;
-  const loading = <LoadingStatus>{t(directoryReady ? "pdfPreviewLoading" : "materials.checkingAccess")}</LoadingStatus>;
+  const loading = <LoadingStatus>{t("pdfPreviewLoading")}</LoadingStatus>;
   let preview = unavailable;
   if (!cannotPreview) {
     if (content === undefined) preview = loading;

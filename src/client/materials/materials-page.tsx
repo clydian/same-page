@@ -89,15 +89,17 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         if (current?.action !== "view") return current;
         const entry = result.items.find(item => item.id === current.entry.id && item.kind === current.entry.kind);
         if (!entry) return null;
-        // A click on a summary waits for the actual directory body. Never
-        // substitute cached text or restart a verified file on refresh.
-        if (entry.kind === "text" && current.entry.text === null) return { action: "view", entry };
+        // Update open text in place without restarting unchanged file viewers.
+        if (entry.kind === "text") return { action: "view", entry };
         return entry.updatedAt === current.entry.updatedAt ? current : null;
       });
     };
     void readMaterialDirectory(userId, choirId, folderId, writable, controller.signal, {
       current: writable ? directories.get(folderId) : undefined,
-      preview: sessionId ? { sessionId, show: setPreview } : undefined,
+      preview: sessionId ? { sessionId, show(saved) {
+        setPreview(saved);
+        if (!saved) setTask(current => current?.action === "view" ? null : current);
+      } } : undefined,
       onFresh: showDirectory,
     }).then(result => {
       if (published || controller.signal.aborted || (writable && !active())) return;
@@ -345,8 +347,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
               {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
             </small>
           </span></>;
-          // Only the file endpoint can independently authorize a preview.
-          // Text shares the in-flight directory read. No actions or URLs.
+          // The local copy is read-only. No external URLs or mutations.
           if (!directory) return <li className="file-row material-row" key={item.id}>
             {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
               : item.kind === "text" || item.kind === "file"
@@ -404,10 +405,10 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     </LibraryTaskDialog>}
     {task?.action === "view" && (task.entry.kind === "file"
       ? <MaterialFileDialog key={`${task.entry.id}:${task.entry.updatedAt}`} entry={task.entry} choirId={choirId} userId={userId} online={writable}
-        directoryReady={Boolean(directory)} onDenied={denyPreview} path={materialFilePath(choirId, task.entry.id)} onClose={() => show(null)} />
+        sessionId={sessionId} directoryReady={Boolean(directory)} onDenied={denyPreview} path={materialFilePath(choirId, task.entry.id)} onClose={() => show(null)} />
       : <LibraryTaskDialog title={task.entry.name} onClose={() => show(null)}>
         {task.entry.text !== null ? <p className="material-text">{task.entry.text}</p> : <>
-          <p role="status">{t(loadIssue === null ? "materials.checkingAccess" : "materials.loadFailed")}</p>
+          <p role="status">{t(loadIssue === null ? "materials.loading" : "materials.loadFailed")}</p>
           {writable && <Button className="secondary-button" onPress={retryDirectory}>{t("retry")}</Button>}
         </>}
       </LibraryTaskDialog>)}

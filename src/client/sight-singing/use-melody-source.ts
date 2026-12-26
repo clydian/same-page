@@ -53,7 +53,6 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
   if (state && state.key !== key) setState(undefined);
   const active = state?.key === key && state.attempt === attempt ? state : undefined;
   const current = active && 'document' in active ? active : null;
-  const waitingForConnection = !current && !canReadCloud && source?.kind === 'library' && navigator.onLine;
   const cloudAvailable = useEffectEvent(() => canReadCloud);
   const memberDenied = useEffectEvent(handlers.onMemberDenied);
   const copySaved = useEffectEvent(handlers.onCopySaved);
@@ -63,7 +62,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
   const verifyLibrary = useRef<() => void>(undefined);
   const verifyOnReconnect = useEffectEvent(() => { if (canReadCloud && current) verifyLibrary.current?.(); });
   const retryCloudOnReconnect = useEffectEvent(() => {
-    if (canReadCloud && source?.kind === 'cloud' && active && 'error' in active) retry();
+    if (canReadCloud && (source?.kind === 'cloud' || source?.kind === 'library') && active && 'error' in active) retry();
   });
   useEffect(() => {
     verifyOnReconnect();
@@ -72,7 +71,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
   }, [canReadCloud]);
   useEffect(() => {
     const source = currentSource();
-    if (!source || waitingForConnection) return;
+    if (!source) return;
     const lifetime = new AbortController();
     const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(source.kind === 'cloud' ? 30_000 : MUSICXML_READ_TIMEOUT_MS)]);
     const playback = source.kind === 'library' ? source.playback : null;
@@ -81,6 +80,12 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
     const navigationCurrent = captureNavigationIdentity();
     const revoke = () => { lifetime.abort(); setState({ key, attempt, error: 'unavailable' }); };
     const unobserve = onDriveChange(change => { if (playback && change.driveId === choirId && change.dropAuthority) revoke(); });
+    const invalidateLibrary = (reason: unknown) => {
+      if (!playback || lifetime.signal.aborted) return;
+      clearPlaybackPreparation(playback);
+      if (isSettingsReadDenied(reason)) void revokeOfflineMusicXml(playback).catch(() => undefined);
+      revoke();
+    };
     const verify = () => {
       if (!playback || !cloudAvailable() || document.visibilityState !== 'visible' || lifetime.signal.aborted) return;
       const authorityCurrent = captureNavigationIdentity();
@@ -88,9 +93,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
         validateMusicXmlAttachment(playback, fresh);
       }).catch(reason => {
         if (lifetime.signal.aborted || !authorityCurrent() || (!isSettingsReadDenied(reason) && !attachmentChanged(reason))) return;
-        clearPlaybackPreparation(playback);
-        if (isSettingsReadDenied(reason)) void revokeOfflineMusicXml(playback).catch(() => undefined);
-        revoke();
+        invalidateLibrary(reason);
       });
     };
     verifyLibrary.current = verify;
@@ -98,7 +101,7 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
     window.addEventListener('online', verify);
     const open = async (): Promise<SourceRead> => {
       if (source.kind === 'library' && lease) {
-        const library = cloudAvailable() ? await resolveMusicXmlSource(source.playback, signal, lease) : undefined;
+        const library = cloudAvailable() ? await resolveMusicXmlSource(source.playback, signal, lease, { onInvalidated: invalidateLibrary }) : undefined;
         const bytes = library?.bytes ?? await readOfflineMusicXml(source.playback, signal);
         if (!bytes) throw new Error('question_source_unavailable');
         return { bytes, name: source.playback.attachment.name, library };
@@ -178,11 +181,11 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       window.removeEventListener('focus', verify);
       window.removeEventListener('online', verify);
     };
-  }, [key, attempt, waitingForConnection]);
+  }, [key, attempt]);
   const failure = active && 'error' in active ? active.error : undefined;
   return {
     document: current?.document ?? null, bytes: current?.bytes ?? null, name: current?.name ?? null,
-    failed: waitingForConnection || Boolean(failure), invalidUpload: failure === 'invalid-upload', retry,
+    failed: Boolean(failure), invalidUpload: failure === 'invalid-upload', retry,
     download: active && 'phase' in active ? active : null,
   };
 }
