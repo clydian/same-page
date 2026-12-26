@@ -345,7 +345,7 @@ export function AnnotationOverlay({
     }
     if (tool === "eraser") {
       capturePointer(event.currentTarget, event.pointerId);
-      notes.begin(event.pointerId, activeLayerId, "eraser", event.timeStamp);
+      notes.begin(event.pointerId, activeLayerId, { kind: "eraser", pageNumber }, event.timeStamp);
       eraseAt(event);
       return;
     }
