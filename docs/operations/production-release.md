@@ -90,7 +90,16 @@ authorization code、token、完整 profile 或 Secret。
 | 中国大陆网络下 Google 超时 | 记录网络、设备和时间，将 Google 判为该场景不可用；确认邮箱入口始终可见可用。不要通过放宽 OAuth 校验或增加代理回调规避。 |
 
 后续 `main` 发布必须先通过 CI 根据变更范围选择的门禁；无法识别范围时运行完整门禁，影响生产产物、migration 或常规生产工作流 `.github/workflows/ci.yml` 的变更选择 deploy job。日常 deploy 还要求 repository variable `RELEASE_CHANNELS_ENABLED=true`。正式发布或 migration 前，本地运行全量超集 `npm run check:full`；先运行 `npm ci` 和 `npx playwright install chromium webkit`（本地 Linux 可使用 `--with-deps`；常规 CI 使用固定预装镜像，见 [环境说明](ci.md#本地浏览器检查)）。`npm run check` 不包含 PWA 更新交接及加载性能，不能作为发布前的完整集合。
-deploy job 在生产锁内核对发布顺序，记录发布尝试，在汇总 verify 通过后，下载 integration 封存的原始产物并校验完整清单，再执行 D1 恢复点记录、旧图片 Queue consumer 定向解绑（见 [退役顺序](image-renderer-retirement.md#生产退役顺序)）、migrations、迁移后聚合/结构核查、Wrangler deploy 与线上机器验证。迁移或验证失败时 workflow 失败，不能记为发布成功。部署阶段不重新构建。
+
+**候选选择与生产锁**
+
+1. 只有本次 push 需要发布时，才在原有检查上并入实际 Beta 到候选的累计范围。用 Beta 客户端选择读取 `/api/client-release`，由 Worker 从 D1 主库读 ready 指针并校验清单。读取失败时扩大到完整验证。官网、文档等独立变更仍按原规则处理。
+2. `checks` 用锁定的 Linux 依赖打包 Wrangler、Zod 和 R2 SDK，工具包保留一天。部署仅使用本次运行的包并在解压前核对 SHA-256。过期时完整重跑 CI。生产构建仍独立封存，部署不重建。
+3. `same-page-production` 保持 `queue: max` 且不中断正在发布的版本。锁内重新读取 Beta，按当前差异核对同一运行、同一 SHA 的实际步骤和全部所需分片。仅当最近十次 main push 中有通过这些检查且等待部署的后代时，旧候选可在写入前退出。查询后代失败则保留当前候选。查看 `Admit verified frontend to beta` 是否实际成功，跳过的 deploy 也可能显示绿色。
+4. 最新 admission 即使中断也保留防回退作用。已发布范围只认 Beta 指针，上传与切换前再次对照 D1。基线变化导致证据不足、Stable 变化导致报告失效，或后继部署失败时，保留现状并用当前 main 完整重验。不要在锁内补跑常规测试或恢复旧 Worker。
+5. 每次准入仍记录 D1 恢复点与聚合，执行身份检查、远端 `wrangler d1 migrations apply`、迁移后外键、游标和结构检查，再部署 Worker 并线上验收。真实待迁移由 D1 记录决定，任何一次 push 的文件列表都不能替代它。
+6. 生产已完成 0005 文件名回填、0020 所有者转换（已移除 memberships.role）、0025 图片退役和官网初始化。历史助手仍可用于旧库恢复或首次引导，按[图片退役顺序](image-renderer-retirement.md#生产退役顺序)和[官网说明](public-introduction.md)处理。日常 App 发布不再执行这些操作。
+
 
 构建身份、HTML meta、Worker 须匹配显式 expected SHA；实际脚本逐个核对已验证发布包 `dist/client/build.json` 中的 SHA256（包括入口、共享与延迟加载脚本及 PDF Worker）。独立验收需下载对应 artifact；CLI 第三个参数可指定该清单路径，不能使用另一版本的本地构建。全部返回同一个旧版本仍失败。验收最多 12 次、每次请求超时 15 秒、间隔 3 秒，超过传播窗口则保留失败。成功记录只能在这些检查全部完成后写入。迁移后的失败尝试仍推进发布边界；旧作业不能在它之后部署旧 Worker。
 
@@ -186,14 +195,11 @@ stable `839c6776d543201906fe871065eb19c4997b03e6` 的原始 CI
 本地 `npm run test:ci` 执行同一组回归。它是提前反馈；stable 后续可能提升，发布阶段仍核对
 生产锁内读取的实际 stable，而不会用仓库清单替代在线准入。
 
-每次 CI 生成生产产物时，platform job 都下载 build job 封存的原始包，并使用仅有
-`actions:read` 的 GitHub token 下载仓库固定的稳定版 artifact，不访问生产 R2／D1 或用户数据。
-`scripts/verify-built-storage.mjs` 校验候选包、基线 seal／来源／run、probe 与存储清单摘要，
-再在 Chromium／WebKit 的独立持久 profile 中执行实际 `stable → candidate → stable → candidate`。
-这包含 build-only／smoke 范围，不依赖是否选择性能检查；汇总 verify 要求该 job 成功。
-PWA-only 且没有构建时仍只跑原交接检查。报告保存在 platform artifact 的
-`release-storage/reviewed-baseline.json`。基线 artifact 缺失／过期或校验失败时直接失败，
-必须另审原始稳定产物并更新基线，不能静默改为 candidate 自测或重建旧 SHA。
+每次生成生产产物时，platform 从同次 build 下载封存包，通过公开只读的
+`/api/release-storage-baseline` 校验实际 Stable 的探针和存储清单摘要。
+验证涵盖 build-only 和 smoke，独立 PWA 检查没有构建时仍只跑交接测试。
+原始报告保存在 platform 的 `release-storage/reviewed-baseline.json`，
+部署只接收同次成功 platform 经 verify 传递的输出。读取或校验失败必须重新验证。
 
 私有 storage probe 由 esbuild 独立构建，显式提供关闭网络切线的 `import.meta.env`，
 避免本地存储依赖间接导入请求模块时因缺少 Vite 替换而在启动阶段崩溃。
@@ -206,15 +212,15 @@ IndexedDB／共享同步表示及 Dexie、Zod 版本；UI、普通实现依赖�
 源码字节相等，具体清单见 `scripts/release-contract.mjs`。业务 schema 或共享同步表示变化
 仍须另审兼容桥接。旧版封存清单可按相同
 边界比较，不能重写旧 seal 或用手工忽略关键字段绕过。
-上传前另从 R2 下载当前 stable 的封存私有 storage probe，与 candidate 原始 probe 在
+platform 将 Stable 与 candidate 原始 probe 在
 Chromium/WebKit 全新持久 profile 中跑 `stable → beta → stable → beta`：实际草稿、队列、
-push/pull 合并器、Blob、冲突、已尝试操作和身份保留。报告绑定两个 probe 摘要与 stable 身份，
+push/pull 合并器、Blob、冲突、已尝试操作和身份保留。锁内从 D1 和 R2 重读当前 Stable 和封存清单，核对两端 SHA、两个 probe 摘要、两份存储清单摘要及双引擎通过结果，再把原始报告
 写入 R2 和 D1 `release_compatibility`，缺失／篡改／目标不符均拒绝准入；报告不能以手写 passed
 替代执行。脚本未访问真实用户数据；WebKit 不能使用有原生 Blob 限制的 ephemeral context。
 部署后的自动流程用 `verify:deployment` 的 `--before-admission` 选项预检固定版本。
 预检核对后端 SHA、页面入口和脚本引用、安装及登录边界，脚本下载留给紧接着执行的
 `frontend-release.mjs admit <SHA>`。准入时再次确认后端 SHA，逐个下载封存清单里的全部
-文件，核对内容摘要，并用同一次响应验证脚本的长期缓存规则。正常情况下每个脚本只下载
+文件，核对内容摘要、版本头、MIME 与缓存规则，另核对入口权限、路径和 Service Worker 作用域。正常情况下每个脚本只下载
 一次，网络故障仍按原策略有限重试。预检成功不能单独作为发布成功的依据。
 独立验收不传该选项，仍会下载并核对全部脚本。
 兼容性证明通过后才以 CAS 推进 beta。stable 保持不变，目标或 revision 变化则失败，重新验收。
@@ -257,7 +263,7 @@ push/pull 合并器、Blob、冲突、已尝试操作和身份保留。报告绑
 
 ### 前端发布并发（#610）
 
-前端文件上传和 beta 准入前的完整 HTTP 校验各最多并行处理 4 个文件。
+前端文件上传和 beta 准入前的完整 HTTP 校验各最多并行处理 8 个文件。
 并发槽覆盖整个文件操作，包括响应体下载、SHA256 计算和上传后的回读。
 claim 创建及验证仍先完成，全部文件及私有 storage/probe 完成后才写 seal；
 后端身份检查仍在资源校验前完成。任一文件失败后停止领取新任务，等待已启动任务结束，
