@@ -308,6 +308,10 @@ function ReaderPageContent() {
     });
   const { message: toolMessage, setMessage: showToolHint } = useFeedbackMessage();
   const fingerHintShown = useRef(false);
+  const handlePageZoom = useCallback((next: number) => {
+    if (next !== zoom && toolMessage) showToolHint(null);
+    setZoom(next);
+  }, [zoom, toolMessage, showToolHint, setZoom]);
   const { message: historyMessage, setMessage: showHistory } = useFeedbackMessage();
   useEffect(() => editor?.subscribeHistory((action, page) => {
     showHistory(page === currentPage ? null : t(action === "undo" ? "undoneOnPage" : "redoneOnPage", { page }), { duration: 2500 });
@@ -877,7 +881,7 @@ function ReaderPageContent() {
             currentPage={currentPage}
             zoom={zoom}
             fitRequest={fitRequest}
-            onZoomChange={setZoom}
+            onZoomChange={handlePageZoom}
             onToggleChrome={toggleChrome}
             onDismiss={!xmlPracticing && !editing && !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !guide.visible ? closeScore : undefined}
             annotationProps={annotationPageProps}
