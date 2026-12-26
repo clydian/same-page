@@ -719,6 +719,7 @@
       "score": "Référence à une partition"
     },
     "chooseFile": "Choisir un fichier",
+    "checkingAccess": "Vérification des droits d’accès en cours. Le contenu s’ouvrira automatiquement après confirmation.",
     "previewUnavailable": "Aucun aperçu disponible pour ce fichier.",
     "fileLimit": "Choisissez un fichier de 1 octet à 20 Mo.",
     "selectScore": "Choisir une partition",

@@ -719,6 +719,7 @@
       "score": "Referência à partitura"
     },
     "chooseFile": "Selecionar arquivo",
+    "checkingAccess": "Verificando o acesso. O conteúdo será aberto automaticamente após a confirmação.",
     "previewUnavailable": "A prévia deste arquivo não está disponível.",
     "fileLimit": "Escolha um arquivo entre 1 byte e 20 MB.",
     "selectScore": "Selecionar partitura",

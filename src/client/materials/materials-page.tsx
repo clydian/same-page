@@ -85,7 +85,15 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       setDirectory(result);
       setPreview(undefined);
       setLoadIssue(null);
-      if (writable) setTask(current => current?.action === "view" && !result.items.some(item => item.id === current.entry.id && item.updatedAt === current.entry.updatedAt) ? null : current);
+      setTask(current => {
+        if (current?.action !== "view") return current;
+        const entry = result.items.find(item => item.id === current.entry.id && item.kind === current.entry.kind);
+        if (!entry) return null;
+        // A click on a summary waits for the actual directory body. Never
+        // substitute cached text or restart a verified file on refresh.
+        if (entry.kind === "text" && current.entry.text === null) return { action: "view", entry };
+        return entry.updatedAt === current.entry.updatedAt ? current : null;
+      });
     };
     void readMaterialDirectory(userId, choirId, folderId, writable, controller.signal, {
       current: writable ? directories.get(folderId) : undefined,
@@ -99,6 +107,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         directories.delete(folderId);
         setDirectory(undefined);
         setLoadIssue(0);
+        setTask(current => current?.action === "view" ? null : current);
       }
     }).catch(error => {
       if (controller.signal.aborted || (writable && !active())) return;
@@ -126,6 +135,28 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   function show(next: Task | null) {
     setIssue(null);
     setTask(next);
+  }
+
+  function retryDirectory() {
+    reading.current?.abort();
+    setLoadIssue(null);
+    setAttempt(value => value + 1);
+  }
+
+  function denyPreview(status: number) {
+    if (directory || task?.action !== "view") return;
+    // A pending directory started before this denial. It cannot readmit
+    // the deleted file or restore a removed member's directory.
+    if (status === 404) {
+      setPreview(saved => saved && { ...saved, items: saved.items.filter(item => item.id !== task.entry.id) });
+      retryDirectory();
+      return;
+    }
+    reading.current?.abort();
+    directories.clear();
+    setPreview(undefined);
+    setLoadIssue(status);
+    setTask(null);
   }
 
   async function reloadEdit() {
@@ -297,7 +328,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       {!displayed && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
-        {writable && available && <Button className="secondary-button" onPress={() => setAttempt(value => value + 1)}>{t("retry")}</Button>}
+        {writable && available && <Button className="secondary-button" onPress={retryDirectory}>{t("retry")}</Button>}
       </div>}
       {!task && message && <p role="alert">{message}</p>}
       {displayed && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
@@ -314,11 +345,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
               {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
             </small>
           </span></>;
-          // Folder navigation only requests another scoped directory. Never
-          // derive body access, external links or mutations from a summary.
+          // Only the file endpoint can independently authorize a preview.
+          // Text shares the in-flight directory read. No actions or URLs.
           if (!directory) return <li className="file-row material-row" key={item.id}>
             {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
-              : <div className="file-row__open">{content}</div>}
+              : item.kind === "text" || item.kind === "file"
+                ? <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>
+                : <div className="file-row__open" aria-disabled="true">{content}</div>}
           </li>;
           const ordering = reordering && canReorder;
           const hasActions = !ordering && (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete);
@@ -371,8 +404,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     </LibraryTaskDialog>}
     {task?.action === "view" && (task.entry.kind === "file"
       ? <MaterialFileDialog key={`${task.entry.id}:${task.entry.updatedAt}`} entry={task.entry} choirId={choirId} userId={userId} online={writable}
-        path={materialFilePath(choirId, task.entry.id)} onClose={() => show(null)} />
-      : <LibraryTaskDialog title={task.entry.name} onClose={() => show(null)}><p className="material-text">{task.entry.text}</p></LibraryTaskDialog>)}
+        directoryReady={Boolean(directory)} onDenied={denyPreview} path={materialFilePath(choirId, task.entry.id)} onClose={() => show(null)} />
+      : <LibraryTaskDialog title={task.entry.name} onClose={() => show(null)}>
+        {task.entry.text !== null ? <p className="material-text">{task.entry.text}</p> : <>
+          <p role="status">{t(loadIssue === null ? "materials.checkingAccess" : "materials.loadFailed")}</p>
+          {writable && <Button className="secondary-button" onPress={retryDirectory}>{t("retry")}</Button>}
+        </>}
+      </LibraryTaskDialog>)}
     {task?.action === "export" && currentFolder && <Suspense fallback={<LibraryTaskLoading title={t("materials.export")} onClose={() => show(null)} />}>
       <FolderExportDialog choirId={choirId} online={writable} name={currentFolder.name} entries={pdfs}
         scores={scoresById} userId={userId} onClose={() => show(null)} />

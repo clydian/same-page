@@ -139,6 +139,17 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     assert.equal(await layout.evaluate(node => node === document.querySelector(".drive-header")), true);
     assert.equal(await page.evaluate(() => performance.getEntriesByType("navigation").length), documentCount);
 
+    // Leave the file shell so returning can only use the persisted directory.
+    await nav.getByRole("link", { name: "首页", exact: true }).click();
+    await nav.getByRole("link", { name: "文件", exact: true }).click();
+    const cold = await holdDirectory();
+    await tab("资料").click();
+    await cold.waitForRequest();
+    await openImage();
+    await expect(dialog.getByRole("link")).toHaveCount(0);
+    await close();
+    await cold.resume();
+
     await button("新建资料").click();
     await dialog.getByRole("button", { name: /文字/ }).click();
     await dialog.getByRole("textbox").first().fill("临时填写的标题");

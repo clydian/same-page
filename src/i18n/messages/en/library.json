@@ -719,6 +719,7 @@
       "score": "Score reference"
     },
     "chooseFile": "Choose a file",
+    "checkingAccess": "Checking access. This will open automatically when confirmed.",
     "previewUnavailable": "A preview is unavailable for this file.",
     "fileLimit": "Choose a file between 1 byte and 20 MB.",
     "selectScore": "Choose a score",

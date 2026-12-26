@@ -719,6 +719,7 @@
       "score": "乐谱引用"
     },
     "chooseFile": "选择文件",
+    "checkingAccess": "正在确认访问权限，确认后会自动打开。",
     "previewUnavailable": "此文件无法预览。",
     "fileLimit": "单个文件大小须大于 0 且不超过 20 MB。",
     "selectScore": "选择乐谱",

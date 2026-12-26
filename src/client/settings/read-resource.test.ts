@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ReadResource, getReadResource, revalidateReadResources, revokeDriveReadResources } from "./read-resource";
 import { useReadResource } from "./use-read-resource";
 import { NAVIGATION_FRESH_MS, observeNavigationSession, observeNavigationResponse } from "./navigation-events";
-import { SettingsRequestError } from "./settings-request";
+import { driveReadError, SettingsRequestError } from "./settings-request";
 
 afterEach(() => vi.restoreAllMocks());
 function deferred<T>() { let resolve!: (data: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
@@ -29,6 +29,15 @@ it("reuses only successful confirmations; expiry, manual refresh and failure nev
   expect(resource.getSnapshot()).toMatchObject({ data: "updated", authority: "confirmed" });
   await resource.read(async () => { throw new SettingsRequestError(403); }).catch(() => {});
   expect(resource.getSnapshot()).toMatchObject({ data: null, authority: "revoked" });
+});
+it("only drops saved results for a confirmed missing question version", async () => {
+  const results = new ReadResource<string>();
+  results.confirm("scores");
+  const refresh = (response: Response) => results.read(async () => { throw await driveReadError(response); });
+  await expect(refresh(new Response("gateway", { status: 404 }))).rejects.toThrow();
+  expect(results.getSnapshot().data).toBe("scores");
+  await expect(refresh(Response.json({ error: "question_version_not_found" }, { status: 404 }))).rejects.toMatchObject({ status: 404 });
+  expect(results.getSnapshot().data).toBeNull();
 });
 it("shares reads across consumers, including when the initiating consumer leaves", async () => {
   const result = deferred<string>();
