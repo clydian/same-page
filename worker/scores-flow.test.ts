@@ -188,7 +188,7 @@ describe("PDF file library and delivery", () => {
     const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
     const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner!, "content-type": "application/json" };
     const id = crypto.randomUUID();
-    const add = (scoreId: string, entryId = id) => callWorker(`/api/choirs/${choirId}/materials?receipt=entry`, {
+    const add = (scoreId: string, entryId = id, skipExisting = false) => callWorker(`/api/choirs/${choirId}/materials?receipt=entry&skipExisting=${Number(skipExisting)}`, {
       method: "POST", headers, body: JSON.stringify({ id: entryId, parentId: null, kind: "score", scoreId }),
     });
 
@@ -196,6 +196,7 @@ describe("PDF file library and delivery", () => {
     expect(created.status).toBe(201);
     expect(await created.json()).toMatchObject({ id, entry: { id, scoreId: score.id, name: "排练.pdf" } });
     expect(await (await add(score.id)).json()).toEqual({ id });
+    expect(await (await add(score.id, crypto.randomUUID(), true)).json()).toEqual({ id });
     expect((await add(crypto.randomUUID())).status).toBe(404);
     await callWorker(`/api/choirs/${choirId}/scores/${score.id}`, { method: "DELETE", headers: { cookie: adminCookie } });
     expect((await add(score.id, crypto.randomUUID())).status).toBe(409);

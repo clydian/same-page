@@ -2,26 +2,27 @@ import { useState, type FormEvent } from "react";
 import { Button } from "react-aria-components";
 import { useMessages } from "../../i18n";
 import { MAX_MATERIAL_FILE_BYTES, materialCreateSchema, materialNameSchema, materialUpdateSchema, type MaterialEntry } from "../../shared/drive-materials";
-import type { ScoreSummary } from "../../shared/scores";
+import { scoreFileNameKey, type ScoreSummary } from "../../shared/scores";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 
 export type MaterialKind = MaterialEntry["kind"];
 
+export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; entryId?: string; onSaved?(): void };
+
 type Props = {
   kind: MaterialKind;
   edit?: MaterialEntry;
   folderId?: string;
-  scores: ScoreSummary[];
   busy: boolean;
   writable: boolean;
   error: string | null;
   onReload?(): Promise<MaterialEntry | undefined>;
   onClose(): void;
-  onSave(suffix: string, method: string, body: BodyInit, options: { entryId: string }): Promise<void>;
+  onSave(...writes: MaterialWrite[]): Promise<void>;
 };
 
-export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, error, onSave, onClose, onReload }: Props) {
+export function MaterialEditor({ kind, edit, folderId, busy, writable, error, onSave, onClose, onReload }: Props) {
   const t = useMessages("library");
   const [id, setId] = useState(() => crypto.randomUUID());
   // A refreshed directory must not rebase the draft behind the user's back.
@@ -31,7 +32,6 @@ export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, e
   const [name, setName] = useState(edit?.name ?? "");
   const [text, setText] = useState(edit?.text ?? "");
   const [url, setUrl] = useState(edit?.url ?? "");
-  const [scoreId, setScoreId] = useState("");
   const [file, setFile] = useState<File>();
   const [invalid, setInvalid] = useState(false);
 
@@ -51,21 +51,21 @@ export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, e
     event.preventDefault();
     if (!writable || busy || onReload) return;
     setInvalid(false);
-    const values = { id, parentId: folderId ?? null, kind, name, text, url, scoreId };
+    const values = { id, parentId: folderId ?? null, kind, name, text, url };
     if (edit) {
       const data = materialUpdateSchema.safeParse({
         name, text: kind === "text" ? text : undefined, url: kind === "link" ? url : undefined, expectedUpdatedAt: baseline,
       });
       if (!data.success) { setInvalid(true); return; }
-      await onSave(`/${edit.id}`, "PATCH", JSON.stringify(data.data), { entryId: edit.id });
+      await onSave({ suffix: `/${edit.id}`, method: "PATCH", body: JSON.stringify(data.data), entryId: edit.id });
     } else if (kind === "file") {
       if (!file || file.size < 1 || file.size > MAX_MATERIAL_FILE_BYTES || !materialNameSchema.safeParse(file.name).success) { setInvalid(true); return; }
       const query = new URLSearchParams({ name: file.name, ...(folderId ? { folder: folderId } : {}) });
-      await onSave(`/file/${id}?${query}`, "PUT", file, { entryId: id });
+      await onSave({ suffix: `/file/${id}?${query}`, method: "PUT", body: file, entryId: id });
     } else {
       const data = materialCreateSchema.safeParse(values);
       if (!data.success) { setInvalid(true); return; }
-      await onSave("", "POST", JSON.stringify(data.data), { entryId: id });
+      await onSave({ suffix: "", method: "POST", body: JSON.stringify(data.data), entryId: id });
     }
   }
 
@@ -76,21 +76,15 @@ export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, e
 
   const invalidFile = kind === "file" && (!file || file.size < 1 || file.size > MAX_MATERIAL_FILE_BYTES);
   const message = reloadFailed ? t("materials.reloadFailed") : invalid ? t(invalidFile ? "materials.fileLimit" : "materials.invalid") : error;
-  const selectScores = [...scores].sort((left, right) => left.fileName.localeCompare(right.fileName));
   return <LibraryTaskDialog title={t(edit ? kind === "text" || kind === "link" ? "materials.edit" : "rename" : `materials.add.${kind}`)} busy={busy} onClose={onClose}>
     <form className="material-form" onSubmit={event => void save(event)}>
       {kind === "file" && !edit ? <label>{t("materials.chooseFile")}<input type="file" required disabled={busy} onChange={event => {
         setFile(event.target.files?.[0]);
         changed();
       }} /><small>{t("materials.fileLimit")}</small></label>
-      : kind === "score" ? <label>{t("materials.selectScore")}<select value={scoreId} required disabled={busy} onChange={event => { setScoreId(event.target.value); changed(); }}>
-        <option value="">{t("materials.selectScore")}</option>
-        {selectScores.map(score => <option key={score.id} value={score.id}>{scoreDisplayName(score.fileName)}</option>)}
-      </select></label>
       : <label>{t("attachmentName")}<input value={name} required maxLength={255} disabled={busy} onChange={event => { setName(event.target.value); changed(); }} /></label>}
       {kind === "text" && <label>{t("materials.body")}<textarea value={text} required maxLength={50000} rows={5} disabled={busy} onChange={event => { setText(event.target.value); changed(); }} /></label>}
       {kind === "link" && <label>{t("materials.url")}<input type="url" value={url} required maxLength={2048} disabled={busy} onChange={event => { setUrl(event.target.value); changed(); }} /></label>}
-      {kind === "score" && selectScores.length === 0 && <p>{t("materials.noScores")}</p>}
       {draft && <details>
         <summary>{t("materials.unsavedDraft")}</summary>
         <p className="material-text">{draft.name}</p>
@@ -104,10 +98,66 @@ export function MaterialEditor({ kind, edit, folderId, scores, busy, writable, e
           ? <Button className="primary-button" type="button" isDisabled={!writable || busy} onPress={() => void reload()}>
             {t(busy ? "materials.loading" : "materials.reloadLatest")}
           </Button>
-          : <Button className="primary-button" type="submit" isDisabled={!writable || busy || kind === "score" && selectScores.length === 0}>
+          : <Button className="primary-button" type="submit" isDisabled={!writable || busy}>
             {t(busy ? "materials.saving" : "save")}
           </Button>}
       </div>
     </form>
+  </LibraryTaskDialog>;
+}
+
+export function MaterialScorePicker({ scores, items, folderId, busy, writable, error, onSave, onClose }:
+  Omit<Props, "kind" | "edit" | "onReload"> & { scores: ScoreSummary[]; items: MaterialEntry[] }) {
+  const t = useMessages("library");
+  const [search, setSearch] = useState("");
+  // Keep the same request ID across retries, even if the response was lost.
+  const [selected, setSelected] = useState(new Map<string, string>());
+  const [accepted, setAccepted] = useState(new Set<string>());
+  const existing = new Set(items.filter(item => item.kind === "score").map(item => item.scoreId));
+  const available = new Set(scores.map(score => score.id));
+  const pending = [...selected].filter(([id]) => available.has(id) && !existing.has(id) && !accepted.has(id));
+  const query = scoreFileNameKey(search.trim());
+  const matches = scores.filter(score => scoreFileNameKey(score.fileName).includes(query))
+    .sort((a, b) => a.fileName.localeCompare(b.fileName));
+
+  function add() {
+    if (!writable || busy || !pending.length) return;
+    setSearch("");
+    void onSave(...pending.map(([scoreId, id]) => ({
+      suffix: "?skipExisting=1", method: "POST", entryId: id,
+      body: JSON.stringify({ id, parentId: folderId ?? null, kind: "score", scoreId }),
+      onSaved: () => setAccepted(previous => new Set(previous).add(scoreId)),
+    })));
+  }
+
+  return <LibraryTaskDialog title={t("materials.add.score")} busy={busy} onClose={onClose}>
+    <div className="material-form">
+      <input type="search" aria-label={t("materials.searchScores")} placeholder={t("materials.searchScores")}
+        value={search} onChange={event => setSearch(event.target.value)} disabled={busy} />
+      <div className="material-score-list" role="group" aria-label={t("materials.selectScore")}>
+        {matches.map(score => {
+          const added = existing.has(score.id) || accepted.has(score.id);
+          return <label key={score.id}>
+            <input type="checkbox" disabled={busy || added || !writable} checked={added || selected.has(score.id)}
+              onChange={event => {
+                const next = new Map(selected);
+                if (event.target.checked) next.set(score.id, crypto.randomUUID());
+                else next.delete(score.id);
+                setSelected(next);
+              }} />
+            <span>{scoreDisplayName(score.fileName)}</span>
+            {added && <small>{t("materials.inFolder")}</small>}
+          </label>;
+        })}
+        {!matches.length && <p role="status">{scores.length ? t("scoreSearchNoMatch", { search }) : t("materials.noScores")}</p>}
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="material-actions">
+        <Button className="secondary-button" onPress={onClose} isDisabled={busy}>{t("cancel")}</Button>
+        <Button className="primary-button" onPress={add} isDisabled={busy || !writable || !pending.length}>
+          {busy ? t("materials.saving") : t("materials.addScores", { count: pending.length })}
+        </Button>
+      </div>
+    </div>
   </LibraryTaskDialog>;
 }
