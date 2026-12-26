@@ -1,0 +1,8444 @@
+{
+  "version": "27.2",
+  "samples": [
+    {
+      "ms": 9619,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9697,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9824,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9894,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9904,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9925,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9936,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9952,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9968,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 9984,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10000,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10017,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10033,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10049,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10065,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10092,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10380,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10381,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10385,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10399,
+      "type": "pointerdown",
+      "trusted": true,
+      "x": 405,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10399,
+      "type": "touchstart",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10399,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10403,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 389,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10407,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10430,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -826,
+          "right": -16
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -16,
+          "right": 794
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 794,
+          "right": 1604
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10442,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 373,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -826,
+          "right": -16
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -16,
+          "right": 794
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 794,
+          "right": 1604
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10442,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -826,
+          "right": -16
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -16,
+          "right": 794
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 794,
+          "right": 1604
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10487,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 357,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -842,
+          "right": -32
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -32,
+          "right": 778
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 778,
+          "right": 1588
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10488,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -842,
+          "right": -32
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -32,
+          "right": 778
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 778,
+          "right": 1588
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10546,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 341,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -858,
+          "right": -48
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -48,
+          "right": 762
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 762,
+          "right": 1572
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10549,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -858,
+          "right": -48
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -48,
+          "right": 762
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 762,
+          "right": 1572
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10593,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 325,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -874,
+          "right": -64
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -64,
+          "right": 746
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 746,
+          "right": 1556
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10594,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -874,
+          "right": -64
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -64,
+          "right": 746
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 746,
+          "right": 1556
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10594,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -874,
+          "right": -64
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -64,
+          "right": 746
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 746,
+          "right": 1556
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10636,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 309,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -890,
+          "right": -80
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -80,
+          "right": 730
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 730,
+          "right": 1540
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10637,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -890,
+          "right": -80
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -80,
+          "right": 730
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 730,
+          "right": 1540
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10943,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -906,
+          "right": -96
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -96,
+          "right": 714
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 714,
+          "right": 1524
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10970,
+      "type": "pointercancel",
+      "trusted": true,
+      "x": 309,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -906,
+          "right": -96
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -96,
+          "right": 714
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 714,
+          "right": 1524
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 10986,
+      "type": "touchcancel",
+      "trusted": true,
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -906,
+          "right": -96
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -96,
+          "right": 714
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 714,
+          "right": 1524
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11072,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -836.8598022460938,
+          "right": -26.85980224609375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -26.859786987304688,
+          "right": 783.1402130126953
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 783.1401977539062,
+          "right": 1593.14013671875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11234,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -811.7761840820312,
+          "right": -1.77618408203125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -1.7761633396148682,
+          "right": 808.2238366603851
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 808.2238159179688,
+          "right": 1618.223876953125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11250,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -811.2599487304688,
+          "right": -1.25994873046875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -1.2599506378173828,
+          "right": 808.7400493621826
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 808.7400512695312,
+          "right": 1618.739990234375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11265,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810.829345703125,
+          "right": -0.829345703125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -0.8293497562408447,
+          "right": 809.1706502437592
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 809.170654296875,
+          "right": 1619.170654296875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11278,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810.55810546875,
+          "right": -0.55810546875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -0.5580924153327942,
+          "right": 809.4419075846672
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 809.44189453125,
+          "right": 1619.44189453125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11308,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810.1556396484375,
+          "right": -0.1556396484375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -0.1556275486946106,
+          "right": 809.8443724513054
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 809.8443603515625,
+          "right": 1619.8443603515625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11324,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810.0479736328125,
+          "right": -0.0479736328125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -0.047943513840436935,
+          "right": 809.9520564861596
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 809.9520263671875,
+          "right": 1619.9520263671875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11340,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810.0026245117188,
+          "right": -0.00262451171875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -0.0026041227392852306,
+          "right": 809.9973958772607
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 809.9973754882812,
+          "right": 1619.997314453125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11358,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11423,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11437,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11455,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11471,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11490,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11510,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11519,
+      "type": "pointerdown",
+      "trusted": true,
+      "x": 405,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11519,
+      "type": "touchstart",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11527,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 390,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11528,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11530,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11546,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -825,
+          "right": -15
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -15,
+          "right": 795
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 795,
+          "right": 1605
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11569,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 375,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -825,
+          "right": -15
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -15,
+          "right": 795
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 795,
+          "right": 1605
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11569,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -825,
+          "right": -15
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -15,
+          "right": 795
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 795,
+          "right": 1605
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11622,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 360,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -840,
+          "right": -30
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -30,
+          "right": 780
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 780,
+          "right": 1590
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11622,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -840,
+          "right": -30
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -30,
+          "right": 780
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 780,
+          "right": 1590
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11642,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -855,
+          "right": -45
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -45,
+          "right": 765
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 765,
+          "right": 1575
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11677,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 345,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -855,
+          "right": -45
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -45,
+          "right": 765
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 765,
+          "right": 1575
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11678,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -855,
+          "right": -45
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -45,
+          "right": 765
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 765,
+          "right": 1575
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11720,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 330,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -870,
+          "right": -60
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -60,
+          "right": 750
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 750,
+          "right": 1560
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11722,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -870,
+          "right": -60
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -60,
+          "right": 750
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 750,
+          "right": 1560
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11744,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -885,
+          "right": -75
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -75,
+          "right": 735
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 735,
+          "right": 1545
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11762,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 315,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -885,
+          "right": -75
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -75,
+          "right": 735
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 735,
+          "right": 1545
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11762,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -885,
+          "right": -75
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -75,
+          "right": 735
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 735,
+          "right": 1545
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11802,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 300,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -900,
+          "right": -90
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -90,
+          "right": 720
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 720,
+          "right": 1530
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11802,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -900,
+          "right": -90
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -90,
+          "right": 720
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 720,
+          "right": 1530
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11836,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -915,
+          "right": -105
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -105,
+          "right": 705
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 705,
+          "right": 1515
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11842,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 285,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -915,
+          "right": -105
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -105,
+          "right": 705
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 705,
+          "right": 1515
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11842,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -915,
+          "right": -105
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -105,
+          "right": 705
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 705,
+          "right": 1515
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11882,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 270,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -930,
+          "right": -120
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -120,
+          "right": 690
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 690,
+          "right": 1500
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11882,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -930,
+          "right": -120
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -120,
+          "right": 690
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 690,
+          "right": 1500
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11919,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 255,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -945,
+          "right": -135
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -135,
+          "right": 675
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 675,
+          "right": 1485
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11920,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -945,
+          "right": -135
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -135,
+          "right": 675
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 675,
+          "right": 1485
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11937,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -960,
+          "right": -150
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -150,
+          "right": 660
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 660,
+          "right": 1470
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11965,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 240,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -960,
+          "right": -150
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -150,
+          "right": 660
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 660,
+          "right": 1470
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 11966,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -960,
+          "right": -150
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -150,
+          "right": 660
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 660,
+          "right": 1470
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12014,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 225,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -975,
+          "right": -165
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -165,
+          "right": 645
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 645,
+          "right": 1455
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12015,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -975,
+          "right": -165
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -165,
+          "right": 645
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 645,
+          "right": 1455
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12027,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -990,
+          "right": -180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -180,
+          "right": 630
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 630,
+          "right": 1440
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12284,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -990,
+          "right": -180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -180,
+          "right": 630
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 630,
+          "right": 1440
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12290,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -990,
+          "right": -180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -180,
+          "right": 630
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 630,
+          "right": 1440
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12304,
+      "type": "pointerup",
+      "trusted": true,
+      "x": 225,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -990,
+          "right": -180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -180,
+          "right": 630
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 630,
+          "right": 1440
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12313,
+      "type": "touchend",
+      "trusted": true,
+      "phase": "preparing",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -990,
+          "right": -180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -180,
+          "right": 630
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 630,
+          "right": 1440
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12314,
+      "type": "frame",
+      "phase": "preparing",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -990,
+          "right": -180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -180,
+          "right": 630
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 630,
+          "right": 1440
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12328,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -990,
+          "right": -180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -180,
+          "right": 630
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 630,
+          "right": 1440
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12418,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1452.248046875,
+          "right": -642.248046875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -642.2479858398438,
+          "right": 167.75201416015625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 167.75201416015625,
+          "right": 977.7520141601562
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12485,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1561.151611328125,
+          "right": -751.151611328125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -751.1516723632812,
+          "right": 58.84832763671875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 58.84832763671875,
+          "right": 868.8483276367188
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12488,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1563.82421875,
+          "right": -753.82421875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -753.8241577148438,
+          "right": 56.17584228515625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 56.17584228515625,
+          "right": 866.1758422851562
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12504,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1576.298828125,
+          "right": -766.298828125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -766.2987670898438,
+          "right": 43.70123291015625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 43.70123291015625,
+          "right": 853.7012329101562
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12520,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1586.281005859375,
+          "right": -776.281005859375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -776.2810668945312,
+          "right": 33.71893310546875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 33.71893310546875,
+          "right": 843.7189331054688
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12546,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1598.1025390625,
+          "right": -788.1025390625
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -788.49658203125,
+          "right": 21.50341796875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 21.50341796875,
+          "right": 831.50341796875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12561,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1603.798583984375,
+          "right": -793.798583984375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -793.798583984375,
+          "right": 16.201416015625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 16.201416015625,
+          "right": 826.201416015625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12574,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1607.56982421875,
+          "right": -797.56982421875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -797.56982421875,
+          "right": 12.43017578125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 12.43017578125,
+          "right": 822.43017578125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12598,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1612.8797607421875,
+          "right": -802.8797607421875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -802.8797607421875,
+          "right": 7.1202392578125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 7.1202392578125,
+          "right": 817.1202392578125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12608,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1614.557373046875,
+          "right": -804.557373046875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -804.557373046875,
+          "right": 5.442626953125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 5.442626953125,
+          "right": 815.442626953125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12624,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1616.689208984375,
+          "right": -806.689208984375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -806.6891479492188,
+          "right": 3.31085205078125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 3.31085205078125,
+          "right": 813.3108520507812
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12639,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1618.145263671875,
+          "right": -808.145263671875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -808.145263671875,
+          "right": 1.854736328125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1.854736328125,
+          "right": 811.854736328125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12659,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1619.341796875,
+          "right": -809.341796875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -809.3865966796875,
+          "right": 0.6134033203125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0.6134033203125,
+          "right": 810.6134033203125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12677,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1619.916015625,
+          "right": -809.916015625
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -809.9159545898438,
+          "right": 0.08404541015625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0.08404541015625,
+          "right": 810.0840454101562
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12697,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 0,
+          "left": -1620,
+          "right": -810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12749,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12820,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12826,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12838,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12848,
+      "type": "pointerdown",
+      "trusted": true,
+      "x": 405,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12848,
+      "type": "touchstart",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12850,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 420,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12851,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12855,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -795,
+          "right": 15
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 15,
+          "right": 825
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12889,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 435,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -795,
+          "right": 15
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 15,
+          "right": 825
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12889,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -795,
+          "right": 15
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 15,
+          "right": 825
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12917,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -780,
+          "right": 30
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 30,
+          "right": 840
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12926,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 450,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -780,
+          "right": 30
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 30,
+          "right": 840
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12926,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -780,
+          "right": 30
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 30,
+          "right": 840
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12963,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 465,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -765,
+          "right": 45
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 45,
+          "right": 855
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12963,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -765,
+          "right": 45
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 45,
+          "right": 855
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 12995,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -750,
+          "right": 60
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 60,
+          "right": 870
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13001,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 480,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -750,
+          "right": 60
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 60,
+          "right": 870
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13002,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -750,
+          "right": 60
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 60,
+          "right": 870
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13044,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 495,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -735,
+          "right": 75
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 75,
+          "right": 885
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13044,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -735,
+          "right": 75
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 75,
+          "right": 885
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13083,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 510,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -720,
+          "right": 90
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 90,
+          "right": 900
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13084,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -720,
+          "right": 90
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 90,
+          "right": 900
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13084,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -720,
+          "right": 90
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 90,
+          "right": 900
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13146,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 525,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -705,
+          "right": 105
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 105,
+          "right": 915
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13146,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -705,
+          "right": 105
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 105,
+          "right": 915
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13182,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -690,
+          "right": 120
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 120,
+          "right": 930
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13196,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 540,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -690,
+          "right": 120
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 120,
+          "right": 930
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13196,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -690,
+          "right": 120
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 120,
+          "right": 930
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13244,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 555,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -675,
+          "right": 135
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 135,
+          "right": 945
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13244,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -675,
+          "right": 135
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 135,
+          "right": 945
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13253,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -660,
+          "right": 150
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 150,
+          "right": 960
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13280,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 570,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -660,
+          "right": 150
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 150,
+          "right": 960
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13280,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -660,
+          "right": 150
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 150,
+          "right": 960
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13318,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -645,
+          "right": 165
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 165,
+          "right": 975
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13328,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 585,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -645,
+          "right": 165
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 165,
+          "right": 975
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13329,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -645,
+          "right": 165
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 165,
+          "right": 975
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13392,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 180,
+          "right": 990
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13624,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 180,
+          "right": 990
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13628,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 180,
+          "right": 990
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13629,
+      "type": "pointerup",
+      "trusted": true,
+      "x": 585,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 180,
+          "right": 990
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13635,
+      "type": "touchend",
+      "trusted": true,
+      "phase": "preparing",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 180,
+          "right": 990
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13643,
+      "type": "frame",
+      "phase": "preparing",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 180,
+          "right": 990
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13660,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 180,
+          "right": 990
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13742,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -191.58197021484375,
+          "right": 618.4180297851562
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 618.4180297851562,
+          "right": 1428.41796875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13833,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -45.83135986328125,
+          "right": 764.1686401367188
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 764.1686401367188,
+          "right": 1574.168701171875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13840,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -41.65814208984375,
+          "right": 768.3418579101562
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 769.0042114257812,
+          "right": 1579.004150390625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13866,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -26.60748291015625,
+          "right": 783.3925170898438
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 783.3925170898438,
+          "right": 1593.392578125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13873,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -23.950927734375,
+          "right": 786.049072265625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 786.4710693359375,
+          "right": 1596.4710693359375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13888,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -17.847412109375,
+          "right": 792.152587890625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 792.152587890625,
+          "right": 1602.152587890625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13910,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -11.40557861328125,
+          "right": 798.5944213867188
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 798.5944213867188,
+          "right": 1608.594482421875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13924,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -8.470703125,
+          "right": 801.529296875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 801.7315673828125,
+          "right": 1611.7315673828125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13937,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -5.916259765625,
+          "right": 804.083740234375
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 804.083740234375,
+          "right": 1614.083740234375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13952,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -3.784423828125,
+          "right": 806.215576171875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 806.215576171875,
+          "right": 1616.215576171875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13969,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -2.02117919921875,
+          "right": 807.9788208007812
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 807.9788208007812,
+          "right": 1617.978759765625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 13986,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -0.8551025390625,
+          "right": 809.1448974609375
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 809.1448974609375,
+          "right": 1619.1448974609375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14002,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": -0.22930908203125,
+          "right": 809.7706909179688
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 809.7706909179688,
+          "right": 1619.770751953125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14025,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14083,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14139,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14172,
+      "type": "pointerdown",
+      "trusted": true,
+      "x": 8,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14172,
+      "type": "touchstart",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14174,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 98,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14174,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14191,
+      "type": "pointermove",
+      "trusted": true,
+      "x": 188,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -720,
+          "right": 90
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 90,
+          "right": 900
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 900,
+          "right": 1710
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14191,
+      "type": "touchmove",
+      "trusted": true,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -720,
+          "right": 90
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 90,
+          "right": 900
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 900,
+          "right": 1710
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14205,
+      "type": "frame",
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 180,
+          "right": 990
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 990,
+          "right": 1800
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14212,
+      "type": "pointerup",
+      "trusted": true,
+      "x": 188,
+      "phase": "dragging",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 180,
+          "right": 990
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 990,
+          "right": 1800
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14219,
+      "type": "touchend",
+      "trusted": true,
+      "phase": "preparing",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 180,
+          "right": 990
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 990,
+          "right": 1800
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14292,
+      "type": "frame",
+      "phase": "preparing",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 180,
+          "right": 990
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 990,
+          "right": 1800
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14303,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -630,
+          "right": 180
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 180,
+          "right": 990
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 990,
+          "right": 1800
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14373,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -230.834228515625,
+          "right": 579.165771484375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 579.165771484375,
+          "right": 1389.165771484375
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1389.165771484375,
+          "right": 2199.165771484375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14460,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -61.6396484375,
+          "right": 748.3603515625
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 752.055419921875,
+          "right": 1562.055419921875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1562.055419921875,
+          "right": 2372.055419921875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14483,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -40.99578857421875,
+          "right": 769.0042114257812
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 769.6575317382812,
+          "right": 1579.657470703125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1579.657470703125,
+          "right": 2389.657470703125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14497,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -32.07891845703125,
+          "right": 777.9210815429688
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 777.9210815429688,
+          "right": 1587.921142578125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1587.921142578125,
+          "right": 2397.921142578125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14513,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -24.37872314453125,
+          "right": 785.6212768554688
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 785.6212768554688,
+          "right": 1595.621337890625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1595.621337890625,
+          "right": 2405.621337890625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14534,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -16.84600830078125,
+          "right": 793.1539916992188
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 793.1539916992188,
+          "right": 1603.154052734375
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1603.478515625,
+          "right": 2413.478515625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14551,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -11.65606689453125,
+          "right": 798.3439331054688
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 798.3439331054688,
+          "right": 1608.343994140625
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1608.343994140625,
+          "right": 2418.343994140625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14565,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -8.470703125,
+          "right": 801.529296875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 801.529296875,
+          "right": 1611.529296875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1611.529296875,
+          "right": 2421.529296875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14583,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -5.2901611328125,
+          "right": 804.7098388671875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 804.7098388671875,
+          "right": 1614.7098388671875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1614.7098388671875,
+          "right": 2424.7099609375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14601,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -2.98004150390625,
+          "right": 807.0199584960938
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 807.0199584960938,
+          "right": 1617.02001953125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1617.02001953125,
+          "right": 2427.02001953125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14617,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -1.5460205078125,
+          "right": 808.4539794921875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 808.4539794921875,
+          "right": 1618.4539794921875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1618.4539794921875,
+          "right": 2428.4541015625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14633,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -0.6134033203125,
+          "right": 809.3865966796875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 809.3865966796875,
+          "right": 1619.3865966796875
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1619.3865966796875,
+          "right": 2429.38671875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14650,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -0.10028076171875,
+          "right": 809.8997192382812
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 809.8997192382812,
+          "right": 1619.899658203125
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1619.899658203125,
+          "right": 2429.899658203125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14664,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        },
+        {
+          "page": "3",
+          "id": 2,
+          "left": 1620,
+          "right": 2430
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14721,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14742,
+      "type": "pointerdown",
+      "trusted": true,
+      "x": 730,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14742,
+      "type": "touchstart",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14742,
+      "type": "pointerup",
+      "trusted": true,
+      "x": 730,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14742,
+      "type": "touchend",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14777,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14791,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14808,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14824,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14840,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14856,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14873,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14891,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14906,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14921,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14937,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14954,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14970,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 14986,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15002,
+      "type": "frame",
+      "phase": "preparing",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15019,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15123,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -640.7529296875,
+          "right": 169.2470703125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 169.2470703125,
+          "right": 979.2470703125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15218,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -772.0840454101562,
+          "right": 37.91595458984375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 37.91595458984375,
+          "right": 847.9159545898438
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15229,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -778.6558837890625,
+          "right": 31.3441162109375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 31.3441162109375,
+          "right": 841.3441162109375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15244,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -786.16455078125,
+          "right": 23.83544921875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 23.83544921875,
+          "right": 833.83544921875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15263,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -793.6767578125,
+          "right": 16.3232421875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 16.3232421875,
+          "right": 826.3232421875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15281,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -799.1090698242188,
+          "right": 10.89093017578125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 10.89093017578125,
+          "right": 820.8909301757812
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15294,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -802.1832885742188,
+          "right": 7.81671142578125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 7.81671142578125,
+          "right": 817.8167114257812
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15316,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -806.0296630859375,
+          "right": 3.9703369140625
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 3.9703369140625,
+          "right": 813.9703369140625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15330,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -807.7184448242188,
+          "right": 2.28155517578125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 2.28155517578125,
+          "right": 812.2815551757812
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15349,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -809.2113647460938,
+          "right": 0.78863525390625
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0.78863525390625,
+          "right": 810.7886352539062
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15363,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -809.7969360351562,
+          "right": 0.20306396484375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0.20306396484375,
+          "right": 810.2030639648438
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15391,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15495,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15564,
+      "type": "pointerdown",
+      "trusted": true,
+      "x": 80,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15564,
+      "type": "touchstart",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15564,
+      "type": "pointerup",
+      "trusted": true,
+      "x": 80,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15565,
+      "type": "touchend",
+      "trusted": true,
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15620,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15658,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15708,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15726,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15734,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15750,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15766,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15785,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15800,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15815,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15833,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -810,
+          "right": 0
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15889,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -370.8055419921875,
+          "right": 439.1944580078125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 439.1944580078125,
+          "right": 1249.1944580078125
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1249.1944580078125,
+          "right": 2059.1943359375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15933,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -177.5419921875,
+          "right": 632.4580078125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 632.4580078125,
+          "right": 1442.4580078125
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1442.4580078125,
+          "right": 2252.4580078125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15949,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -137.96441650390625,
+          "right": 672.0355834960938
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 672.0355834960938,
+          "right": 1482.03564453125
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1482.03564453125,
+          "right": 2292.03564453125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15965,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -107.76055908203125,
+          "right": 702.2394409179688
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 702.2394409179688,
+          "right": 1512.239501953125
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1512.239501953125,
+          "right": 2322.239501953125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15982,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -83.00103759765625,
+          "right": 726.9989624023438
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 726.9989624023438,
+          "right": 1536.9990234375
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1536.9990234375,
+          "right": 2346.9990234375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 15997,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -65.7825927734375,
+          "right": 744.2174072265625
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 744.2174072265625,
+          "right": 1554.2174072265625
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1554.2174072265625,
+          "right": 2364.21728515625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16014,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -51.04046630859375,
+          "right": 758.9595336914062
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 759.776611328125,
+          "right": 1569.776611328125
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1569.776611328125,
+          "right": 2379.776611328125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16030,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -38.56365966796875,
+          "right": 771.4363403320312
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 771.4363403320312,
+          "right": 1581.436279296875
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1581.436279296875,
+          "right": 2391.436279296875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16049,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -27.647216796875,
+          "right": 782.352783203125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 782.352783203125,
+          "right": 1592.352783203125
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1592.352783203125,
+          "right": 2402.352783203125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16065,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -20.4246826171875,
+          "right": 789.5753173828125
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 789.5753173828125,
+          "right": 1599.5753173828125
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1599.5753173828125,
+          "right": 2409.5751953125
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16089,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -12.25421142578125,
+          "right": 797.7457885742188
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 797.7457885742188,
+          "right": 1607.745849609375
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1607.745849609375,
+          "right": 2417.745849609375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16100,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -9.63092041015625,
+          "right": 800.3690795898438
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 800.6091918945312,
+          "right": 1610.609130859375
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1610.609130859375,
+          "right": 2420.609130859375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16116,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -6.0517578125,
+          "right": 803.9482421875
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 803.9482421875,
+          "right": 1613.9482421875
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1613.9482421875,
+          "right": 2423.9482421875
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16134,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -3.30499267578125,
+          "right": 806.6950073242188
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 806.6950073242188,
+          "right": 1616.695068359375
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1616.695068359375,
+          "right": 2426.695068359375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16149,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -1.71649169921875,
+          "right": 808.2835083007812
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 808.2835083007812,
+          "right": 1618.283447265625
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1618.283447265625,
+          "right": 2428.283447265625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16170,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -0.404541015625,
+          "right": 809.595458984375
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 809.595458984375,
+          "right": 1619.595458984375
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1619.595458984375,
+          "right": 2429.595458984375
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16182,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": -0.07196044921875,
+          "right": 809.9280395507812
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 809.9280395507812,
+          "right": 1619.927978515625
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1619.927978515625,
+          "right": 2429.927978515625
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16203,
+      "type": "frame",
+      "phase": "settling",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        },
+        {
+          "page": "3",
+          "id": 4,
+          "left": 1620,
+          "right": 2430
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16256,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16282,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16298,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16314,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16330,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16346,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16363,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "ms": 16379,
+      "type": "frame",
+      "phase": "idle",
+      "papers": [
+        {
+          "page": "1",
+          "id": 3,
+          "left": 0,
+          "right": 810
+        },
+        {
+          "page": "2",
+          "id": 1,
+          "left": 810,
+          "right": 1620
+        }
+      ],
+      "scroll": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "layers": {
+    "center": [
+      {
+        "layerId": "4.2",
+        "nodeId": 22,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 0,
+        "compositedBounds": {
+          "x": -810,
+          "y": 0,
+          "width": 2430,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.3",
+        "nodeId": 26,
+        "bounds": {
+          "x": -810,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.4",
+        "nodeId": 31,
+        "bounds": {
+          "x": -810,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.5",
+        "nodeId": 32,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.6",
+        "nodeId": 37,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.7",
+        "nodeId": 35,
+        "bounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.8",
+        "nodeId": 38,
+        "bounds": {
+          "x": 810,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.9",
+        "nodeId": 43,
+        "bounds": {
+          "x": 810,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      }
+    ],
+    "cancel": [
+      {
+        "layerId": "4.2",
+        "nodeId": 22,
+        "bounds": {
+          "x": -96,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 0,
+        "compositedBounds": {
+          "x": -810,
+          "y": 0,
+          "width": 2430,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.3",
+        "nodeId": 26,
+        "bounds": {
+          "x": -906,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.4",
+        "nodeId": 31,
+        "bounds": {
+          "x": -906,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.5",
+        "nodeId": 32,
+        "bounds": {
+          "x": -96,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.6",
+        "nodeId": 37,
+        "bounds": {
+          "x": -96,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.7",
+        "nodeId": 35,
+        "bounds": {
+          "x": -96,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.8",
+        "nodeId": 38,
+        "bounds": {
+          "x": 714,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.9",
+        "nodeId": 43,
+        "bounds": {
+          "x": 714,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.10",
+        "nodeId": 41,
+        "bounds": {
+          "x": 714,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      }
+    ],
+    "left": [
+      {
+        "layerId": "4.2",
+        "nodeId": 22,
+        "bounds": {
+          "x": -180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 0,
+        "compositedBounds": {
+          "x": -810,
+          "y": 0,
+          "width": 2430,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.3",
+        "nodeId": 26,
+        "bounds": {
+          "x": -990,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.4",
+        "nodeId": 31,
+        "bounds": {
+          "x": -990,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.5",
+        "nodeId": 32,
+        "bounds": {
+          "x": -180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.6",
+        "nodeId": 37,
+        "bounds": {
+          "x": -180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.7",
+        "nodeId": 35,
+        "bounds": {
+          "x": -180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.8",
+        "nodeId": 38,
+        "bounds": {
+          "x": 630,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.9",
+        "nodeId": 43,
+        "bounds": {
+          "x": 630,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.11",
+        "nodeId": 41,
+        "bounds": {
+          "x": 630,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      }
+    ],
+    "right": [
+      {
+        "layerId": "4.2",
+        "nodeId": 22,
+        "bounds": {
+          "x": 180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 0,
+        "compositedBounds": {
+          "x": -810,
+          "y": 0,
+          "width": 1620,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.5",
+        "nodeId": 32,
+        "bounds": {
+          "x": -630,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.6",
+        "nodeId": 37,
+        "bounds": {
+          "x": -630,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.12",
+        "nodeId": 35,
+        "bounds": {
+          "x": -630,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.8",
+        "nodeId": 38,
+        "bounds": {
+          "x": 180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.9",
+        "nodeId": 43,
+        "bounds": {
+          "x": 180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      },
+      {
+        "layerId": "4.13",
+        "nodeId": 41,
+        "bounds": {
+          "x": 180,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "memory": 3499200,
+        "compositedBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 810,
+          "height": 1080
+        },
+        "paintCount": 0
+      }
+    ]
+  },
+  "timestamps": []
+}
