@@ -21,9 +21,10 @@ export async function acceptSession(response: Response, requestedAt: number) {
       if (Number.isFinite(expiresAt)) await storeOfflineSession({ userId: body.user.id, sessionId: body.session.id, expiresAt }).catch(() => undefined);
     } else if (body === null) {
       await storeOfflineSession(null).catch(() => undefined);
+    } else {
+      // A gateway may return a successful HTML page or an empty body.
+      throw new TypeError("invalid_session_response");
     }
-  } else if (response.status === 401 || response.status === 403) {
-    await storeOfflineSession(null).catch(() => undefined);
   }
   return response.clone();
 }

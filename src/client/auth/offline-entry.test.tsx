@@ -1,3 +1,4 @@
+import { readOfflineSession, storeOfflineSession } from "./offline-session";
 import { InstallProvider } from "../install/install-provider";
 import { slowIndexedDbTasks } from "../../test/slow-indexeddb-tasks";
 import * as logoutFence from "./logout-fence";
@@ -138,12 +139,18 @@ it("retains navigation metadata across a cold start without claiming cloud files
   expect(await localDatabase.offlineScores.get("a")).toBeDefined();
 });
 
-it.each([503, 401, 200])("keeps local files when cold-start authentication returns %s", async status => {
+it.each([503, 401, 204, 200])("keeps local files when cold-start authentication returns %s", async status => {
   await saved();
-  vi.stubGlobal("fetch", vi.fn(async () => status === 200 ? Response.json(null) : Response.json({ message: "unavailable" }, { status })));
+  await storeOfflineSession({ userId: "a", sessionId: "previous", expiresAt: Date.now() + 60_000 });
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (status === 200) return Response.json(null);
+    if (status === 204) return new Response(null, { status });
+    return Response.json({ message: "unavailable" }, { status });
+  }));
   open();
   await findSavedScoreLink();
-  await screen.findByText(status === 503 ? /暂时无法连接/ : /重新登录后同步/);
+  await screen.findByText(status === 200 ? /重新登录后同步/ : /暂时无法连接/);
+  expect((await readOfflineSession())?.sessionId).toBe(status === 200 ? undefined : "previous");
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
 });
 
@@ -231,7 +238,7 @@ it("recovers a transient session failure while remaining on the drive page", asy
   let unavailable = false;
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).includes("get-session")) {
-      if (unavailable) return Response.json({ message: "unavailable" }, { status: 503 });
+      if (unavailable) return Response.json({ message: "unavailable" }, { status: 403 });
       return authenticatedResponse();
     }
     return Response.json(String(input).endsWith("/bootstrap") ? bootstrap : { memberships: [] });
@@ -247,7 +254,11 @@ it("recovers a transient session failure while remaining on the drive page", asy
 
 it.each(["signed-out", "local-error", "hidden"] as const)("the real auth client's online event respects %s recovery boundaries", async state => {
   await saved();
-  const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => state === "local-error" ? authenticatedResponse() : Response.json({ message: "unavailable" }, { status: state === "signed-out" ? 401 : 503 }));
+  const fetchMock = vi.fn<typeof fetch>(async () => {
+    if (state === "local-error") return authenticatedResponse();
+    if (state === "signed-out") return Response.json(null);
+    return Response.json({ message: "unavailable" }, { status: 503 });
+  });
   vi.stubGlobal("fetch", fetchMock);
   const accept = state === "local-error" ? vi.spyOn(logoutFence, "acceptNewSession").mockRejectedValue(new DOMException("local failure", "UnknownError")) : null;
   const visibility = state === "hidden" ? vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden") : null;
