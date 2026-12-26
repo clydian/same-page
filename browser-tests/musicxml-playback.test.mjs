@@ -1,4 +1,4 @@
-import { expandPracticeTools, closePractice, setLoopRange, selectPracticeView } from './practice-controls.mjs';
+import { expandPracticeTools, returnToAttachments, setLoopRange, selectPracticeView } from './practice-controls.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
@@ -184,11 +184,10 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   await settings.getByRole('button',{name:'关闭练习设置',exact:true}).click();
   await player.getByLabel('播放进度',{exact:true}).fill('4');
   await expect(player.getByLabel('播放进度',{exact:true})).toHaveValue('4');
-  await closePractice(page);
+  await returnToAttachments(page, fixture);
   await expect(player).toHaveCount(0);
   await expect(notation).toHaveCount(0);
   await expect(page).toHaveURL(`${fixture.origin}/app/choirs/${fixture.choirId}`);
-  await page.getByRole('button',{name:'本地链路测试：1 个附件',exact:true}).click();
   await page.getByRole('button',{name:'分声部练习.mxl',exact:true}).click();
   await expect(player.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
   await player.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);

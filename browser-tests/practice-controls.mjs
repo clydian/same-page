@@ -25,6 +25,20 @@ export async function closePractice(page) {
   await page.getByRole('button',{name:/^退出练习$|^关闭音频$/}).click();
 }
 
+// Returning from MusicXML restores the expanded row and starts a fresh read.
+// Register before closing: cached rows may be clickable before the read finishes.
+export async function returnToAttachments(page, { choirId, scoreId }) {
+  const [response] = await Promise.all([
+    page.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === `/api/choirs/${choirId}/attachments` && url.searchParams.get('scoreIds') === scoreId;
+    }),
+    closePractice(page),
+  ]);
+  expect(response.status()).toBe(200);
+  expect(await response.finished()).toBeNull();
+}
+
 export async function expandPracticeTools(page) {
   const expand=page.getByRole('button',{name:'展开看谱工具',exact:true});
   if(await expand.isVisible()) await expand.click();
