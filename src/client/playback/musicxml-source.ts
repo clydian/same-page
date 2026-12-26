@@ -5,7 +5,7 @@ import { attachmentRead } from '../score-library/attachments/request';
 import { networkFailure, readBody } from '../../shared/read-transport';
 import { untilAborted } from '../platform/abortable';
 import { captureNavigationIdentity } from '../settings/navigation-events';
-import { driveReadError, isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
+import { driveReadError, DriveReadUnavailableError, isSettingsReadDenied, SettingsRequestError } from '../settings/settings-request';
 import { captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml } from './offline-musicxml';
 import type { acquirePlaybackPreparation } from './playback-preparation';
 import type { PlaybackSource } from './playback-store';
@@ -58,7 +58,7 @@ export function readPlaybackAttachment(source: PlaybackSource, signal: AbortSign
   });
 }
 const temporary = (reason: unknown) => networkFailure(reason) || reason instanceof SettingsRequestError && reason.status >= 500 ||
-  reason instanceof Error && reason.message === 'drive_read_unavailable';
+  reason instanceof DriveReadUnavailableError;
 const identityChanged = (reason: unknown) => reason instanceof Error && ['offline_identity_changed', 'local_workspace_owner_changed'].includes(reason.message);
 // An initial guardrail, to be tuned with device Blob+SHA measurements. A stalled
 // local store must not keep a working network request behind an unbounded read.
@@ -211,6 +211,7 @@ export async function resolveMusicXmlSource(
     const bytes = await localCopy();
     assertNavigation();
     if (!bytes) {
+      if (reason instanceof DriveReadUnavailableError) throw reason;
       const timedOut = reason instanceof DOMException && reason.name === 'TimeoutError';
       throw new PracticeOpeningError(timedOut ? "attachmentTimeout" : "offlineNotReady", { cause: reason });
     }

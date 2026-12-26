@@ -14,6 +14,11 @@ export function isSettingsReadDenied(error: unknown): error is SettingsRequestEr
   return error instanceof SettingsRequestError && [401, 403, 404].includes(error.status);
 }
 
+// Preserve transport status for callers without treating it as a denial.
+export class DriveReadUnavailableError extends Error {
+  constructor(readonly status: number) { super("drive_read_unavailable"); }
+}
+
 // Only use for read endpoints with JSON errors. Proxies also send 401/403/404,
 // but cannot confirm a change to membership or deletion of a saved item.
 export async function driveReadError(response: Response) {
@@ -21,7 +26,7 @@ export async function driveReadError(response: Response) {
   if (![401, 403, 404].includes(status)) return new SettingsRequestError(status);
   const body = await response.json().catch(() => null) as { error?: unknown } | null;
   const code = typeof body?.error === "string" ? body.error : undefined;
-  return confirmedDriveDenial(status, code) ? new SettingsRequestError(status, code) : new Error("drive_read_unavailable");
+  return confirmedDriveDenial(status, code) ? new SettingsRequestError(status, code) : new DriveReadUnavailableError(status);
 }
 
 export function confirmedDriveDenial(status: number, code?: string) {
