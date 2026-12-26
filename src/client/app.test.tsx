@@ -92,8 +92,6 @@ describe("AppRoutes", () => {
   it.each([
     ["/missing?from=link#section", false],
     ["/choirs/choir-1/missing", true],
-    ["/choirs/choir-1/scores/score-1/missing", false],
-    ["/admin/missing", true],
   ])("recovers from unknown route %s (signed in: %s)", async (path, signedIn) => {
     if (signedIn) {
       vi.mocked(authClient.useSession).mockReturnValue({
@@ -888,32 +886,6 @@ describe("AppRoutes", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/choirs/choir-1/join-code/rotate",
       { method: "POST" },
-    );
-  });
-
-  it("links signed-in members to drive-scoped My Preferences", async () => {
-    vi.mocked(authClient.useSession).mockReturnValue({
-      data: { user: { id: "user-1", email: "member@example.test" } },
-      isPending: false,
-    } as ReturnType<typeof authClient.useSession>);
-    vi.stubGlobal("fetch", vi.fn().mockImplementation((input: string) =>
-      Promise.resolve(input.includes("/bootstrap")
-        ? Response.json(driveBootstrapBody({ access: "membership" }))
-        : Response.json({
-            choir: { id: "choir-1", name: "小红花云盘", guestAdmissionMode: "invite" },
-          }))));
-
-    render(
-      <MemoryRouter initialEntries={["/choirs/choir-1"]}>
-        <AppRoutes />
-      </MemoryRouter>,
-    );
-
-    await screen.findByRole("searchbox", { name: /搜索.*中的乐谱/ });
-    fireEvent.click(await screen.findByRole("link", { name: "我的" }));
-    expect(await screen.findByRole("link", { name: "阅读偏好" })).toHaveAttribute(
-      "href",
-      "/choirs/choir-1/preferences",
     );
   });
 

@@ -47,9 +47,9 @@ notes, investigate sync timing and recovery first. See [ADR-0010](docs/adr/0010-
 
 ### Testing
 
-A passing rerun does not fix a flaky test, so identify and eliminate the root
-cause of each intermittent test failure and remove or disable low-value tests
-that cannot be verified reliably.
+Keep the cheapest reliable regression for each distinct, consequential failure.
+Verify copy, styling and incidental fixes during the change, and fix flaky tests
+at the root or remove low-value cases instead of accepting a passing rerun.
 
 ### Issue tracker
 

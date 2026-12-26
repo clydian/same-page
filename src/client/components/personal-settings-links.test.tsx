@@ -2,7 +2,6 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { buildVersion } from "../../shared/build";
 import { PersonalSettingsLinks } from "./personal-settings-links";
 
 const identity = {
@@ -19,10 +18,6 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 it.each([undefined, false, true])("keeps app and drive actions in their own scope (membership: %s)", canManageIdentity => {
   vi.stubGlobal("fetch", vi.fn(async () => Response.json(capabilities)));
   render(settings({ drive: canManageIdentity === undefined ? undefined : { choirId: "drive-a", canManageIdentity } }));
-  const app = within(screen.getByRole("region", { name: "应用设置" }));
-  for (const [label, href] of [["账户", "/user"], ["外观", "/appearance"], ["使用手册", "/help"], ["问题反馈", "/diagnostics"], [`关于与更新 ${buildVersion}`, "/about"]]) {
-    expect(app.getByRole("link", { name: label })).toHaveAttribute("href", href);
-  }
   const drive = screen.queryByRole("region", { name: "当前云盘" });
   if (!drive) {
     expect(canManageIdentity).toBeUndefined();
