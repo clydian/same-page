@@ -1,6 +1,8 @@
 # Same Page alphaTab 维护
 
-日常开发直接使用 `vendor/coderline-alphatab-1.8.4-samepage.23.tgz`；不编译原生引擎，不需要 Chorus 或其他私有仓库。播放器源码在 `packages/player`。
+日常开发直接使用根 `package.json` 指定的 `vendor/` 原生包，不编译原生引擎，不需要 Chorus 或其他私有仓库。播放器源码在 `packages/player`。
+
+`@coderline/alphatab-vite` 固定为 1.8.4。插件 1.9.0 无法识别当前定制引擎的 `alphaTabUrl`，导致离线清单缺少 Worker 和 AudioWorklet 的共享入口。升级时一并核对引擎和插件版本，并运行 `npm run build` 验证离线清单。
 
 ## 修改并重建
 
