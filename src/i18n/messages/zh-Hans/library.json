@@ -124,7 +124,6 @@
   "localStorageCleaningUp": "正在清理…",
   "localStorageConfirmCleanup": "确认清理",
   "localStorageVerifying": "正在校验…",
-  "localStorageVerificationFailedReopenTry": "校验失败，请重新打开重试",
   "localStorageNeedsUpdateOldVersion": "已存旧版",
   "localStorageAvailableOffline": "可离线",
   "localStorageCopyNotAvailableNeeds": "副本不可用，需重新下载",
