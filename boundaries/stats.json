@@ -1,0 +1,1152 @@
+{
+  "short-WK-before": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -833,
+          1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          833,
+          1667,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 4448,
+      "columns": [
+        0,
+        1,
+        1666,
+        1667
+      ]
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -833,
+          1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          833,
+          1667,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 4448,
+      "columns": [
+        0,
+        1,
+        1666,
+        1667
+      ]
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -1229.6888427734375,
+          -395.6888427734375,
+          41,
+          1153
+        ],
+        [
+          -396.6888732910156,
+          437.3111267089844,
+          319,
+          875
+        ],
+        [
+          436.3111267089844,
+          1270.3111267089844,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": -1.0
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -436.3111267089844,
+          397.6888732910156,
+          319,
+          875
+        ],
+        [
+          396.6888732910156,
+          1230.6888732910156,
+          41,
+          1153
+        ],
+        [
+          1229.6888427734375,
+          2063.68896484375,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": -1.0
+    },
+    "webkitLayers": [
+      [
+        "#document",
+        834,
+        3983184
+      ],
+      [
+        "<div class=\"reader-stage\"",
+        834,
+        0
+      ],
+      [
+        "<div class=\"page-reader__pager-track\" data-pa",
+        834,
+        0
+      ],
+      [
+        "<div class=\"page-reader__sheet\" data-page-num",
+        834,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"1668\" heigh",
+        834,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        834,
+        3709632
+      ],
+      [
+        "<div class=\"page-reader__sheet\" data-page-num",
+        834,
+        0
+      ],
+      [
+        "<div class=\"page-reader__content page-reader_",
+        834,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"1668\" heigh",
+        834,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        834,
+        1854816
+      ],
+      [
+        "<div aria-hidden=\"true\" inert=\"\" class=\"page-",
+        834,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"1668\" heigh",
+        834,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        834,
+        3709632
+      ]
+    ]
+  },
+  "short-WK-after": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -835,
+          -1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          835,
+          1669,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -835,
+          -1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          835,
+          1669,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -1231.1650390625,
+          -397.1650390625,
+          41,
+          1153
+        ],
+        [
+          -397.1650695800781,
+          436.8349304199219,
+          319,
+          875
+        ],
+        [
+          436.8349304199219,
+          1270.8349304199219,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": 0.0
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -436.8349304199219,
+          397.1650695800781,
+          319,
+          875
+        ],
+        [
+          397.1650695800781,
+          1231.1650695800781,
+          41,
+          1153
+        ],
+        [
+          1231.1650390625,
+          2065.1650390625,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": 0.0
+    },
+    "webkitLayers": [
+      [
+        "#document",
+        834,
+        3983184
+      ],
+      [
+        "<div class=\"reader-stage\"",
+        834,
+        0
+      ],
+      [
+        "<div class=\"page-reader__pager-track\" data-pa",
+        834,
+        0
+      ],
+      [
+        "<div class=\"page-reader__sheet\" data-page-num",
+        834,
+        3983184
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"1668\" heigh",
+        834,
+        0
+      ],
+      [
+        "<div class=\"page-reader__content page-reader_",
+        834,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"1668\" heigh",
+        834,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        834,
+        1854816
+      ],
+      [
+        "<div aria-hidden=\"true\" inert=\"\" class=\"page-",
+        834,
+        3983184
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"1668\" heigh",
+        834,
+        0
+      ]
+    ]
+  },
+  "short-CR-before": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -833,
+          1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          833,
+          1667,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 4448,
+      "columns": [
+        0,
+        1,
+        1666,
+        1667
+      ]
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -833,
+          1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          833,
+          1667,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 4448,
+      "columns": [
+        0,
+        1,
+        1666,
+        1667
+      ]
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -1229.6888427734375,
+          -395.6888427734375,
+          41,
+          1153
+        ],
+        [
+          -396.6888732910156,
+          437.3111267089844,
+          319,
+          875
+        ],
+        [
+          436.3111267089844,
+          1270.3111267089844,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": -1.0
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -436.3111267089844,
+          397.6888732910156,
+          319,
+          875
+        ],
+        [
+          396.6888732910156,
+          1230.6888732910156,
+          41,
+          1153
+        ],
+        [
+          1229.6888427734375,
+          2063.68896484375,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": -1.0
+    },
+    "webkitLayers": []
+  },
+  "short-CR-after": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -835,
+          -1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          835,
+          1669,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -835,
+          -1,
+          41,
+          1153
+        ],
+        [
+          0,
+          834,
+          319,
+          875
+        ],
+        [
+          835,
+          1669,
+          41,
+          1153
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -1231.1650390625,
+          -397.1650390625,
+          41,
+          1153
+        ],
+        [
+          -397.1650695800781,
+          436.8349304199219,
+          319,
+          875
+        ],
+        [
+          436.8349304199219,
+          1270.8349304199219,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": 0.0
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -436.8349304199219,
+          397.1650695800781,
+          319,
+          875
+        ],
+        [
+          397.1650695800781,
+          1231.1650695800781,
+          41,
+          1153
+        ],
+        [
+          1231.1650390625,
+          2065.1650390625,
+          41,
+          1153
+        ]
+      ],
+      "gapCSS": 0.0
+    },
+    "webkitLayers": []
+  },
+  "color-WK-before": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -284.296875,
+          304.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          889.6875,
+          1478.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 4,
+      "columns": [
+        454,
+        455,
+        1335,
+        1336
+      ]
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -284.296875,
+          304.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          889.6875,
+          1478.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 4,
+      "columns": [
+        454,
+        455,
+        1335,
+        1336
+      ]
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -563.8363037109375,
+          24.7886962890625,
+          0,
+          833
+        ],
+        [
+          23.148040771484375,
+          611.7730407714844,
+          0,
+          833
+        ],
+        [
+          610.1480712890625,
+          1198.7730712890625,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.624969482421875
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -4.757415771484375,
+          583.8675842285156,
+          0,
+          833
+        ],
+        [
+          582.2269287109375,
+          1170.8519287109375,
+          0,
+          833
+        ],
+        [
+          1169.2269287109375,
+          1757.8519287109375,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.640655517578125
+    },
+    "webkitLayers": [
+      [
+        "#document",
+        1194,
+        3979975
+      ],
+      [
+        "<div class=\"reader-stage\"",
+        1194,
+        0
+      ],
+      [
+        "<div class=\"page-reader__pager-track\" data-pa",
+        589,
+        0
+      ],
+      [
+        "<div class=\"page-reader__sheet\" data-page-num",
+        1194,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"882\" height",
+        589,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        589,
+        1964414
+      ],
+      [
+        "<div class=\"page-reader__sheet\" data-page-num",
+        589,
+        0
+      ],
+      [
+        "<div class=\"page-reader__content page-reader_",
+        589,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"882\" height",
+        589,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        589,
+        1962175
+      ],
+      [
+        "<div aria-hidden=\"true\" inert=\"\" class=\"page-",
+        1194,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"882\" height",
+        589,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        589,
+        1964414
+      ]
+    ]
+  },
+  "color-WK-after": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -287.296875,
+          301.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          892.6875,
+          1481.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -287.296875,
+          301.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          892.6875,
+          1481.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -563.8363037109375,
+          24.7886962890625,
+          0,
+          833
+        ],
+        [
+          23.148040771484375,
+          611.7730407714844,
+          0,
+          833
+        ],
+        [
+          610.1480712890625,
+          1198.7730712890625,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.624969482421875
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -4.757415771484375,
+          583.8675842285156,
+          0,
+          833
+        ],
+        [
+          582.2269287109375,
+          1170.8519287109375,
+          0,
+          833
+        ],
+        [
+          1169.2269287109375,
+          1757.8519287109375,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.640655517578125
+    },
+    "webkitLayers": [
+      [
+        "#document",
+        1194,
+        3979975
+      ],
+      [
+        "<div class=\"reader-stage\"",
+        1194,
+        0
+      ],
+      [
+        "<div class=\"page-reader__pager-track\" data-pa",
+        589,
+        0
+      ],
+      [
+        "<div class=\"page-reader__sheet\" data-page-num",
+        1194,
+        3982162
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"882\" height",
+        589,
+        0
+      ],
+      [
+        "<div class=\"page-reader__sheet\" data-page-num",
+        589,
+        0
+      ],
+      [
+        "<div class=\"page-reader__content page-reader_",
+        589,
+        0
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"882\" height",
+        589,
+        0
+      ],
+      [
+        "<div class=\"annotation-overlay\" tabindex=\"-1\"",
+        589,
+        1962175
+      ],
+      [
+        "<div aria-hidden=\"true\" inert=\"\" class=\"page-",
+        1194,
+        3982162
+      ],
+      [
+        "<canvas aria-hidden=\"true\" width=\"882\" height",
+        589,
+        0
+      ]
+    ]
+  },
+  "color-CR-before": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -284.296875,
+          304.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          889.6875,
+          1478.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 2502,
+      "columns": [
+        454,
+        455,
+        1335,
+        1336
+      ]
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -284.296875,
+          304.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          889.6875,
+          1478.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 2502,
+      "columns": [
+        454,
+        455,
+        1335,
+        1336
+      ]
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -563.8363037109375,
+          24.7886962890625,
+          0,
+          833
+        ],
+        [
+          23.148040771484375,
+          611.7730407714844,
+          0,
+          833
+        ],
+        [
+          610.1480712890625,
+          1198.7730712890625,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.624969482421875
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -4.757415771484375,
+          583.8675842285156,
+          0,
+          833
+        ],
+        [
+          582.2269287109375,
+          1170.8519287109375,
+          0,
+          833
+        ],
+        [
+          1169.2269287109375,
+          1757.8519287109375,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.640655517578125
+    },
+    "webkitLayers": []
+  },
+  "color-CR-after": {
+    "still": {
+      "phase": "idle",
+      "papers": [
+        [
+          -287.296875,
+          301.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          892.6875,
+          1481.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "rest": {
+      "phase": "idle",
+      "papers": [
+        [
+          -287.296875,
+          301.328125,
+          0,
+          833
+        ],
+        [
+          302.6875,
+          891.3125,
+          0,
+          833
+        ],
+        [
+          892.6875,
+          1481.3125,
+          0,
+          833
+        ]
+      ],
+      "changedPixels": 0,
+      "columns": []
+    },
+    "next": {
+      "phase": "settling",
+      "papers": [
+        [
+          -563.8363037109375,
+          24.7886962890625,
+          0,
+          833
+        ],
+        [
+          23.148040771484375,
+          611.7730407714844,
+          0,
+          833
+        ],
+        [
+          610.1480712890625,
+          1198.7730712890625,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.624969482421875
+    },
+    "back": {
+      "phase": "settling",
+      "papers": [
+        [
+          -4.757415771484375,
+          583.8675842285156,
+          0,
+          833
+        ],
+        [
+          582.2269287109375,
+          1170.8519287109375,
+          0,
+          833
+        ],
+        [
+          1169.2269287109375,
+          1757.8519287109375,
+          0,
+          833
+        ]
+      ],
+      "gapCSS": -1.640655517578125
+    },
+    "webkitLayers": []
+  },
+  "stable-full": {
+    "count": 10,
+    "maxWidth": 810,
+    "memory": 13996800,
+    "next": {
+      "time": [
+        "settling",
+        50.067
+      ],
+      "maxChannelDiff": 0,
+      "sameAsPrevious": true
+    },
+    "prev": {
+      "time": [
+        "settling",
+        50.067
+      ],
+      "maxChannelDiff": 0,
+      "sameAsPrevious": true
+    }
+  },
+  "stable-dark": {
+    "count": 10,
+    "maxWidth": 810,
+    "memory": 13996800,
+    "next": {
+      "time": [
+        "settling",
+        50.067
+      ],
+      "maxChannelDiff": 0,
+      "sameAsPrevious": true
+    },
+    "prev": {
+      "time": [
+        "settling",
+        50.067
+      ],
+      "maxChannelDiff": 0,
+      "sameAsPrevious": true
+    }
+  },
+  "stable-edge": {
+    "count": 10,
+    "maxWidth": 810,
+    "memory": 13996800,
+    "next": {
+      "time": [
+        "settling",
+        50.067
+      ],
+      "maxChannelDiff": 1,
+      "sameAsPrevious": true
+    },
+    "prev": {
+      "time": [
+        "settling",
+        50.067
+      ],
+      "maxChannelDiff": 1,
+      "sameAsPrevious": true
+    }
+  }
+}
