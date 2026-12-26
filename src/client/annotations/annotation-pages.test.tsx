@@ -64,10 +64,13 @@ it('ends ink at the origin boundary, ignores the same contact returning, and sha
   expect(saved[0].payload.points.at(-1)).toMatchObject({x: .43333, y: 1});
   stroke(b, 2, 108); await idle();
   saved = await rows(); expect(saved.map(n => n.payload?.pageNumber).sort()).toEqual([1, 2]);
+  const history = vi.fn();
+  editor.subscribeHistory(history);
   fireEvent.keyDown(document.body, {key: "z", ctrlKey: true});
   await idle();
   expect((await rows()).map(n => n.payload?.pageNumber)).toEqual([1]);
   await act(async () => { await editor.redo(layerId); });
+  expect(history.mock.calls).toEqual([["undo", 2], ["redo", 2]]);
   expect((await rows()).map(n => n.payload?.pageNumber).sort()).toEqual([1, 2]);
 });
 it('erases only the origin page even when the pointer moves through another page', async () => {

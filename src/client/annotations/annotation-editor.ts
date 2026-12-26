@@ -20,6 +20,7 @@ type PendingEdit = { revision: number; edit: Edit; complete: (saved: boolean) =>
 export class AnnotationEditor {
   private readonly workspace: Promise<LocalWorkspace>;
   private readonly listeners = new Set<() => void>();
+  private historyListener?: (action: "undo" | "redo", page: number) => void;
   private readonly undoByLayer = new Map<string, HistoryEntry[]>();
   private readonly redoByLayer = new Map<string, HistoryEntry[]>();
   private pending: PendingEdit[] = [];
@@ -47,6 +48,11 @@ export class AnnotationEditor {
     this.listeners.add(listener);
     return () => { this.listeners.delete(listener); };
   };
+
+  subscribeHistory(listener: (action: "undo" | "redo", page: number) => void) {
+    this.historyListener = listener;
+    return () => { this.historyListener = undefined; };
+  }
 
   canUndo = (layerId: string | null) => this.historyAvailable(this.undoByLayer, layerId);
   canRedo = (layerId: string | null) => this.historyAvailable(this.redoByLayer, layerId);
@@ -326,6 +332,9 @@ export class AnnotationEditor {
     const target = destination.get(edit.layerId) ?? [];
     target.push(entry);
     destination.set(edit.layerId, target);
+    // Creation and deletion have a payload on only one side of the change.
+    const page = (entry[0].after.payload ?? entry[0].before.payload)?.pageNumber;
+    if (page !== undefined) this.historyListener?.(edit.kind, page);
     return true;
   }
 

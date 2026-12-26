@@ -1,4 +1,5 @@
 import { recordAction } from "../performance/experience";
+import { useFeedbackMessage } from "../components/use-feedback-message";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useAppLocale, useMessages } from "../../i18n";
 import { readerHref } from "../reader/reader-entry";
@@ -305,6 +306,10 @@ function ReaderPageContent() {
       choirId,
       scoreId,
     });
+  const { message: historyMessage, setMessage: showHistory } = useFeedbackMessage();
+  useEffect(() => editor?.subscribeHistory((action, page) => {
+    showHistory(page === currentPage ? null : t(action === "undo" ? "undoneOnPage" : "redoneOnPage", { page }), { duration: 2500 });
+  }), [editor, currentPage, showHistory, t]);
   const signInToAnnotate = loginHref(scorePath, { page: currentPage, action: "annotate" });
   const presentation = useReaderPresentation(reader.presentation, document, currentPage, editing);
   const pager = usePagedReader({
@@ -370,6 +375,7 @@ function ReaderPageContent() {
       layers.find((layer) => layer.kind === "personal" && layer.canEdit) ??
       (pencil ? undefined : layers.find((layer) => layer.canEdit));
     if (!editableLayer || !editor?.begin()) return;
+    showHistory(null);
     startTool(pencil);
     setChromeVisible(true);
     setMoreOpen(false);
@@ -530,9 +536,10 @@ function ReaderPageContent() {
       {!xmlPracticing && chromeVisible && !guide.visible ? (
       <header className="reader-chrome" data-no-native-selection data-editing={editing || undefined} aria-label={t("readerControls")} style={annotationInteraction === "composing-text" ? { display: "none" } : undefined}>
           {editing && annotationInteraction !== "composing-text" && <p className="reader-edit-gesture-hint">
-            <strong>{t("editing")}</strong><span className="reader-edit-gesture-hint__detail">
+            <span role="status">{historyMessage}</span>
+            {!historyMessage && <><strong>{t("editing")}</strong><span className="reader-edit-gesture-hint__detail">
               <span aria-hidden="true">·</span>{layout === "page" ? t("twoFingerPageSwipe") : t("twoFingerScroll")}
-            </span>
+            </span></>}
           </p>}
           {!editing && <div className="reader-chrome__leading">
             <Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
