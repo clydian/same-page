@@ -10,12 +10,12 @@ import {
   type AnnotationLayerSummary,
 } from "../../shared/annotations";
 import type { AnnotationTool } from "../annotations/annotation-overlay";
-import { isShapeTool, shapeTools, type ShapeTool } from "../annotations/shape-tools";
+import { isShapeTool, shapeIconPaths, shapeTools, type ShapeTool } from "../annotations/shape-tools";
 import type { AnnotationEditor } from "../annotations/annotation-editor";
 import "./reader-ux.css";
 import { LayerChoiceContent } from "./layer-choice";
 import { groupReaderLayers } from "./reader-layer-groups";
-import { shapeIconPaths, StyleFields } from "../annotations/style-fields";
+import { StyleFields } from "../annotations/style-fields";
 import { defaultToolStyle, type ToolStyle } from "../annotations/tool-style";
 import { entryToolModes, type EntryToolMode } from "./use-editing-tool";
 
@@ -142,7 +142,6 @@ export function ReaderEditingControls({
           {(["select", "ink", "highlighter", "eraser", "text"] as const).map((entry) => (
             <Button
               isDisabled={controlsDisabled}
-              title={entry === tool && toolHasStyle ? t("namedToolSettings", { tool: toolNames[entry] }) : toolNames[entry]}
               aria-label={toolNames[entry]}
               aria-pressed={tool === entry}
               aria-haspopup={entry === tool && toolHasStyle ? "dialog" : undefined}
@@ -155,16 +154,16 @@ export function ReaderEditingControls({
                 else { setPanelSource(null); onToolChange(entry); }
               }}
             >
-              <AnnotationToolIcon tool={entry} />
+              <AnnotationToolIcon tool={entry} label={entry === tool && toolHasStyle ? t("namedToolSettings", { tool: toolNames[entry] }) : toolNames[entry]} />
               {tool === entry && <span className="annotation-tool-name" aria-hidden="true">{toolNames[entry]}</span>}
             </Button>
           ))}
           <DialogTrigger onOpenChange={open => { if (open) setPanelSource(null); }}>
             <Button isDisabled={controlsDisabled}
               className="annotation-tool-button annotation-tool-divider"
-              title={t("shapeTools")} aria-label={t("shapeTools")} aria-pressed={shapeSelected}
+              aria-label={t("shapeTools")} aria-pressed={shapeSelected}
               aria-describedby={shapeSelected ? shapeDescriptionId : undefined}>
-              <ShapeIcon shape={shapeSelected ? tool : undefined} />
+              <ShapeIcon label={t("shapeTools")} shape={shapeSelected ? tool : undefined} />
               {shapeSelected && <span className="annotation-tool-name" id={shapeDescriptionId}>{toolNames[tool]}</span>}
             </Button>
             <Popover className="annotation-style-popover annotation-shape-picker" placement="top end" offset={12}>
@@ -332,16 +331,16 @@ function LayerSlotButton({
   return button;
 }
 
-function AnnotationToolIcon({ tool }: { tool: Exclude<AnnotationTool, ShapeTool> }) {
-  if (tool === "select") return <Lasso aria-hidden="true" size={20} />;
-  if (tool === "text") return <Type aria-hidden="true" size={20} strokeWidth={2} />;
-  if (tool === "ink") return <Pencil aria-hidden="true" size={20} strokeWidth={2} />;
-  if (tool === "highlighter") return <Highlighter aria-hidden="true" size={20} />;
-  return <Eraser aria-hidden="true" size={20} strokeWidth={2} />;
+const toolIcons = { select: Lasso, text: Type, ink: Pencil, highlighter: Highlighter, eraser: Eraser };
+
+function AnnotationToolIcon({ tool, label }: { tool: Exclude<AnnotationTool, ShapeTool>; label: string }) {
+  const Icon = toolIcons[tool];
+  return <Icon aria-hidden="true" size={20}><title>{label}</title></Icon>;
 }
 
-function ShapeIcon({ shape }: { shape?: ShapeTool }) {
+function ShapeIcon({ shape, label }: { shape?: ShapeTool; label?: string }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    {label && <title>{label}</title>}
     {shape ? <path d={shapeIconPaths[shape]} /> : <><rect x="2" y="3" width="11" height="9" rx="1" /><path d="M22 10L6 16L22 21" /></>}
   </svg>;
 }

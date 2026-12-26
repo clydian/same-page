@@ -5,18 +5,7 @@ import { inkSvgPaths } from "./ink-geometry";
 import { Button, Label, Slider, SliderOutput, SliderThumb, SliderTrack } from "react-aria-components";
 import type { AnnotationTool } from "./annotation-overlay";
 import type { ToolStyle } from "./tool-style";
-import { isShapeTool } from "./shape-tools";
-
-export const shapeIconPaths = {
-  rectangle: "M3 5H21V19H3Z",
-  ellipse: "M21 12a9 6 0 1 0-18 0 9 6 0 1 0 18 0Z",
-  line: "M3 18L21 6",
-  slur: "M3 16Q12 3 21 16",
-  breath: "M6 7L12 17L18 7",
-  arrow: "M3 19L20 5M12 5H20V13",
-  crescendo: "M21 6L3 12L21 18",
-  decrescendo: "M3 6L21 12L3 18",
-};
+import { isShapeTool, shapeIconPaths } from "./shape-tools";
 
 export function StyleFields({ tool, value, onChange, onCommit, preview = true }: {
   tool: AnnotationTool; value: ToolStyle; onChange(value: ToolStyle): void;
