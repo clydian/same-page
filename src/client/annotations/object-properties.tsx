@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { ArrowLeft, Baseline, Layers, TextCursorInput, Trash2, Undo2, Redo2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { type RefObject, useLayoutEffect, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { AnnotationEditor } from "./annotation-editor";
 import { Button, Header, MenuItem, MenuSection, MenuTrigger, Popover } from "react-aria-components";
 import { Menu } from "../navigation/overlays";
@@ -12,7 +12,8 @@ import { LayerChoiceContent } from "../reader/layer-choice";
 import { StyleFields, TextSizeField } from "./style-fields";
 import { defaultToolStyle, type ToolStyle } from "./tool-style";
 
-export function ObjectProperties({ payload, personal, adjustment, disabled = false, editor, layerId, layers, onMoved, onEditText }: {
+export function ObjectProperties({ pageRef, payload, personal, adjustment, disabled = false, editor, layerId, layers, onMoved, onEditText }: {
+  pageRef: RefObject<HTMLDivElement | null>;
   payload: AnnotationPayload; personal: boolean; adjustment: SelectedObjectAdjustment; disabled?: boolean;
   editor: AnnotationEditor; layerId: string; layers: AnnotationLayerSummary[];
   onMoved(name: string): void;
@@ -42,7 +43,6 @@ export function ObjectProperties({ payload, personal, adjustment, disabled = fal
   const canRedo = useSyncExternalStore(editor.subscribe, () => editor.canRedo(layerId));
   const tool = payload.kind === "ink" ? payload.brush === "highlighter" ? "highlighter" : "ink" : payload.kind === "shape" ? payload.shape : "text";
   const barRef = useRef<HTMLElement>(null);
-  const [bottom, setBottom] = useState(80);
   useEffect(() => {
     const commitOutside = (event: PointerEvent) => {
       const bar = barRef.current;
@@ -56,23 +56,46 @@ export function ObjectProperties({ payload, personal, adjustment, disabled = fal
     document.addEventListener("pointerdown", commitOutside, true);
     return () => document.removeEventListener("pointerdown", commitOutside, true);
   }, [adjustment]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const page = pageRef.current;
     const toolbar = document.querySelector<HTMLElement>(".annotation-controls");
-    if (!toolbar) return;
-    const place = () => setBottom(Math.max(12, window.innerHeight - toolbar.getBoundingClientRect().top + 10));
+    if (!bar || !page || !toolbar) return;
+    const place = () => {
+      // Measure the normal dock first, including the phone safe area. Only
+      // switch sides if the upper dock actually exposes more of the selection.
+      const dock = toolbar.getBoundingClientRect();
+      bar.style.setProperty("--properties-bottom", `${Math.max(12, window.innerHeight - dock.top + 10)}px`);
+      bar.removeAttribute("data-above");
+      const target = page.querySelector("[data-ink-selection], [data-annotation-id][data-selected]")?.getBoundingClientRect();
+      if (!target) return;
+      const lower = bar.getBoundingClientRect();
+      if (target.right < lower.left || target.left > lower.right) return;
+      const overlap = (rect: DOMRect) => Math.max(0, Math.min(rect.bottom, target.bottom + 8) - Math.max(rect.top, target.top - 8));
+      if (!overlap(lower)) return;
+      bar.setAttribute("data-above", "");
+      if (overlap(bar.getBoundingClientRect()) >= overlap(lower)) bar.removeAttribute("data-above");
+    };
     const observer = new ResizeObserver(place);
     observer.observe(toolbar);
+    observer.observe(bar);
+    observer.observe(page);
     window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
     place();
-    return () => { observer.disconnect(); window.removeEventListener("resize", place); };
-  }, []);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [pageRef, payload]);
   const styled = (value: AnnotationPayload, style: ToolStyle): AnnotationPayload => ({
     ...value,
     ...(value.kind === "text" ? { fontScale: style.fontScale, textAlign: style.textAlign } : { strokeWidth: style.strokeWidth }),
     ...(value.kind === "ink" ? { nib: style.nib, opacity: style.opacity, pressureMode: style.pressureMode } : {}),
   });
   const label = { text: t("textNote"), ink: t("inkNote"), highlighter: t("highlighterNote"), rectangle: t("rectangularNotes"), ellipse: t("ovalNotes") }[tool];
-  return <aside ref={barRef} className="annotation-object-properties" data-kind={tool} aria-label={t("selectedNoteProperties")} style={{ bottom }}>
+  return <aside ref={barRef} className="annotation-object-properties" data-kind={tool} aria-label={t("selectedNoteProperties")}>
     <header>
       <button type="button" className="annotation-property-back" aria-label={t("returnToNoteTakingTools")} disabled={disabled} onClick={() => adjustment.select(null)}><ArrowLeft size={17} aria-hidden="true" /><span>{t("backToTools")}</span></button>
       <span className="annotation-object-caption">{t("selectedNoteKind", { label })}</span>
