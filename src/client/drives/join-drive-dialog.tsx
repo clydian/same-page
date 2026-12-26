@@ -15,6 +15,7 @@ import type { ChoirSummary } from "../../shared/choirs";
 import { JoinCodeField } from "../components/join-code-field";
 import { readInviteLink } from "../components/invite-link";
 import { parseJoinCodeInput } from "../components/join-code";
+import { isPracticePath } from "../sight-singing/question-link";
 import { InviteScanner } from "./invite-scanner";
 
 type JoinStep = { kind: "invite" } | { kind: "display-name"; choir: ChoirSummary };
@@ -38,7 +39,7 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
   const t = useMessages("entry");
   const viewportRef = useInputVisibility(inline ? "page" : "overlay");
   const navigate = useNavigate();
-  const { replaceRoot } = useAppNavigation();
+  const { back, replaceRoot } = useAppNavigation();
   const location = useLocation();
   const { session } = identity;
   const userId = session.data?.user.id;
@@ -57,6 +58,11 @@ function JoinDriveFlow({ open, onClose, identity, onBack, invitation = null, inl
   const [joinMessage, setJoinMessage] = useState<string | null>(null);
   const [entryDestination, setEntryDestination] = useState<string | null>(null);
   const openDrive = useEffectEvent((path: string) => {
+    const target = location.state?.practiceReturn;
+    if (userId && typeof target === "string" && isPracticePath(target) && target.startsWith(path + "/")) {
+      back(target, "parent");
+      return;
+    }
     if (replaceEntry) replaceRoot(path);
     else void navigate(path, { replace: inline });
   });
