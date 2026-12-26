@@ -23,6 +23,10 @@
 .personal-settings-identity { flex: 1; min-width: 0; }
 .personal-settings-identity p { margin: 0; overflow-wrap: anywhere; font-size: .9rem; }
 .personal-settings-identity small { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; }
+.personal-settings-identity small { line-height: 1.55; }
+.personal-settings-account .account-recover { max-width: 40%; padding: .5rem .85rem; border-radius: 12px; font-size: .85rem; font-weight: 550; text-align: center; overflow-wrap: anywhere; }
+.personal-settings-account .account-recover:disabled { opacity: .7; cursor: wait; }
+.account-clear { width: 100%; text-align: start; cursor: pointer; }
 .personal-settings-account .secondary-button { min-height: 40px; padding: .4rem .7rem; border-color: var(--line); border-radius: 10px; font-size: .8rem; white-space: nowrap; }
 .appearance-heading { margin-bottom: 16px; }
 .appearance-heading h2 { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: -.02em; }

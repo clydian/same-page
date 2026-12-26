@@ -138,6 +138,8 @@
 .workspace-settings-list > :last-child { border-end-start-radius: inherit; border-end-end-radius: inherit; }
 .workspace-settings-row > span { flex: 1; overflow-wrap: anywhere; }
 .workspace-settings-row > svg { flex: none; color: var(--muted); }
+.account-sync-status { display: block; margin-top: .2rem; font-size: .8rem; color: var(--muted); }
+.account-sign-in { color: var(--brand); font-size: .85rem; font-weight: 550; max-width: 55%; overflow-wrap: anywhere; }
 .workspace-language-trigger {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) fit-content(55%) auto;

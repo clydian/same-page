@@ -14,6 +14,9 @@
     "createPrompt": "想为团队创建云盘？"
   },
   "identity": {
+    "syncPaused": "暂时无法同步",
+    "syncHelp": "暂时无法连接，已保存的内容仍可使用。",
+    "clearLocal": "清除本机账户数据",
     "localUnavailable": "本机身份校验暂时未完成，已保存的内容仍然保留。",
     "unreachable": "暂时无法连接。",
     "signedOut": "重新登录后同步，已保存的内容可以继续使用。",

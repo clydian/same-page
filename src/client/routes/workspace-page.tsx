@@ -4,7 +4,6 @@ import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../comp
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
-import { IdentityNotice } from "../auth/local-entry";
 import { AppHeader } from "../components/app-header";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { PersonalSettingsLinks } from "../components/personal-settings-links";
@@ -144,7 +143,6 @@ function PersonalWorkspace({ identity, choirId, access }: {
     {!choirId && <AppHeader />}
     <main className="page-shell workspace-main">
       <h1 className="visually-hidden">{t("mine")}</h1>
-      <IdentityNotice identity={identity} />
       <PersonalSettingsLinks identity={identity} choirId={choirId} experience={experience}
         drive={choirId && opened ? { choirId, canManageIdentity: Boolean(opened.isMember || opened.rememberedMembership) } : undefined} />
     </main>
