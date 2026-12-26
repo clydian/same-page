@@ -2423,7 +2423,7 @@ h1 {
 }
 
 /* Keep neighbors below the current sheet and move all three on one track. */
-.page-reader__pager-window[data-overlap] {
+.page-reader__pager-window[data-fitted-sheets] {
   & .page-reader__sheet:not([data-page-turn-current]) {
     z-index: -1;
     transform: translateZ(0);

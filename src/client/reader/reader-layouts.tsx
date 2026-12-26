@@ -119,14 +119,17 @@ export function PageLayout({
   const visibleWidth = Math.min(gestureExtent, renderedWidth);
   const previousWidth = previous ? calculateFittedPageWidth(size.width, size.height, previousRatio) : visibleWidth;
   const nextWidth = next ? calculateFittedPageWidth(size.width, size.height, nextRatio) : visibleWidth;
-  // Independent antialiasing can leave a seam at fractional offsets. Snap
-  // the spacing down to whole CSS pixels, then tuck one pixel of the
-  // neighbor beneath the current sheet. Travel uses the same spacing.
   const equalWidths = previousWidth === visibleWidth && nextWidth === visibleWidth;
-  const fittedSpacing = zoom === 1 && equalWidths && pageItems.length > 1 && visibleWidth >= 2
-    ? Math.floor(visibleWidth) - 1 : null;
-  const leftDistance = fittedSpacing ?? (visibleWidth + previousWidth) / 2;
-  const rightDistance = fittedSpacing ?? (visibleWidth + nextWidth) / 2;
+  const fittedSheets = zoom === 1 && equalWidths && pageItems.length > 1 && visibleWidth >= 2;
+  const moving = pager.progress !== 0 || pager.phase === "settling";
+  const equalHeights = previousRatio === pageRatio && nextRatio === pageRatio;
+  // Keep preloaded sheets clear of fractional clip edges at rest. Only
+  // overlap moving, matching papers: a taller neighbor would peek out
+  // above and below a short page. Use the same spacing for travel.
+  const fittedSpacing = !moving ? Math.ceil(visibleWidth) + 1
+    : equalHeights ? Math.floor(visibleWidth) - 1 : visibleWidth;
+  const leftDistance = fittedSheets ? fittedSpacing : (visibleWidth + previousWidth) / 2;
+  const rightDistance = fittedSheets ? fittedSpacing : (visibleWidth + nextWidth) / 2;
   const distance = pager.progress < 0 ? rightDistance : leftDistance;
   const offset = pager.phase === "settling" ? pager.progress * distance
     : Math.max(-rightDistance, Math.min(leftDistance, pager.progress * gestureExtent));
@@ -215,7 +218,7 @@ export function PageLayout({
           <div
             className="page-reader__pager-window"
             ref={previewBoundaryRef}
-            data-overlap={fittedSpacing !== null || undefined}
+            data-fitted-sheets={fittedSheets || undefined}
             data-mixed-widths={mixedWidths || undefined}
             data-turn-settling={pager.phase === "settling" || undefined}
             style={{

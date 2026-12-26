@@ -74,7 +74,9 @@ test("fitted sheets share a fixed window and a long swipe stops at the next cent
   // On a wide viewport the transparent margins of the next slot overlap
   // the center of the current sheet. Only the current sheet owns input.
   assert.ok(initial.width < 600);
-  await viewport.locator('[data-page-number="2"] [data-pdf-canvas-active]').waitFor({ state: "attached" });
+  const neighbor = viewport.locator('[data-page-number="2"] [data-pdf-canvas-active]');
+  await neighbor.waitFor({ state: "attached" });
+  assert.ok((await neighbor.boundingBox()).x > initial.x + initial.width, "the resting neighbor clears the paper edge");
   const centerPage = () => current.evaluate(canvas => {
     const { x, y, width, height } = canvas.getBoundingClientRect();
     return document.elementFromPoint(x + width / 2, y + height / 2)
