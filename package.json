@@ -55,7 +55,7 @@
     "@ai-sdk/openai": "^4.0.143",
     "@better-auth/drizzle-adapter": "1.7.30",
     "@coderline/alphatab": "file:vendor/coderline-alphatab-1.8.4-samepage.34.tgz",
-    "@coderline/alphatab-vite": "^1.8.4",
+    "@coderline/alphatab-vite": "^1.9.0",
     "@mdxeditor/editor": "^4.2.5",
     "@paddle/paddle-js": "1.6.6",
     "@same-page/player": "0.1.19-samepage.14",
