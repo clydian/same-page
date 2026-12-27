@@ -33,6 +33,6 @@ export function PitchMonitorRouteFeedback({ failed }: { failed: boolean }) {
 
   return <PitchMonitorShell>
     {failed ? <div className="pitch-monitor-route-failure"><RouteFailure title={title} /></div>
-      : <div className="pitch-monitor-message"><LoadingStatus>{t('routeLoading', { title })}</LoadingStatus></div>}
+      : <div className="pitch-monitor-message"><LoadingStatus page>{t('routeLoading', { title })}</LoadingStatus></div>}
   </PitchMonitorShell>;
 }

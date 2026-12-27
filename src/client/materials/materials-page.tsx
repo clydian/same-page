@@ -331,7 +331,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             </Popover>
           </MenuTrigger>)}
       </div>}
-      {!displayed && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
+      {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
         {writable && available && <Button className="secondary-button" onPress={retryDirectory}>{t("retry")}</Button>}

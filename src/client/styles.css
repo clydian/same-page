@@ -225,10 +225,6 @@ h1 {
   color: var(--muted);
 }
 
-.route-loading {
-  padding: 2rem;
-}
-
 .update-prompt {
   position: fixed;
   right: calc(1rem + var(--safe-right));

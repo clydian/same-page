@@ -339,7 +339,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
       onManualOrderSaved={() => updateMaterialsSort("manual")}
       writable={writable} capabilities={opened.result.permissions.capabilities} scores={opened.result.scores} />
-      : <main className="page-shell file-library">{loading ? <LoadingStatus>{t("materials.loading")}</LoadingStatus>
+      : <main className="page-shell file-library">{loading ? <LoadingStatus page>{t("materials.loading")}</LoadingStatus>
         : <p role="status">{t(online ? "materials.membersOnly" : "materials.onlineOnly")}</p>}</main>);
     return <><DrivePage choirId={choirId} insideFiles={Boolean(materials)} connectionHelp={connectionHelp} header={header}>
       {contents || undefined}

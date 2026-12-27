@@ -7,6 +7,6 @@ export function PendingText({ children }: { children: ReactNode }) {
   return <span className="pending-text">{children}</span>;
 }
 
-export function LoadingStatus({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <p className={`loading-status ${className}`} role="status"><PendingText>{children}</PendingText></p>;
+export function LoadingStatus({ children, page, className = "" }: { children: ReactNode; page?: boolean; className?: string }) {
+  return <p className={page ? "page-loading" : `loading-status ${className}`} role="status">{children}</p>;
 }

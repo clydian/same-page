@@ -1,3 +1,65 @@
 .loading-status { margin: 0; color: var(--muted); line-height: 1.7; }
-.pending-text { opacity: 0; animation: pending-text-visible 0s 180ms forwards; }
+.loading-status, .pending-text { opacity: 0; animation: pending-text-visible 0s 180ms forwards; }
 @keyframes pending-text-visible { to { opacity: 1; } }
+
+/* Center only the pending body. Headers, tab bars and inline updates stay put. */
+.app-page:has(> main > .page-loading),
+.privacy-page:has(> .app-page > main > .page-loading) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.app-page > main:has(> .page-loading) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding-block: .25rem;
+}
+
+.page-loading {
+  display: grid;
+  align-self: center;
+  place-items: center;
+  gap: .875rem;
+  margin: auto;
+  color: var(--muted);
+  font-size: .9375rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  opacity: 0;
+  animation: pending-text-visible 0s 1s forwards;
+}
+
+.page-loading::before {
+  content: "";
+  width: 2rem;
+  height: 2rem;
+  border: 3px solid var(--line);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: page-loading-spin .9s linear infinite;
+  animation-delay: inherit;
+}
+
+@keyframes page-loading-spin { to { transform: rotate(1turn); } }
+
+.page-loading + a {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  min-block-size: 44px;
+}
+
+/* The header already offers Back. Do not flash a second exit on quick visits. */
+.task-header + main > .page-loading + a {
+  visibility: hidden;
+  animation: page-loading-exit 0s 1s forwards;
+}
+
+@keyframes page-loading-exit { to { visibility: visible; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loading::before { display: none; }
+}

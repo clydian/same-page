@@ -21,7 +21,7 @@ export function DrivePage({ choirId, choirName, header, children, connectionHelp
     <ConnectionHelp>{connectionHelp}</ConnectionHelp>
     {header ?? <DriveHeader loading choirId={choirId} choirName={choirName ?? t("drive")} search="" onSearch={() => {}} />}
     {children ?? <main className="page-shell file-library">
-      <LoadingStatus className="route-loading">{t("driveLoadingSheetMusic")}</LoadingStatus>
+      <LoadingStatus page>{t("driveLoadingSheetMusic")}</LoadingStatus>
     </main>}
     <BottomNavigation choirId={choirId} active="files" parent={insideFiles ? `/choirs/${encodeURIComponent(choirId)}` : undefined} />
   </div>;

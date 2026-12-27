@@ -150,7 +150,7 @@ export function StartupEntry({ identity, children, entry = "app" }: {
     const lastDrive = readLastDrive(userId);
     if (lastDrive) return <DrivePage choirId={lastDrive} />;
   }
-  const loading = <div className="app-page"><AppHeader /><LoadingStatus className="page-shell">{t("startup.restore")}</LoadingStatus></div>;
+  const loading = <div className="app-page"><AppHeader /><main className="page-shell"><LoadingStatus page>{t("startup.restore")}</LoadingStatus></main></div>;
   if (!result || result.userId !== userId) return loading;
   if (typeof result.value === "object") {
     const drive = result.value.path.match(/^\/choirs\/([^/]+)$/)?.[1];
