@@ -35,12 +35,11 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
 }) {
   const t = useMessages('practice');
   const modal = useRef<HTMLDivElement>(null), overlay = useRef<HTMLDivElement>(null);
-  // Keep the same explicit action if the leaderboard disappears mid-review.
-  // A take that never had a cloud preview stays local.
+  // Manual adjustment hides the sheet. Remember the offer for this take only,
+  // even if the leaderboard goes offline before the sheet reopens.
   const [offered, setOffered] = useState<string>();
   const canConfirm = open && attempt && (board && !board.localOnly || offered === attempt.id);
-  const nextOffer = canConfirm ? attempt.id : undefined;
-  if (nextOffer !== offered) setOffered(nextOffer);
+  if (canConfirm && offered !== attempt.id) setOffered(attempt.id);
   const flight = useRef<Animation>(null);
   const restoreFocus = useRef<HTMLButtonElement | null>(null);
   const visible = open || board?.open === true;

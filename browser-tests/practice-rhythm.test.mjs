@@ -334,7 +334,13 @@ test('rhythm alignment uses the current take for score, rank preview and publica
   await page.keyboard.press('Escape');
   await expect(sheet).toBeVisible();
   assert.equal(writes.length, 4);
-  await dismiss.click();
-  await expect(sheet).toHaveCount(0);
+  await adjust.click();
+  await context.setOffline(true);
+  await expect(trophy).toHaveCount(0);
+  await closeAdjustment.click();
+  await sheet.getByRole('button', { name: 'Confirm score', exact: true }).click();
+  await expect(trophy).toHaveAttribute('data-waiting-score', 'true');
+  assert.equal(writes.length, 4);
+  await context.setOffline(false);
   await expect.poll(() => writes.length).toBe(5);
 });
