@@ -1,0 +1,770 @@
+--- a/dist/alphaTab.core.mjs
++++ b/dist/alphaTab.core.mjs
+@@ -2049,4 +2049,25 @@
+ */
+ class Bar {
++	notationChanges = null;
++	getClefAt(displayStart) {
++		let value = this.clef;
++		for (const change of this.notationChanges ?? []) if (change.displayStart <= displayStart && change.clef !== null) value = change.clef;
++		return value;
++	}
++	getClefOttavaAt(displayStart) {
++		let value = this.clefOttava;
++		for (const change of this.notationChanges ?? []) if (change.displayStart <= displayStart && change.clefOttava !== null) value = change.clefOttava;
++		return value;
++	}
++	getKeySignatureAt(displayStart) {
++		let value = this.keySignature;
++		for (const change of this.notationChanges ?? []) if (change.displayStart <= displayStart && change.keySignature !== null) value = change.keySignature;
++		return value;
++	}
++	getKeySignatureTypeAt(displayStart) {
++		let value = this.keySignatureType;
++		for (const change of this.notationChanges ?? []) if (change.displayStart <= displayStart && change.keySignatureType !== null) value = change.keySignatureType;
++		return value;
++	}
+ 	static _globalBarId = 0;
+ 	/**
+@@ -5997,4 +6018,7 @@
+ */
+ class Note {
++	isCue = false;
++	repeatPasses = null;
++	mordentStep = null;
+ 	/**
+ 	* @internal
+@@ -6789,5 +6813,5 @@
+ 			}
+ 			if (this._noteIdBag.tieOriginNoteId !== -1) {
+-				this.tieOrigin = noteIdLookup.get(this._noteIdBag.tieOriginNoteId);
++				this.tieOrigin = noteIdLookup.get(this._noteIdBag.tieOriginNoteId) ?? this.beat.voice.bar.voices.flatMap(v => v.beats).flatMap(b => b.notes).find(n => n.id === this._noteIdBag.tieOriginNoteId);
+ 				this.tieOrigin.tieDestination = this;
+ 			}
+@@ -22956,7 +22980,8 @@
+ 				case 0:
+ 					const destination = MusicXmlNoteLinks._tieDestination(origin, link.destination);
+-					if (destination !== null && MusicXmlNoteLinks._isLinkable(origin, destination)) {
++					if (destination !== null && (origin.beat.voice.bar === destination.beat.voice.bar && origin.beat.displayEnd === destination.beat.displayStart || MusicXmlNoteLinks._isLinkable(origin, destination))) {
+ 						destination.isTieDestination = true;
+ 						destination.tieOrigin = origin;
++						origin.tieDestination = destination;
+ 					}
+ 					break;
+@@ -23626,6 +23651,6 @@
+ 		if (note.isPercussion) steps = AccidentalHelper.getPercussionSteps(note);
+ 		else {
+-			const spelling = ModelUtils.resolveSpelling(bar.keySignature, noteValue, note.accidentalMode);
+-			steps = AccidentalHelper.calculateNoteSteps(bar.clef, spelling);
++			const spelling = ModelUtils.resolveSpelling(bar.getKeySignatureAt(note.beat.displayStart), noteValue, note.accidentalMode);
++			steps = AccidentalHelper.calculateNoteSteps(bar.getClefAt(note.beat.displayStart), spelling);
+ 		}
+ 		return steps;
+@@ -23637,9 +23662,13 @@
+ 		else {
+ 			const accidentalMode = note ? note.accidentalMode : 0;
+-			const spelling = ModelUtils.resolveSpelling(this._bar.keySignature, noteValue, accidentalMode);
+-			steps = AccidentalHelper.calculateNoteSteps(this._bar.clef, spelling);
++			const at = relatedBeat.displayStart;
++			const key = this._bar.getKeySignatureAt(at);
++			const since = this._bar.notationChanges?.findLast(c => c.keySignature !== null && c.displayStart <= at)?.displayStart;
++			const spelling = ModelUtils.resolveSpelling(key, noteValue, accidentalMode);
++			steps = AccidentalHelper.calculateNoteSteps(this._bar.getClefAt(at), spelling);
++			const slot = since === undefined ? steps : since + ":" + steps;
+ 			const registeredAccidentals = this._registeredAccidentals;
+-			const currentAccidentalOffset = registeredAccidentals !== null && registeredAccidentals.has(steps) ? registeredAccidentals.get(steps) : null;
+-			accidentalToSet = ModelUtils.computeAccidentalForSpelling(this._bar.keySignature, accidentalMode, spelling, quarterBend, currentAccidentalOffset);
++			const currentAccidentalOffset = registeredAccidentals !== null && registeredAccidentals.has(slot) ? registeredAccidentals.get(slot) : null;
++			accidentalToSet = ModelUtils.computeAccidentalForSpelling(key, accidentalMode, spelling, quarterBend, currentAccidentalOffset);
+ 			let skipAccidental = false;
+ 			switch (accidentalToSet) {
+@@ -23662,5 +23691,5 @@
+ 					this._registeredAccidentals = registered;
+ 				}
+-				registered.set(steps, spelling.accidentalOffset);
++				registered.set(slot, spelling.accidentalOffset);
+ 			}
+ 		}
+@@ -23849,10 +23878,11 @@
+ 	}
+ 	static _defaultNoteArticulation = InstrumentArticulation.create(0, "Default", 0, 0, 57508, 57507, 57506);
+-	getOrCreateArticulation(instrumentId, note) {
++	getOrCreateArticulation(instrumentId, note, unpitched = false) {
+ 		const noteValue = note.octave * 12 + note.tone;
+-		const lookup = `${instrumentId}_${noteValue}`;
++		const lookup = `${instrumentId}_${noteValue}_${unpitched}`;
+ 		if (this._instrumentIdToArticulationIndex.has(lookup)) return this._instrumentIdToArticulationIndex.get(lookup);
+ 		let articulation;
+ 		if (this.instruments.has(instrumentId)) articulation = this.instruments.get(instrumentId);
++		else if (unpitched && !instrumentId && this.firstArticulation) articulation = this.firstArticulation;
+ 		else articulation = TrackInfo._defaultNoteArticulation;
+ 		const index = this.track.percussionArticulations.length;
+@@ -23866,5 +23896,5 @@
+ 		const stepDifference = 9 - (note.beat.voice.bar.staff.standardNotationLineCount * 2 - 1);
+ 		const staffLine = musicXmlStaffSteps - stepDifference;
+-		const newArticulation = InstrumentArticulation.create(articulation.id, articulation.elementType, staffLine, articulation.outputMidiNumber, articulation.noteHeadDefault, articulation.noteHeadHalf, articulation.noteHeadWhole, articulation.techniqueSymbol, articulation.techniqueSymbolPlacement);
++		const newArticulation = InstrumentArticulation.create(articulation.id, articulation.elementType, staffLine, unpitched && !articulation.isUnpitched ? -1 : articulation.outputMidiNumber, articulation.noteHeadDefault, articulation.noteHeadHalf, articulation.noteHeadWhole, articulation.techniqueSymbol, articulation.techniqueSymbolPlacement);
+ 		this._instrumentIdToArticulationIndex.set(lookup, index);
+ 		this.track.percussionArticulations.push(newArticulation);
+@@ -24218,6 +24248,7 @@
+ 				break;
+ 			case "midi-unpitched":
+-				articulation.outputMidiNumber = Number.parseInt(c.innerText, 10) - 1;
+-				articulation.isUnpitched = true;
++				const value = Number(c.innerText);
++				articulation.isUnpitched = /^\+?\d+$/.test(c.innerText.trim()) && value >= 1 && value <= 128;
++				if (articulation.isUnpitched) articulation.outputMidiNumber = value - 1;
+ 				break;
+ 			case "volume":
+@@ -24410,4 +24441,7 @@
+ 		this._lastBeat = null;
+ 		const info = this._indexToTrackInfo.get(track.index);
++		// Document order may put the destination in an earlier voice.
++		const ties = this._measureTies = [];
++		track.multipleInstruments = info.instruments.size > 1;
+ 		masterBar.alternateEndings = masterBar.alternateEndings | info.openEndings;
+ 		const barLines = [];
+@@ -24439,4 +24473,6 @@
+ 			case "barline": barLines.push(c);
+ 		}
++		ties.sort((a,b) => a.note.beat.displayStart - b.note.beat.displayStart);
++		for (const {element, note, voice} of ties) this._parseTied(element, note, voice);
+ 		for (const barLine of barLines) this._parseBarLine(barLine, masterBar, track);
+ 		const staff = this._getOrCreateStaff(track, 0);
+@@ -24963,4 +24999,18 @@
+ 		}
+ 		else for (const c of element.childElements()) switch (c.localName) {
++			case "key":
++			case "clef": {
++				const staves = c.localName === "key" && !c.attributes.has("number") ? track.staves :
++					[this._getOrCreateStaff(track, Number(c.getAttribute("number", "1")) - 1)];
++				for (const target of staves) {
++					const current = this._getOrCreateBar(target, masterBar);
++					const change = { displayStart: this._musicalPosition, clef: null, clefOttava: null, keySignature: null, keySignatureType: null };
++					if (c.localName === "key") Object.assign(change, this._readKey(c));
++					else this._parseClef(c, change);
++					(current.notationChanges ??= []).push(change);
++					current.notationChanges.sort((a,b) => a.displayStart - b.displayStart);
++				}
++				break;
++			}
+ 			case "divisions":
+ 				this._divisionsPerQuarterNote = Number.parseFloat(c.innerText);
+@@ -25101,5 +25151,5 @@
+ 	}
+ 	_keyAllStaves = null;
+-	_parseKey(element, masterBar, track) {
++	_readKey(element) {
+ 		let fifths = -0;
+ 		let mode = "";
+@@ -25116,4 +25166,8 @@
+ 		if (mode === "minor") keySignatureType = 1;
+ 		else keySignatureType = 0;
++		return { keySignature, keySignatureType };
++	}
++	_parseKey(element, masterBar, track) {
++		const { keySignature, keySignatureType } = this._readKey(element);
+ 		if (element.attributes.has("number")) {
+ 			const staff = this._getOrCreateStaff(track, Number.parseInt(element.attributes.get("number"), 10) - 1);
+@@ -25222,5 +25276,6 @@
+ 		if (pedalEvents.length > 0) spans.process(pedalEvents, this._placement(masterBar, staff.index, voice, offsetTicks));
+ 		if (previousWords && !(hasSoundDirections && MusicXmlImporter._isSoundDirectionLabel(allWords, sound))) {
+-			this._nextBeatText = previousWords;
++			const sameBeat = this._nextBeatText && this._nextBeatTextTrackIndex === track.index && this._nextBeatTextBarIndex === masterBar.index && this._nextBeatTextTicks === this._musicalPosition;
++			this._nextBeatText = sameBeat ? this._nextBeatText + " · " + previousWords : previousWords;
+ 			this._nextBeatTextTrackIndex = track.index;
+ 			this._nextBeatTextBarIndex = masterBar.index;
+@@ -25332,8 +25387,8 @@
+ 			staff.addBar(newBar);
+ 			if (newBar.previousBar) {
+-				newBar.clef = newBar.previousBar.clef;
+-				newBar.clefOttava = newBar.previousBar.clefOttava;
+-				newBar.keySignature = newBar.previousBar.keySignature;
+-				newBar.keySignatureType = newBar.previousBar.keySignatureType;
++				newBar.clef = newBar.previousBar.getClefAt(Infinity);
++				newBar.clefOttava = newBar.previousBar.getClefOttavaAt(Infinity);
++				newBar.keySignature = newBar.previousBar.getKeySignatureAt(Infinity);
++				newBar.keySignatureType = newBar.previousBar.getKeySignatureTypeAt(Infinity);
+ 			}
+ 			if (this._keyAllStaves != null) {
+@@ -25396,5 +25451,5 @@
+ 		for (const c of element.childElements()) {
+ 			switch (c.localName) {
+-				case "cue": return;
++				case "cue": break;
+ 				case "chord":
+ 					isChord = true;
+@@ -25445,4 +25500,5 @@
+ 		} else {
+ 			beat = this._createBeat(staff, masterBar, voiceRaw, note);
++			beat.voice.sourceVoice = Number(voiceRaw);
+ 			const context = this._getStaffContext(staff);
+ 			if (note !== null && context.pendingDynamics !== null && (context.pendingDynamicsVoice.length === 0 || context.pendingDynamicsVoice === voiceRaw)) {
+@@ -25486,5 +25542,5 @@
+ 				break;
+ 			case "tied":
+-				if (note) this._parseTied(c, note, voiceRaw);
++				if (note) this._measureTies.push({element: c, note, voice: voiceRaw});
+ 				break;
+ 			case "type":
+@@ -25556,4 +25612,10 @@
+ 		}
+ 		if (note !== null) {
++			note.isCue = !!element.findChildElement("cue");
++			const timeOnly = element.attributes.get("time-only");
++			if (timeOnly && /^\s*[1-9]\d*(\s*,\s*[1-9]\d*)*\s*$/.test(timeOnly)) {
++				const passes = timeOnly.split(",").map((p) => Number(p.trim()));
++				if (passes.every((p) => Number.isSafeInteger(p))) note.repeatPasses = passes;
++			}
+ 			this._finalizeStringNumber(note);
+ 			if (harmonic !== null && harmonic.type === 1 && (!note.isStringed || ModelUtils.harmonicValueToPitch(note.fret) > 0)) {
+@@ -25745,5 +25807,5 @@
+ 		const trackInfo = this._indexToTrackInfo.get(track.index);
+ 		if (!isPitched) {
+-			note.percussionArticulation = trackInfo.getOrCreateArticulation(instrumentId ?? "", note);
++			note.percussionArticulation = trackInfo.getOrCreateArticulation(instrumentId ?? "", note, true);
+ 			return;
+ 		}
+@@ -25770,5 +25832,4 @@
+ 	}
+ 	_parseNoteHead(element, note, beatDuration, beamDirection) {
+-		if (element.getAttribute("parentheses", "no") === "yes") note.isGhost = true;
+ 		const filled = element.getAttribute("filled", "");
+ 		let forceFill = void 0;
+@@ -25949,5 +26010,5 @@
+ 		for (const c of element.childElements()) switch (c.localName) {
+ 			case "tied":
+-				if (note) this._parseTied(c, note, voice);
++				if (note) this._measureTies.push({element: c, note, voice});
+ 				break;
+ 			case "slur":
+@@ -26252,7 +26313,9 @@
+ 			case "mordent":
+ 				note.ornament = 4;
++				note.mordentStep = new Map([["unison", 0], ["half", 1], ["whole", 2]]).get(c.getAttribute("trill-step", "whole").trim()) ?? null;
+ 				break;
+ 			case "inverted-mordent":
+ 				note.ornament = 3;
++				note.mordentStep = new Map([["unison", 0], ["half", 1], ["whole", 2]]).get(c.getAttribute("trill-step", "whole").trim()) ?? null;
+ 				break;
+ 			case "tremolo":
+@@ -26260,4 +26323,5 @@
+ 				note.beat.tremoloPicking = tremolo;
+ 				tremolo.marks = Number.parseInt(c.innerText, 10);
++				tremolo.pair = c.getAttribute("type", "single");
+ 				if (c.getAttribute("type", "") === "unmeasured" && tremolo.marks === 0 || c.getAttribute("smufl", "") === "buzzRoll") tremolo.style = 1;
+ 		}
+@@ -34785,9 +34849,15 @@
+ 		"dynamics",
+ 		"ornament",
+-		"style"
++		"style",
++		"samepage"
+ 	]);
+ 	static read(obj, reader) {
+ 		reader.readRecord(NoteSerializer._fields, (id, k, r) => {
+ 			switch (id) {
++				case 37: {
++					const [isCue, repeatPasses, mordentStep] = JSON.parse(r.readString());
++					Object.assign(obj, { isCue, repeatPasses, mordentStep });
++					return true;
++				}
+ 				case 0:
+ 					obj.id = r.readNumber();
+@@ -34926,4 +34996,5 @@
+ 		}
+ 		w.startObject(NoteSerializer._fields);
++		if (obj.isCue || obj.repeatPasses || obj.mordentStep !== null) w.stringField(37, JSON.stringify([obj.isCue, obj.repeatPasses, obj.mordentStep]));
+ 		w.numberField(0, obj.id);
+ 		w.numberField(1, obj.accentuated);
+@@ -34979,8 +35050,9 @@
+ */
+ class TremoloPickingEffectSerializer {
+-	static _fields = new RecordFields(["marks", "style"]);
++	static _fields = new RecordFields(["marks", "style", "pair"]);
+ 	static read(obj, reader) {
+ 		reader.readRecord(TremoloPickingEffectSerializer._fields, (id, k, r) => {
+ 			switch (id) {
++				case 2: obj.pair = r.readString(); return true;
+ 				case 0:
+ 					obj.marks = r.readNumber();
+@@ -35001,4 +35073,5 @@
+ 		w.numberField(0, obj.marks);
+ 		w.numberField(1, obj.style);
++		if (obj.pair) w.stringField(2, obj.pair);
+ 		w.endObject();
+ 	}
+@@ -35926,9 +35999,15 @@
+ 		"slashdisplay",
+ 		"numbereddisplay",
+-		"style"
++		"style",
++		"samepage"
+ 	]);
+ 	static read(obj, reader) {
+ 		reader.readRecord(BarSerializer._fields, (id, k, r) => {
+ 			switch (id) {
++				case 18: {
++					const [notationChanges] = JSON.parse(r.readString());
++					Object.assign(obj, { notationChanges });
++					return true;
++				}
+ 				case 0:
+ 					obj.id = r.readNumber();
+@@ -36031,4 +36110,5 @@
+ 		}
+ 		w.startObject(BarSerializer._fields);
++		if (obj.notationChanges) w.stringField(18, JSON.stringify([obj.notationChanges]));
+ 		w.numberField(0, obj.id);
+ 		w.numberField(1, obj.clef);
+@@ -40491,4 +40571,6 @@
+ 		const state = new MidiSequencerState();
+ 		this.percussionKeys.add(SynthConstants.MetronomeKey);
++		this.percussionKeys.add(76);
++		this.percussionKeys.add(77);
+ 		state.tempoChanges = [];
+ 		state.division = midiFile.division;
+@@ -40832,4 +40914,6 @@
+ 		state.currentTempo = bpm;
+ 		state.syncPointTempo = bpm;
++		this.countInBeats = clickCount;
++		this.countInLength = metronomeLengthInTicks;
+ 		this._countInState = state;
+ 	}
+@@ -43245,6 +43329,9 @@
+ 			const m = this._midiEventQueue.dequeue();
+ 			if (m.isMetronome && this.metronomeVolume > 0) {
+-				this.channelNoteOff(this._metronomeChannel, SynthConstants.MetronomeKey);
+-				this.channelNoteOn(this._metronomeChannel, SynthConstants.MetronomeKey, 95 / 127);
++				this.channelNoteOff(this._metronomeChannel, 76);
++				this.channelNoteOff(this._metronomeChannel, 77);
++				const strong = m.event.metronomeNumerator === 0;
++				const secondary = this.timeSignatureDenominator === 8 && this.timeSignatureNumerator >= 6 && this.timeSignatureNumerator % 3 === 0 && m.event.metronomeNumerator % 3 === 0;
++				this.channelNoteOn(this._metronomeChannel, strong || secondary ? 76 : 77, (strong ? 115 : secondary ? 90 : 75) / 127);
+ 			} else if (m.event) this.processMidiMessage(m.event);
+ 			processedEvents.push(m);
+@@ -44242,4 +44329,5 @@
+ 		this._playInternal();
+ 		if (this._countInVolume > 0) {
++			this._countInId = (this._countInId ?? 0) + 1;
+ 			Logger.debug("AlphaSynth", "Starting countin");
+ 			this.sequencer.startCountIn();
+@@ -44264,4 +44352,11 @@
+ 		this.stateChanged.trigger(new PlayerStateChangedEventArgs(this.state, false));
+ 		this.output.pause();
++		if (this.sequencer.isPlayingCountIn) {
++			this.sequencer.resetCountIn();
++			this._notPlayedSamples = 0;
++			this.output.resetSamples();
++			this.timePosition = this.sequencer.currentTime;
++			this.synthesizer.setupMetronomeChannel(this.sequencer.metronomeChannel, this.metronomeVolume);
++		}
+ 		this.synthesizer.noteOffAll(false);
+ 	}
+@@ -44395,5 +44490,7 @@
+ 					Logger.debug("AlphaSynth", "Finished playback (count-in)");
+ 					this.sequencer.resetCountIn();
++					this._finishingCountIn = true;
+ 					this.timePosition = this.sequencer.currentTime;
++					this._finishingCountIn = false;
+ 					this._playInternal();
+ 					this.output.resetSamples();
+@@ -44447,4 +44544,11 @@
+ 		const args = this._createPositionChangedEventArgs(isSeek);
+ 		this._tickPosition = args.currentTick;
++		args.countInId = this._countInId;
++		args.countInFinished = this._finishingCountIn;
++		if (this.sequencer.isPlayingCountIn) {
++			args.countInBeats = this.sequencer.countInBeats;
++			args.countInBeat = Math.min(args.countInBeats, 1 + Math.floor(args.currentTick / this.sequencer.countInLength));
++			this.positionChanged.trigger(args);
++		}
+ 		if (this.sequencer.isPlayingMain) {
+ 			this._currentPosition = args;
+@@ -46163,4 +46267,5 @@
+ */
+ class AlphaSynthWebWorklet {
++	static livePianoProcessor = "alphatab-live-piano";
+ 	static _isRegistered = false;
+ 	static init() {
+@@ -46244,4 +46349,100 @@
+ 			}
+ 		});
++		registerProcessor(AlphaSynthWebWorklet.livePianoProcessor, class extends AudioWorkletProcessor {
++			_synth = new TinySoundFont(sampleRate);
++			_earliestRelease = /* @__PURE__ */ new Map();
++			_pendingReleases = /* @__PURE__ */ new Set();
++			_samples = new Float32Array(SynthConstants.MicroBufferSize * SynthConstants.AudioChannels);
++			constructor(options) {
++				super(options);
++				const soundFont = new Hydra();
++				soundFont.load(ByteBuffer.fromBuffer(options.processorOptions.soundFont));
++				const programs = new Set([0, ...options.processorOptions.programs]);
++				this._synth.loadPresets(soundFont, programs, /* @__PURE__ */ new Set(), false);
++				for (const program of programs) if (!this._synth.channelSetPresetNumber(0, program)) throw new Error(`SoundFont has no General MIDI program ${program}`);
++				this._synth.channelSetPresetNumber(0, 0);
++				this._synth.masterVolume = .65;
++				this.port.addEventListener("message", (event) => {
++					const message = event.data;
++					switch (message.type) {
++						case "on":
++							this._pendingReleases.delete(message.key);
++							if (this._earliestRelease.has(message.key)) this._synth.channelNoteOff(0, message.key);
++							this._synth.channelNoteOn(0, message.key, .76);
++							this._earliestRelease.set(message.key, currentFrame + sampleRate * .018);
++							break;
++						case "off":
++							this._pendingReleases.add(message.key);
++							break;
++						case "silence":
++							this._pendingReleases.clear();
++							this._earliestRelease.clear();
++							this._synth.noteOffAll(true);
++							break;
++						case "program":
++							if (programs.has(message.program)) this._synth.channelSetPresetNumber(0, message.program);
++							break;
++					}
++				});
++				this.port.start();
++			}
++			process(_inputs, outputs) {
++				const [left, right] = outputs[0] ?? [];
++				if (!left || !right) return true;
++				const block = SynthConstants.MicroBufferSize;
++				for (let offset = 0; offset < left.length; offset += block) {
++					for (const key of this._pendingReleases) {
++						if ((this._earliestRelease.get(key) ?? 0) > currentFrame + offset) continue;
++						this._synth.channelNoteOff(0, key);
++						this._pendingReleases.delete(key);
++						this._earliestRelease.delete(key);
++					}
++					if (this._synth.activeVoiceCount === 0) break;
++					const frames = Math.min(block, left.length - offset);
++					this._samples.fill(0);
++					this._synth.synthesize(this._samples, 0, frames);
++					for (let i = 0; i < frames; i++) {
++						left[offset + i] = this._samples[2 * i];
++						right[offset + i] = this._samples[2 * i + 1];
++					}
++				}
++				return true;
++			}
++		});
++	}
++	static async createLivePiano(context, settings, soundFont, signal, onError, programs) {
++		await BrowserUiFacade.createAlphaSynthAudioWorklet(context, settings);
++		signal.throwIfAborted();
++		const node = new AudioWorkletNode(context, AlphaSynthWebWorklet.livePianoProcessor, {
++			numberOfInputs: 0,
++			numberOfOutputs: 1,
++			outputChannelCount: [2],
++			processorOptions: {
++				soundFont,
++				programs
++			}
++		});
++		const post = (message) => node.port.postMessage(message);
++		node.addEventListener("processorerror", onError, { signal });
++		node.connect(context.destination);
++		return {
++			noteOn: (key) => post({
++				type: "on",
++				key
++			}),
++			noteOff: (key) => post({
++				type: "off",
++				key
++			}),
++			silence: () => post({ type: "silence" }),
++			setProgram: (program) => post({
++				type: "program",
++				program
++			}),
++			close: () => {
++				node.disconnect();
++				node.port.close();
++			}
++		};
+ 	}
+ }
+@@ -46872,4 +47073,6 @@
+ 		this._enterRepeat(masterBar);
+ 		const repeat = this._repeatStack.length > 0 ? this._repeatStack[this._repeatStack.length - 1] : null;
++		if (repeat) this.currentPass = 1 + (repeat._hasAlternateEndings ? repeat._pass : Math.max(...repeat._iterations, 0));
++		else if (!masterBar.alternateEndings) this.currentPass = 1;
+ 		this.shouldPlay = repeat === null || repeat.isPlayed(masterBar);
+ 		if (this.shouldPlay) this.currentTick += masterBar.calculateDuration();
+@@ -47806,5 +48009,6 @@
+ 			masterBarDuration = this._generateMasterBar(bar, previousMasterBar, currentTick, currentTempo, occurence);
+ 			if (bar.index === 0 && occurence === 0) this._detectTickShift();
+-		}, (index, currentTick, currentTempo, currentTime) => {
++		}, (index, currentTick, currentTempo, currentTime, pass) => {
++			this._currentPass = pass;
+ 			for (const track of this._score.tracks) for (const staff of track.staves) if (index < staff.bars.length) this._generateBar(staff.bars[index], currentTick, currentTempo, currentTime);
+ 			this._generateMetronome(this._score.masterBars[index], currentTick, masterBarDuration);
+@@ -47900,5 +48104,5 @@
+ 				barOccurence.set(index, occurence);
+ 				generateMasterBar(bar, previousMasterBar, currentTick, playContext.currentTempo, occurence);
+-				generateTracks(index, currentTick, bar.tempoAutomations.length > 0 ? bar.tempoAutomations[0].value : playContext.currentTempo, playContext.synthTime);
++				generateTracks(index, currentTick, bar.tempoAutomations.length > 0 ? bar.tempoAutomations[0].value : playContext.currentTempo, playContext.synthTime, controller.currentPass);
+ 				playContext.synthTick = currentTick;
+ 				MidiFileGenerator._processBarTime(bar, occurence, playContext);
+@@ -48230,5 +48434,9 @@
+ 		return track.playbackInfo.primaryChannel;
+ 	}
++	_sounds(note) {
++		return !note.isCue && (!note.repeatPasses || note.repeatPasses.includes(this._currentPass ?? 1));
++	}
+ 	_generateNote(note, beatStart, beatDuration, tempoOnBeatStart, brushInfo, rasgueadoInfo) {
++		if (!this._sounds(note)) return;
+ 		const track = note.beat.voice.bar.staff.track;
+ 		const staff = note.beat.voice.bar.staff;
+@@ -48236,4 +48444,5 @@
+ 		if (note.isPercussion) {
+ 			const articulation = PercussionMapper.getArticulation(note);
++			if (articulation?.outputMidiNumber === -1) return;
+ 			if (articulation) noteKey = articulation.outputMidiNumber;
+ 		}
+@@ -48250,5 +48459,5 @@
+ 		if (note.hasBend) initialBend = MidiFileGenerator.getPitchWheel(note.bendPoints[0].value);
+ 		else if (note.beat.hasWhammyBar) initialBend = MidiFileGenerator.getPitchWheel(note.beat.whammyBarPoints[0].value);
+-		else if (note.isTieDestination || note.slideOrigin && note.slideOrigin.slideOutType === 2) initialBend = -1;
++		else if ((note.isTieDestination && this._sounds(note.tieOrigin)) || note.slideOrigin && note.slideOrigin.slideOutType === 2) initialBend = -1;
+ 		else initialBend = MidiFileGenerator.getPitchWheel(0);
+ 		if (initialBend >= 0) this._handler.addNoteBend(track.index, noteStart, channel, noteKey, initialBend);
+@@ -48272,6 +48481,6 @@
+ 		else if (note.beat.hasWhammyBar && note.index === 0) this._generateWhammy(note.beat, noteStart, noteDuration, channel, tempoOnBeatStart);
+ 		else if (note.slideInType !== 0 || note.slideOutType !== 0) this._generateSlide(note, noteStart, noteDuration, noteKey, channel, tempoOnBeatStart);
+-		else if (note.vibrato !== 0 || note.isTieDestination && note.tieOrigin.vibrato !== 0) this._generateVibrato(note, noteStart, noteDuration, noteKey, channel);
+-		if (!note.isTieDestination && (!note.slideOrigin || note.slideOrigin.slideOutType !== 2)) this._handler.addNote(track.index, noteStart, noteSoundDuration, noteKey, velocity, channel);
++		else if (note.vibrato !== 0 || (note.isTieDestination && this._sounds(note.tieOrigin)) && note.tieOrigin.vibrato !== 0) this._generateVibrato(note, noteStart, noteDuration, noteKey, channel);
++		if (!(note.isTieDestination && this._sounds(note.tieOrigin)) && (!note.slideOrigin || note.slideOrigin.slideOutType !== 2)) this._handler.addNote(track.index, noteStart, noteSoundDuration, noteKey, velocity, channel);
+ 	}
+ 	/**
+@@ -48347,9 +48556,9 @@
+ 				break;
+ 			case 3:
+-				ornamentNoteKeys = [noteKey, noteKey + MidiFileGenerator._ornamentKeysUp[index]];
++				ornamentNoteKeys = [noteKey, noteKey + (note.mordentStep ?? MidiFileGenerator._ornamentKeysUp[index])];
+ 				ornamentNoteDurations = [MidiUtils.toTicks(32), MidiUtils.toTicks(32)];
+ 				break;
+ 			case 4:
+-				ornamentNoteKeys = [noteKey, noteKey + MidiFileGenerator.ornamentKeysDown[index]];
++				ornamentNoteKeys = [noteKey, noteKey - (note.mordentStep ?? -MidiFileGenerator.ornamentKeysDown[index])];
+ 				ornamentNoteDurations = [MidiUtils.toTicks(32), MidiUtils.toTicks(32)];
+ 				break;
+@@ -48387,5 +48596,5 @@
+ 			return durationWithEffects;
+ 		}
+-		if (note.isStaccato) {
++		if (note.isStaccato || note.beat.notes[0]?.isStaccato && !(note.tieOrigin && this._sounds(note.tieOrigin)) && !(note.tieDestination && this._sounds(note.tieDestination))) {
+ 			durationWithEffects.noteOnly = beatPlayDuration / 2 | 0;
+ 			durationWithEffects.untilTieOrSlideEnd = durationWithEffects.noteOnly;
+@@ -48393,8 +48602,8 @@
+ 			return durationWithEffects;
+ 		}
+-		if (note.isTieOrigin) {
++		if (note.isTieOrigin && this._sounds(note.tieDestination)) {
+ 			const endNote = note.tieDestination;
+ 			if (endNote) {
+-				if (!note.isTieDestination) {
++				if (!(note.isTieDestination && this._sounds(note.tieOrigin))) {
+ 					const startTick = note.beat.absolutePlaybackStart;
+ 					const tieDestinationDuration = this._getNoteDuration(endNote, endNote.beat.playbackDuration, tempoOnBeatStart);
+@@ -48826,9 +49035,26 @@
+ 		const track = note.beat.voice.bar.staff.track;
+ 		if (note.beat.tremoloPicking.marks === 0) return;
+-		let tpLength = note.beat.tremoloPicking.getDurationAsTicks(note.beat.duration) * noteDuration.beatDurationFactor;
++		const beat = note.beat;
++		const tremolo = beat.tremoloPicking;
++		const base = Math.max(4, beat.duration) * Math.pow(2, tremolo.marks);
++		const dotted = beat.dots === 2 ? 1.75 : beat.dots === 1 ? 1.5 : 1;
++		let tpLength = MidiUtils.valueToTicks(base) * noteDuration.beatDurationFactor / dotted;
++		if (!Number.isFinite(tpLength) || tpLength <= 0) return;
++		if (tremolo.pair === "start" || tremolo.pair === "stop") {
++			const second = tremolo.pair === "stop";
++			const other = second ? beat.previousBeat : beat.nextBeat;
++			if (other?.tremoloPicking?.pair === (second ? "start" : "stop") && other.playbackDuration === beat.playbackDuration && other.tremoloPicking.marks === tremolo.marks) {
++				const stroke = tpLength * 2;
++				const start = noteStart - (second ? beat.playbackDuration : 0);
++				const end = start + 2 * beat.playbackDuration;
++				for (let tick = start + (second ? stroke : 0); tick < end; tick += stroke * 2)
++					this._handler.addNote(track.index, tick, Math.min(stroke, end - tick), noteKey, dynamicValue, channel);
++				return;
++			}
++		}
+ 		let tick = noteStart;
+-		const end = noteStart + noteDuration.untilTieOrSlideEnd;
++		const end = noteStart + (note.tieDestination && !note.tieDestination.beat.isTremolo ? noteDuration.noteOnly : noteDuration.untilTieOrSlideEnd);
+ 		while (tick + 10 < end) {
+-			if (tick + tpLength >= end) tpLength = end - tick;
++			if (tick + tpLength >= end) tpLength = noteStart + noteDuration.untilTieOrSlideEnd - tick;
+ 			this._handler.addNote(track.index, tick, tpLength, noteKey, dynamicValue, channel);
+ 			tick += tpLength;
+@@ -53586,4 +53812,5 @@
+ 	_onPlayerPositionChanged(e) {
+ 		if (this._isDestroyed) return;
++		if (e.countInBeats > 0) return;
+ 		this.uiFacade.beginInvoke(() => {
+ 			const cursorSpeed = e.modifiedTempo / e.originalTempo;
+@@ -58853,14 +59080,14 @@
+ 			}
+ 			this._shouldPaint = true;
+-		} else if (startNoteRenderer.staff !== endNoteRenderer.staff) {
++		} else if (endNoteRenderer && startNoteRenderer?.staff !== endNoteRenderer.staff) {
+ 			const firstRendererInStaff = endNoteRenderer.staff.barRenderers[0];
+ 			const padding = 2 * firstRendererInStaff.smuflMetrics.oneStaffSpace;
+ 			this._endX = this.calculateEndX();
+ 			this._startX = Math.min(firstRendererInStaff.x + firstRendererInStaff.beatGlyphsStart, this._endX) - padding;
+-			const startGlyph = startNoteRenderer.scoreRenderer.layout.slurRegistry.completeMultiSystemSlur(this);
++			const startGlyph = endNoteRenderer.scoreRenderer.layout.slurRegistry.completeMultiSystemSlur(this);
+ 			if (startGlyph) this._startY = startGlyph.calculateMultiSystemSlurY(endNoteRenderer);
+ 			else this._startY = this.caclculateEndY();
+ 			this._endY = this.caclculateEndY();
+-			this._shouldPaint = startNoteRenderer.staff !== endNoteRenderer.staff;
++			this._shouldPaint = true;
+ 		}
+ 		this._hasBoundingBox = false;
+@@ -59135,5 +59362,5 @@
+ 	}
+ 	calculateTieDirection() {
+-		switch (this.lookupStartBeatRenderer().getBeatDirection(this.startNote.beat)) {
++		switch (this.lookupStartBeatRenderer()?.getBeatDirection(this.startNote.beat) ?? this.lookupEndBeatRenderer()?.getBeatDirection(this.endNote.beat)) {
+ 			case 0: return 1;
+ 			default: return 0;
+@@ -73674,4 +73901,18 @@
+ 	doLayout() {
+ 		this.beginPlacement();
++		const beat = this.container.beat;
++		const bar = beat.voice.bar;
++		for (const change of bar.notationChanges ?? []) {
++			const at = change.displayStart;
++			if (beat.displayStart !== at || bar.voices.find(v => v.beats.some(b => b.displayStart === at)) !== beat.voice) continue;
++			const clef = bar.getClefAt(at);
++			if (change.clef !== null) {
++				const offset = [bar.staff.standardNotationLineCount - 1, 4, 2, 2, 6][clef];
++				this.placeEffect(new ClefGlyph(0, this.renderer.getScoreY(offset), clef, bar.getClefOttavaAt(at)));
++			}
++			const previous = bar.getKeySignatureAt(at - 0.001);
++			if (change.keySignature !== null && change.keySignature !== previous)
++				this.placeEffect(this.renderer._createKeySignatureGlyphs(change.keySignature, previous, clef));
++		}
+ 		if (!this.container.beat.isRest) this._createGlyphs();
+ 		else if (this.container.beat.index === 0 && !this.container.beat.isEmpty) this.placeSpacing(ScoreBeatPreNotesGlyph._initialBeatSpacing * this.renderer.smuflMetrics.oneStaffSpace);
+@@ -74099,5 +74340,5 @@
+ 	}
+ 	_isEndOnStem() {
+-		const startBeamDirection = this.lookupStartBeatRenderer().getBeatDirection(this.startNote.beat);
++		const startBeamDirection = this.lookupStartBeatRenderer()?.getBeatDirection(this.startNote.beat) ?? this.lookupEndBeatRenderer()?.getBeatDirection(this.endNote.beat);
+ 		const endBeatRenderer = this.lookupEndBeatRenderer();
+ 		return startBeamDirection !== (endBeatRenderer ? endBeatRenderer.getBeatDirection(this.endNote.beat) : startBeamDirection) && this.startNote.beat.graceType === 0;
+@@ -74147,5 +74388,5 @@
+ 	calculateTieDirection() {
+ 		let direction = super.calculateTieDirection();
+-		if (this._startBeat.voice.bar.isMultiVoice) direction = this.lookupStartBeatRenderer().getBeatDirection(this._startBeat);
++		if (this._startBeat.voice.bar.isMultiVoice) direction = this.lookupStartBeatRenderer()?.getBeatDirection(this._startBeat) ?? this.lookupEndBeatRenderer()?.getBeatDirection(this._endBeat);
+ 		const isUp = direction === 0;
+ 		this.startNote = (isUp ? this._startBeat.maxNote : this._startBeat.minNote) ?? this.startNote;
+@@ -74207,5 +74448,5 @@
+ 	calculateTieDirection() {
+ 		if (this.startBeat.isRest) return 0;
+-		switch (this.lookupStartBeatRenderer().getBeatDirection(this.startBeat)) {
++		switch (this.lookupStartBeatRenderer()?.getBeatDirection(this.startBeat) ?? this.lookupEndBeatRenderer()?.getBeatDirection(this.endBeat)) {
+ 			case 0: return 1;
+ 			default: return 0;
+@@ -74240,5 +74481,5 @@
+ 			default: return endBeatRenderer.getRestY(this.endBeat, 3);
+ 		}
+-		const startBeamDirection = this.lookupStartBeatRenderer().getBeatDirection(this.startBeat);
++		const startBeamDirection = this.lookupStartBeatRenderer()?.getBeatDirection(this.startBeat) ?? this.lookupEndBeatRenderer()?.getBeatDirection(this.endBeat);
+ 		const endBeamDirection = endBeatRenderer.getBeatDirection(this.endBeat);
+ 		if (startBeamDirection !== endBeamDirection && this.startBeat.graceType === 0) {
+@@ -74802,9 +75043,10 @@
+ 		if (StaffDisplayResolver.isPrimaryForElement(this.staff, timeSignatureDisplay) && (!this.bar.previousBar || this.bar.previousBar && this.bar.masterBar.timeSignatureNumerator !== this.bar.previousBar.masterBar.timeSignatureNumerator || this.bar.previousBar && this.bar.masterBar.timeSignatureDenominator !== this.bar.previousBar.masterBar.timeSignatureDenominator || this.bar.previousBar && this.bar.masterBar.isFreeTime && this.bar.masterBar.isFreeTime !== this.bar.previousBar.masterBar.isFreeTime)) this._createTimeSignatureGlyphs();
+ 	}
+-	_createKeySignatureGlyphs() {
++	_createKeySignatureGlyphs(currentKey, previousKey, clef) {
+ 		let offsetClef = 0;
+-		const currentKey = this.bar.keySignature;
+-		const previousKey = !this.bar.previousBar ? 0 : this.bar.previousBar.keySignature;
+-		switch (this.bar.clef) {
++		const inline = currentKey !== undefined;
++		currentKey ??= this.bar.keySignature;
++		previousKey ??= !this.bar.previousBar ? 0 : this.bar.previousBar.keySignature;
++		switch (clef ?? this.bar.clef) {
+ 			case 0:
+ 				offsetClef = 0;
+@@ -74836,5 +75078,5 @@
+ 			newLines.set(step, true);
+ 		}
+-		if (this.bar.keySignature === 0) {
++		if (currentKey === 0) {
+ 			const naturalizeSymbols = Math.abs(previousKey);
+ 			const previousKeyPositions = ModelUtils.keySignatureIsSharp(previousKey) ? ScoreBarRenderer._sharpKsSteps : ScoreBarRenderer._flatKsSteps;
+@@ -74845,4 +75087,5 @@
+ 		}
+ 		for (const newGlyph of newGlyphs) glyph.addGlyph(newGlyph);
++		if (inline) return glyph;
+ 		this.addPreBeatGlyph(glyph);
+ 	}
+@@ -75372,4 +75615,7 @@
+ */
+ class Environment {
++	static createLivePiano(context, settings, soundFont, signal, onError, programs = []) {
++		return AlphaSynthWebWorklet.createLivePiano(context, settings, soundFont, signal, onError, programs);
++	}
+ 	/**
+ 	* The scaling factor to use when rending raster graphics for sharper rendering on high-dpi displays.
+--- a/dist/alphaTab.d.ts
++++ b/dist/alphaTab.d.ts
+@@ -4462,4 +4462,8 @@
+  */
+ declare class Bar {
++    notationChanges: {displayStart:number; keySignature:KeySignature|null; keySignatureType:KeySignatureType|null; clef:Clef|null}[] | null;
++    getKeySignatureAt(tick: number): KeySignature;
++    getKeySignatureTypeAt(tick: number): KeySignatureType;
++    getClefAt(tick: number): Clef;
+     private static _globalBarId;
+     /**
+@@ -8540,4 +8544,11 @@
+  */
+ export declare class Environment {
++    static createLivePiano(context: AudioContext, settings: Settings, soundFont: Uint8Array, signal: AbortSignal, onError: () => void, programs?: readonly number[]): Promise<{
++        noteOn: (key: number) => void;
++        noteOff: (key: number) => void;
++        silence: () => void;
++        setProgram: (program: number) => void;
++        close: () => void;
++    }>;
+     /**
+      * @target web
+@@ -13268,4 +13279,7 @@
+  */
+ declare class Note {
++    isCue: boolean;
++    repeatPasses: number[] | null;
++    mordentStep: number | null;
+     /**
+      * Gets or sets the unique id of this note.
+@@ -14835,4 +14849,8 @@
+  */
+ declare class PositionChangedEventArgs {
++    countInBeat: number;
++    countInBeats: number;
++    countInFinished: boolean;
++    countInId: number;
+     /**
+      * The current time position within the song in milliseconds.
+@@ -16958,4 +16976,5 @@
+  */
+ declare class Track {
++    multipleInstruments?: boolean;
+     private static readonly _shortNameMaxLength;
+     /**
+@@ -17455,4 +17474,5 @@
+  */
+ declare class Voice {
++    sourceVoice?: number;
+     private _beatLookup;
+     private _isEmpty;

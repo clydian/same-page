@@ -39,9 +39,7 @@ export interface PreparedMusicXml {
   timeVisibility?: MusicXmlTimeVisibility;
   partTimbres?: MusicXmlPartTimbre[];
   dynamicEventsByPart: MusicXmlDynamicEvent[][];
-  dynamicGlyphsCompleteByPart?: boolean[];
   wedgeEventsByPart?: MusicXmlWedgeEvent[][];
-  wordEventsByPart?: (MusicXmlWordEvent[] | null)[];
   partsWithExplicitDynamics: boolean[];
   partsWithVoiceScopedDynamics: boolean[];
 }
@@ -72,11 +70,6 @@ export interface MusicXmlDynamicEvent {
   staff: number | null;
   value: string;
   voice: string | null;
-}
-
-export interface MusicXmlWordEvent {
-  measureIndex: number; quarter: number; staff: number | null; text: string;
-  placement?: "above" | "below"; fontSize?: number; fontFamilies?: string[]; italic?: boolean; bold?: boolean;
 }
 
 export interface MusicXmlWedgeEvent {
@@ -288,23 +281,6 @@ const collectWedgeEvents = (
   return events;
 };
 
-// The playback collector intentionally accepts a bounded first dynamic symbol.
-// Glyph cleanup must not erase source signs that collector could not represent.
-const hasCompleteDynamicGlyphEvents = (partChildren: OrderedNode[]): boolean => {
-  for (const direction of findDescendants(partChildren, "direction")) {
-    const marks = findDescendants(childNodes(direction, "direction"), "dynamics");
-    if (marks.length > 1) return false;
-    for (const mark of marks) {
-      // Some producers use this hidden-glyph hint although MusicXML 4 dynamics
-      // does not define print-object. Do not turn that hint into a visible mark.
-      if ((mark[":@"] as Record<string, unknown> | undefined)?.["@_print-object"] === "no") return false;
-      const symbols = childNodes(mark, "dynamics").filter(node => tagName(node) !== "#text");
-      if (symbols.length !== 1 || tagName(symbols[0]) === "other-dynamics") return false;
-    }
-  }
-  return true;
-};
-
 const needsBeatAlignedOffset = (directionChildren: OrderedNode[]): boolean =>
   ["dynamics", "wedge", "words"].some((tag) =>
     hasDescendantTag(directionChildren, tag),
@@ -342,7 +318,7 @@ const chooseAnchor = (
 };
 
 /**
- * alphaTab 1.8 reads MusicXML direction offsets for tempo and pedals, but not
+ * alphaTab reads MusicXML direction offsets for tempo and pedals, but not
  * for dynamics, words, or wedges. Reordering only those unsupported visual
  * directions that land on an exact note/rest onset (or the measure end)
  * creates an equivalent in-memory document whose directions occur at the
@@ -507,57 +483,11 @@ const normalizeForwardsForAlphaTab = (children: OrderedNode[]): OrderedNode[] =>
   });
 };
 
-const genericFontFamilies = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui']);
-/** A narrow generic CSS family list; named/custom fonts still need an explicit support contract. */
-const readGenericFontFamilies = (value: string): string[] | null => {
-    const families = value.split(',').map(family => family.trim().toLowerCase());
-    return families.length > 0 && families.every(family => genericFontFamilies.has(family)) ? families : null;
-};
-
-const collectSourceWordEvents = (partChildren: OrderedNode[]): MusicXmlWordEvent[] | null => {
-    const events: MusicXmlWordEvent[] = []; let divisions = 1;
-    for (const [measureIndex, measure] of partChildren.filter(n => tagName(n) === 'measure').entries()) {
-        let cursor = 0;
-        for (const node of childNodes(measure, 'measure')) {
-            const tag = tagName(node), children = childNodes(node,tag);
-            if (tag === 'attributes') { const d = directNumber(children,'divisions'); if (d>0) divisions=d; }
-            else if (tag === 'direction') {
-                for (const words of findDescendants(children,'words')) {
-                    const content = childNodes(words,'words');
-                    if (content.some(c => tagName(c) !== '#text')) return null;
-                    const text = content.map(c => c['#text'] ?? '').join('');
-                    const a = (words[':@'] ?? {}) as Record<string,string>;
-                    if (a['@_font-size'] !== undefined && (!Number.isFinite(Number(a['@_font-size'])) || Number(a['@_font-size']) <= 0)) return null;
-                    if (a['@_rotation'] || a['@_enclosure']) return null;
-                    const fontFamilies = a['@_font-family'] === undefined ? undefined : readGenericFontFamilies(a['@_font-family']);
-                    if (fontFamilies === null) return null;
-                    if (!text.length) continue;
-                    const placement = (node[':@'] as Record<string,string> | undefined)?.['@_placement'] as 'above' | 'below' | undefined;
-                    if (placement !== undefined && !['above','below'].includes(placement)) return null;
-                    const staffText = directText(children,'staff'), staff=staffText===null?null:Number(staffText);
-                    if (staff !== null && (!Number.isSafeInteger(staff) || staff<1)) return null;
-                    events.push({measureIndex,quarter:(cursor+directNumber(children,'offset'))/divisions,staff,text,
-                        ...(placement?{placement}:{}),
-                        ...(a['@_font-size']?{fontSize:Number(a['@_font-size'])}:{}),
-                        ...(fontFamilies?{fontFamilies}:{}),
-                        ...(a['@_font-style']?{italic:a['@_font-style']==='italic'}:{}),
-                        ...(a['@_font-weight']?{bold:a['@_font-weight']==='bold'}:{})});
-                }
-            } else if (tag === 'note' && !hasDirectChild(children,'chord') && !hasDirectChild(children,'grace')) cursor+=directNumber(children,'duration');
-            else if (tag === 'backup') cursor-=directNumber(children,'duration');
-            else if (tag === 'forward') cursor+=directNumber(children,'duration');
-        }
-    }
-    return events;
-};
-
 export function prepareMusicXmlDirectionTiming(document: OrderedNode[]): Omit<PreparedMusicXml, 'bytes'> {
   const tempoMeasures = collectMusicXmlTempoMeasures(document);
   const measureDurations = collectMusicXmlMeasureDurations(document);
   const dynamicEventsByPart: MusicXmlDynamicEvent[][] = [];
-  const dynamicGlyphsCompleteByPart: boolean[] = [];
   const wedgeEventsByPart: MusicXmlWedgeEvent[][] = [];
-  const wordEventsByPart: (MusicXmlWordEvent[] | null)[] = [];
   const partsWithExplicitDynamics: boolean[] = [];
   const partsWithVoiceScopedDynamics: boolean[] = [];
   const firstPart = document.flatMap(node => childNodes(node, 'score-partwise')).find(node => tagName(node) === 'part');
@@ -574,9 +504,7 @@ export function prepareMusicXmlDirectionTiming(document: OrderedNode[]): Omit<Pr
     for (const partNode of scoreChildren.filter((node) => tagName(node) === "part")) {
       const partChildren = childNodes(partNode, "part");
       dynamicEventsByPart.push(collectDynamicEvents(partChildren));
-      dynamicGlyphsCompleteByPart.push(hasCompleteDynamicGlyphEvents(partChildren));
       wedgeEventsByPart.push(collectWedgeEvents(partChildren));
-      wordEventsByPart.push(collectSourceWordEvents(partChildren));
       partsWithExplicitDynamics.push(hasDescendantTag(partChildren, "dynamics"));
       partsWithVoiceScopedDynamics.push(hasVoiceScopedDynamics(partChildren));
       for (const measureNode of partChildren.filter(
@@ -597,9 +525,7 @@ export function prepareMusicXmlDirectionTiming(document: OrderedNode[]): Omit<Pr
     timeVisibility: collectMusicXmlTimeVisibility(document),
     partTimbres: collectPartTimbres(document),
     dynamicEventsByPart,
-    dynamicGlyphsCompleteByPart,
     wedgeEventsByPart,
-    wordEventsByPart,
     partsWithExplicitDynamics,
     partsWithVoiceScopedDynamics,
   };

@@ -226,7 +226,7 @@ const sourceDynamicMatches = (
       event.staff === null ||
       event.staff === beat.voice.bar.staff.index + 1) &&
     (event.voice === null ||
-      (Number.isFinite(numericVoice) && numericVoice === beat.voice.index + 1))
+      (Number.isFinite(numericVoice) && numericVoice === (beat.voice.sourceVoice ?? beat.voice.index + 1)))
   );
 };
 
@@ -305,64 +305,6 @@ const restoreSourceDynamicOnsets = (
       true,
     );
     if (event) setNoteDynamics(beat, event.dynamic);
-  }
-};
-
-/** Playback has already consumed carried values. Restore source notation only.
- * Exact beats retain their native flags; a bar with no exact staff beat uses a
- * complete independent-time list instead of inventing or retiming a beat.
- * Explicit above placement also uses that list so the native upper band retains
- * authored side without transferring the event to a neighboring attack. */
-const restoreSourceDynamicGlyphs = (
-  track: alphaTab.model.Track,
-  events: MusicXmlDynamicEvent[],
-): void => {
-  if (events.length === 0) return;
-  const selected = new Map<alphaTab.model.Beat, alphaTab.model.DynamicValue>();
-  const byBar = new Map<alphaTab.model.Bar, {
-    declarations: alphaTab.model.SourceDynamic[];
-    independent: boolean;
-  }>();
-  for (const event of events) {
-    const dynamic = musicXmlDynamic(event.value);
-    const staffIndex = (event.staff ?? 1) - 1;
-    const voiceIndex = event.voice === null ? null : Number(event.voice) - 1;
-    if (dynamic === null || !Number.isSafeInteger(staffIndex) || staffIndex < 0 ||
-      (voiceIndex !== null && (!Number.isSafeInteger(voiceIndex) || voiceIndex < 0))) return;
-    const bar = track.staves[staffIndex]?.bars[event.measureIndex];
-    if (!bar || !Number.isFinite(event.quarter) || event.quarter < 0 ||
-      event.quarter * 960 > bar.masterBar.calculateDuration() ||
-      (voiceIndex !== null && !bar.voices[voiceIndex])) return;
-    const candidates = bar.voices.flatMap(voice =>
-      voiceIndex !== null && voice.index !== voiceIndex ? [] : voice.beats.filter(beat =>
-        beat.playbackStart / 960 === event.quarter));
-    const beat = candidates.find(candidate => !candidate.isEmpty) ?? candidates[0];
-    if (beat && selected.has(beat)) return;
-    if (beat) selected.set(beat, dynamic);
-    else if (bar.voices.some(voice => voice.beats.some(candidate =>
-      candidate.displayStart !== candidate.playbackStart || candidate.graceType !== alphaTab.model.GraceType.None))) return;
-    const entry = byBar.get(bar) ?? { declarations: [], independent: false };
-    entry.declarations.push(Object.assign(new alphaTab.model.SourceDynamic(), {
-      displayStart: event.quarter * 960,
-      value: dynamic,
-      ...(event.placement ? { placement: event.placement === "above"
-        ? alphaTab.model.SourceDynamicPlacement.Above : alphaTab.model.SourceDynamicPlacement.Below } : {}),
-    }));
-    entry.independent ||= !beat || event.placement === "above";
-    byBar.set(bar, entry);
-  }
-  // Validate the whole track before clearing anything. An independent band
-  // cannot represent conflicting simultaneous symbols on separate voice lanes.
-  for (const entry of byBar.values()) {
-    if (entry.independent && new Set(entry.declarations.map(d => d.displayStart)).size !== entry.declarations.length) return;
-  }
-  for (const staff of track.staves) for (const bar of staff.bars) {
-    const entry = byBar.get(bar);
-    if (entry?.independent) bar.sourceDynamics = entry.declarations;
-    for (const voice of bar.voices) for (const beat of voice.beats) {
-      beat.dynamics = selected.get(beat) ?? HIDDEN_DYNAMIC;
-      beat.isDynamicsExplicit = selected.has(beat);
-    }
   }
 };
 
@@ -782,7 +724,7 @@ const restoreSourceWedgeSpans = (
               continue;
             if (
               span.start.voice !== null &&
-              Number(span.start.voice) !== voice.index + 1
+              Number(span.start.voice) !== (voice.sourceVoice ?? voice.index + 1)
             )
               continue;
             if (
@@ -798,7 +740,7 @@ const restoreSourceWedgeSpans = (
 };
 
 /**
- * alphaTab 1.8 imports hairpins visually but does not use them for MIDI, and
+ * alphaTab imports hairpins visually but does not use them for MIDI, and
  * its MusicXML importer keeps one global dynamic state across parts, staves,
  * and voices. Rebuild explicit dynamics from source-timed lane metadata, apply
  * gradual marks only to note velocities, and suppress invented glyphs on
@@ -811,7 +753,6 @@ export const applyAlphaTabPlaybackDynamics = (
   playbackTrackCount = score.tracks.length,
   dynamicEventsByPart: MusicXmlDynamicEvent[][] = [],
   wedgeEventsByPart: MusicXmlWedgeEvent[][] = [],
-  dynamicGlyphsCompleteByPart: boolean[] = [],
 ): PlaybackDynamicsResult => {
   const unmarkedTracks: number[] = [];
 
@@ -866,10 +807,6 @@ export const applyAlphaTabPlaybackDynamics = (
       dynamicEventsByPart[trackIndex] ?? [],
     );
     restoreSourceDynamicOnsets(track, dynamicEventsByPart[trackIndex] ?? []);
-  }
-  for (const [trackIndex, track] of score.tracks.entries()) {
-    if (dynamicGlyphsCompleteByPart[trackIndex] === true)
-      restoreSourceDynamicGlyphs(track, dynamicEventsByPart[trackIndex] ?? []);
   }
 
   return {

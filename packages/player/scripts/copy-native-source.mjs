@@ -1,53 +1,46 @@
 import { createHash } from 'node:crypto';
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { root, patch, version } from './patch-alphatab.mjs';
 
-const { values } = parseArgs({ options: { output: { type: 'string' } } });
-if (!values.output) throw new Error('Use --output PATH to the host public source directory.');
-const require = createRequire(import.meta.url);
-const nativeRoot = path.dirname(path.dirname(require.resolve('@coderline/alphatab')));
-const nativePackage = JSON.parse(fs.readFileSync(path.join(nativeRoot, 'package.json')));
-const playerPackage = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../package.json', import.meta.url))));
-const source = nativePackage.samePageSource;
-if (nativePackage.version !== playerPackage.peerDependencies?.['@coderline/alphatab'] ||
-    source?.packageVersion !== nativePackage.version ||
-    !/^[a-f0-9]{40}$/u.test(source?.sourceCommit ?? '') ||
-    !/^[a-f0-9]{64}$/u.test(source?.sha256 ?? '') ||
-    source.archive !== `alphatab-source-${source.sourceCommit}.tgz`) {
-  throw new Error('The installed native package does not match the exact player peer and source manifest.');
+const { values: { output } } = parseArgs({ options: { output: { type: 'string' } } });
+const upstreamCommit = '9f1aa10460df1b326123d28a2222f7b20d081e61';
+const upstreamUrl = 'https://github.com/CoderLine/alphaTab/tree/' + upstreamCommit;
+const files = Object.fromEntries(['LICENSE', 'LICENSE.header', 'dist/alphaTab.core.mjs', 'dist/alphaTab.d.ts']
+  .map(name => [name, readFileSync(join(root, name))]));
+// npm packs with stable timestamps and permissions across checkouts.
+const stage = mkdtempSync(join(tmpdir(), 'alphatab-source-'));
+let archive;
+try {
+  mkdirSync(join(stage, 'dist'));
+  for (const [name, bytes] of Object.entries(files)) writeFileSync(join(stage, name), bytes);
+  writeFileSync(join(stage, 'package.json'), JSON.stringify({ name: 'alphatab-source', version, license: 'MPL-2.0' }));
+  writeFileSync(join(stage, 'alphatab.patch'), patch);
+  writeFileSync(join(stage, 'README.md'), `Same Page modifications to @coderline/alphatab@${version} (MPL-2.0).
+${upstreamUrl}
+Apply alphatab.patch with -p1 to the npm package (LF). Patched files included.
+`);
+  execFileSync('npm', ['pack', '--offline', '--ignore-scripts', '--silent'], { cwd: stage });
+  archive = readFileSync(join(stage, `alphatab-source-${version}.tgz`));
+} finally {
+  rmSync(stage, { recursive: true, force: true });
 }
-const archive = fs.readFileSync(path.join(nativeRoot, source.archive));
-const digest = createHash('sha256').update(archive).digest('hex');
-if (digest !== source.sha256) throw new Error('Native source archive checksum mismatch.');
-const output = path.resolve(values.output);
-const stem = `${source.sourceCommit}-${digest}`;
-const archiveName = `${stem}.tgz`;
-const manifestName = `${stem}.json`;
-const licenseName = `${stem}-LICENSE.txt`;
-const noticesName = `${stem}-LICENSE.header.txt`;
-const manifest = JSON.stringify({ schemaVersion: 1, packageName: nativePackage.name, packageVersion: nativePackage.version,
-  upstreamUrl: source.upstreamUrl, upstreamCommit: source.upstreamCommit,
-  sourceCommit: source.sourceCommit, sourceTree: source.sourceTree,
-  archive: archiveName, sha256: digest, license: licenseName, notices: noticesName }, null, 2) + '\n';
-const files = new Map([
-  [archiveName, archive], [manifestName, Buffer.from(manifest)],
-  [licenseName, fs.readFileSync(path.join(nativeRoot, 'LICENSE'))],
-  [noticesName, fs.readFileSync(path.join(nativeRoot, 'LICENSE.header'))],
-]);
-// Preflight all outputs. Existing source snapshots are immutable and are never
-// removed when another native version is installed or when a build reruns.
-for (const [name, bytes] of files) {
-  const target = path.join(output, name);
-  if (fs.existsSync(target) && !fs.readFileSync(target).equals(bytes)) {
-    throw new Error(`Refusing to replace an existing native source file: ${name}`);
+const sha256 = createHash('sha256').update(archive).digest('hex');
+const stem = `${upstreamCommit}-${sha256}`;
+const manifest = { schemaVersion: 1, packageName: '@coderline/alphatab', packageVersion: version,
+  upstreamUrl, upstreamCommit, sourceCommit: upstreamCommit, sha256, archive: stem + '.tgz',
+  license: stem + '-LICENSE.txt', notices: stem + '-LICENSE.header.txt' };
+mkdirSync(output, { recursive: true });
+for (const [name, data] of Object.entries({
+  [manifest.archive]: archive, [manifest.license]: files.LICENSE, [manifest.notices]: files['LICENSE.header'],
+  [stem + '.json']: Buffer.from(JSON.stringify(manifest, null, 2) + '\n'),
+})) {
+  const path = join(output, name);
+  try { writeFileSync(path, data, { flag: 'wx' }); }
+  catch (error) {
+    if (error.code !== 'EEXIST' || !readFileSync(path).equals(data)) throw error;
   }
 }
-fs.mkdirSync(output, { recursive: true });
-for (const [name, bytes] of files) {
-  const target = path.join(output, name);
-  if (!fs.existsSync(target)) fs.writeFileSync(target, bytes, { flag: 'wx' });
-}
-console.log(JSON.stringify({ archive: path.join(output, archiveName), manifest: path.join(output, manifestName), sha256: digest }));

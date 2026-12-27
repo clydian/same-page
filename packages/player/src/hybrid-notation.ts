@@ -78,7 +78,7 @@ function replaceHeads(document: Document, bounds: rendering.BeatBounds, matched:
 
   const notes: SolfegeHead[] = [];
   for (const { note, head, native } of matched) {
-    if (!native || note.isSmall || !standardHeads.has(native.glyph.textContent ?? '') || native.glyph.classList.contains('hybrid-native-head')) return false;
+    if (!native || note.isCue || !standardHeads.has(native.glyph.textContent ?? '') || native.glyph.classList.contains('hybrid-native-head')) return false;
     const center = native.glyph.firstElementChild?.getAttribute('text-anchor') === 'middle' ? 0 : head.w / 2;
     const { symbol } = solfegeDegreeParts(note.displayValue, solfegeKeySignature(note), note.accidentalMode, format);
     notes.push({ ...native, center, symbol });

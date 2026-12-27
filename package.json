@@ -47,15 +47,14 @@
     "build:player": "npm run build --workspace @same-page/player",
     "prepare": "npm run build:player",
     "test:player": "npm run build:player && npm test --workspace @same-page/player",
-    "build:native": "node vendor/alphatab/build.mjs",
     "test:release-channels": "node scripts/verify-release-channels.mjs",
     "i18n:check": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai": "^4.0.143",
     "@better-auth/drizzle-adapter": "1.7.30",
-    "@coderline/alphatab": "file:vendor/coderline-alphatab-1.8.4-samepage.34.tgz",
-    "@coderline/alphatab-vite": "^1.8.4",
+    "@coderline/alphatab": "1.9.0",
+    "@coderline/alphatab-vite": "1.9.0",
     "@mdxeditor/editor": "^4.2.5",
     "@paddle/paddle-js": "1.6.6",
     "@same-page/player": "0.1.19-samepage.14",

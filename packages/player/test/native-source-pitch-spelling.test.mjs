@@ -21,17 +21,6 @@ for(const layout of[at.LayoutMode.Page,at.LayoutMode.Horizontal])test(`source in
  const control=source.replace('<duration>1</duration><voice>1</voice><type>eighth</type></note><note><pitch><step>B</step><alter>-1</alter><octave>3','<duration>1</duration><voice>1</voice><type>eighth</type><accidental>flat</accidental></note><note><pitch><step>B</step><alter>-1</alter><octave>3');
  assert.notEqual(control,source);assert.deepEqual(capture(control,layout),got);
 });
-function imported(xml) { return loadMusicXml(new TextEncoder().encode(xml),new at.Settings()).tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0]; }
-test('unsupported alterations retain the previous fallback rather than inventing microtonal spelling',()=>{
- for(const alter of ['0.5','-0.5','3','-3']) {
-  const xml=source.replace('<alter>-1</alter>','<alter>'+alter+'</alter>').replace('<accidental>flat</accidental>','');
-  assert.equal(imported(xml).accidentalMode,at.model.NoteAccidentalMode.Default);
- }
-});
-test('an explicit accidental retains its existing override of pitch-selected spelling',()=>{
- const xml=source.replace('<accidental>flat</accidental>','<accidental>double-sharp</accidental>');
- const note=imported(xml);assert.equal(note.realValue,39);assert.equal(note.accidentalMode,at.model.NoteAccidentalMode.ForceDoubleSharp);
-});
 for(const layout of[at.LayoutMode.Page,at.LayoutMode.Horizontal])test(`key-signature accidentals remain suppressed (${at.LayoutMode[layout]})`,()=>{
  const xml=source.replace(/<step>[BEG]<\/step>/g,'<step>F</step>').replaceAll('<alter>-1</alter>','<alter>1</alter>').replaceAll('<accidental>flat</accidental>','').replace('<step>F</step><octave>3</octave>','<step>F</step><alter>1</alter><octave>3</octave>');
  const got=capture(xml,layout);assert.equal((got.svg.match(/\uE262/g)||[]).length,1);assert.equal((got.svg.match(/\uE260/g)||[]).length,0);

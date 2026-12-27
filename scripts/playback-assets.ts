@@ -6,23 +6,6 @@ import type { Plugin } from 'vite';
 const playbackDirectory = (buildId: string) => `playback/${encodeURIComponent(buildId)}/`;
 export const playbackFontDirectory = (buildId: string, assetBase: string) => `${assetBase}${playbackDirectory(buildId)}font/`;
 
-// Both alphaTab entry points import the same core. Use the library's own
-// environment detection so the dedicated worker and AudioWorklet can share
-// one immutable module without changing either initialization sequence.
-export function playbackWorker(): Plugin {
-  return {
-    name: 'same-page-playback-worker', enforce: 'pre',
-    transform(code, id) {
-      if (!/\/alphatab\/dist\/alphaTab\.worker\.mjs$/.test(id.replaceAll('\\', '/'))) return;
-      const init = 'alphaTab.Environment.initializeWorker();';
-      if (!code.includes(init)) throw new Error('player_worker_contract_changed');
-      return code.replace(init, `if (alphaTab.Environment.isRunningInAudioWorklet) {
-        alphaTab.Environment.initializeAudioWorklet();
-      } else { ${init} }`);
-    },
-  };
-}
-
 // Give each build immutable resource URLs for offline playback. Match Vite's
 // real workspace path as well as the installed package path.
 export function playbackAssets(buildId: string, assetBase = "/"): Plugin {
@@ -30,9 +13,6 @@ export function playbackAssets(buildId: string, assetBase = "/"): Plugin {
   return {
     name: 'same-page-playback-assets', enforce: 'pre',
     transform(code, id) {
-      if (/\/alphatab\/dist\/alphaTab\.mjs$/.test(id.replaceAll('\\', '/'))) {
-        return code.replace('./alphaTab.worklet.mjs', './alphaTab.worker.mjs');
-      }
       if (!/\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/session\.js$/.test(id.replaceAll('\\', '/'))) return;
       if (!code.includes("'/font/'") || !code.includes("'/soundfont/sonivox.sf2'")) throw new Error('player_resource_contract_changed');
       if (assetBase === `/_releases/${buildId}/`) {

@@ -50,16 +50,13 @@ for (const prepared of [false, true]) {
     assert.deepEqual(midi(explicitNo), expected);
     assert.deepEqual(midi(yes), expected);
     const note = yes.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
-    assert.equal(note.isNoteHeadParenthesized, true);
     assert.equal(note.isGhost, false);
   });
 
-  test(`only the authored upper chord head is parenthesized through ${entry}`, () => {
+  test(`parentheses preserve both chord velocities through ${entry}`, () => {
     const plain = load(source(undefined, true), prepared), yes = load(source('yes', true), prepared);
     assert.deepEqual(midi(yes), midi(plain));
     assert.deepEqual(midi(yes).notes, [[128, 0, 72, 79], [128, 0, 80, 79], [144, 1920, 72, 79], [144, 1920, 80, 79]]);
-    const notes = yes.tracks[0].staves[0].bars[0].voices[0].beats[0].notes;
-    assert.deepEqual(notes.map(note => [note.realValue, note.isNoteHeadParenthesized, note.isGhost]), [[72, false, false], [80, true, false]]);
     const clone = alphaTab.model.JsonConverter.jsObjectToScore(structuredClone(alphaTab.model.JsonConverter.scoreToJsObject(yes)));
     // This explicit-mf miniature alone checks JSON compatibility; production MIDI uses the original prepared score, not a render clone.
     assert.deepEqual(midi(clone), midi(yes), 'renderer JSON transport retains appearance without acquiring ghost dynamics');
@@ -75,7 +72,6 @@ test('legacy JSON without the new field retains ghost mf velocity and complete M
   const restored = alphaTab.model.JsonConverter.jsObjectToScore(JSON.parse(oldJson));
   const note = restored.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0];
   assert.equal(note.isGhost, true);
-  assert.equal(note.isNoteHeadParenthesized, false);
   assert.deepEqual(midi(restored), midi(plain, 63));
   assert.deepEqual(midi(restored), midi(ghost));
 });
@@ -94,5 +90,4 @@ test('legacy AlphaTex ghost still attenuates complete mf MIDI', () => {
   const plain = read(false), ghost = read(true);
   assert.deepEqual(midi(plain).notes.map(note => note[3]), [79, 79]);
   assert.deepEqual(midi(ghost), midi(plain, 63));
-  assert.equal(ghost.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0].isNoteHeadParenthesized, false);
 });

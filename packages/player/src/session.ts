@@ -552,7 +552,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
         const { score } = imported;
         // Reflow follows the viewport rather than print-system/page breaks from the source.
         for (const track of score.tracks) track.lineBreaks?.clear();
-        // alphaTab 1.8 prints ordinal numbers only. For custom source numbering,
+        // For custom source numbering and repeated visits,
         // replace those glyphs with labels positioned from the same post-render bounds.
         if (customMeasureLabels) for (const track of score.tracks) for (const staff of track.staves) for (const bar of staff.bars) bar.barNumberDisplay = alphaTab.model.BarNumberDisplay.Hide;
         assignPlaybackChannels(score.tracks);

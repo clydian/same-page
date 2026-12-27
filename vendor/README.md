@@ -1,6 +1,6 @@
 # 当前维护方式
 
-播放器已迁入 `packages/player`，根项目使用 `@same-page/player` 本地 workspace。后续播放器与 alphaTab 修复均在 Same Page 完成，无需维护或验证 Chorus。alphaTab 固定制品继续使用，编辑及重建见 [alphatab/README.md](alphatab/README.md)。以下安装包和记录保留为历史来源，不再作为当前播放器安装或发布流程。
+播放器已迁入 `packages/player`，根项目使用 `@same-page/player` 本地 workspace。后续播放器与 alphaTab 修复均在 Same Page 完成，无需维护或验证 Chorus。alphaTab 与 Vite 插件同时锁定官方版本，兼容补丁及重建见 [alphatab/README.md](alphatab/README.md)。以下安装包和记录保留为历史来源，不再作为当前播放器安装或发布流程。
 
 # Chorus Player artifact
 

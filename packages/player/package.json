@@ -6,6 +6,8 @@
   "files": [
     "dist",
     "README.md",
+    "alphatab.patch",
+    "scripts/patch-alphatab.mjs",
     "scripts/copy-native-source.mjs"
   ],
   "exports": {
@@ -59,17 +61,18 @@
     }
   },
   "dependencies": {
+    "diff": "8.0.4",
     "fast-xml-parser": "5.12.1",
     "fflate": "^0.8.4",
     "saxes": "6.0.0"
   },
   "private": true,
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/patch-alphatab.mjs && tsc -p tsconfig.json",
     "prepack": "npm run build",
     "test": "node --test --test-concurrency=2 test/*.test.mjs"
   },
   "peerDependencies": {
-    "@coderline/alphatab": "1.8.4-samepage.34"
+    "@coderline/alphatab": "1.9.0"
   }
 }

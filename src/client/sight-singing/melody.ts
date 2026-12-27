@@ -73,7 +73,10 @@ function practiceVoices(score: alphaTab.model.Score) {
         }
       }
       for (const [voice, pitched] of [...active].sort(([left], [right]) => left - right)) {
-        const lane = { id: `${track.index}:${staff}:${voice}`, track: track.index, staff, voice, name: track.name };
+        // 1.9 packs sparse XML voices. Keep saved exercise IDs in the original numbering.
+        const raw = stave.bars.find(bar => bar.voices[voice]?.sourceVoice)?.voices[voice].sourceVoice;
+        const sourceIndex = raw && Number.isSafeInteger(raw) && raw > 0 ? raw - 1 : voice;
+        const lane = { id: `${track.index}:${staff}:${sourceIndex}`, track: track.index, staff, voice, name: track.name };
         rhythmLanes.push(lane);
         if (pitched) pitchedLanes.push(lane);
       }

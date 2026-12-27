@@ -1,6 +1,4 @@
 import { readMusicXmlMeasureDurations } from './musicxml-measure-durations.ts';
-import {restoreSourceTextDeclarations} from './source-text-declarations.ts';
-import {restoreSourceWedgeDeclarations} from './source-wedge-declarations.ts';
 import { restoreMusicXmlWedgeGlyphs } from './musicxml-wedge-glyphs.ts';
 import { applyMusicXmlTimeVisibility, readMusicXmlTimeVisibility } from './musicxml-hidden-time.ts';
 export { preparePianoPlaybackMidi } from './piano-shared-attacks.ts';
@@ -63,8 +61,8 @@ export function loadMusicXmlPlaybackScore(prepared: PreparedMusicXml, settings: 
   tempoMeasures.forEach((measure, index) => {
     const bar = score.masterBars[index];
     if (!bar || !measure.complete || measure.events.length === 0) return;
-    // Match MIDI generation, including a short implicit pickup.
-    const duration = bar.calculateDuration();
+    // 1.9 uses nominal meter for automation ratios, including pickups.
+    const duration = bar.calculateDuration(false);
     if (duration <= 0) return;
     const events = new Map<number, { bpm: number; visible: boolean }>();
     for (const event of measure.events) {
@@ -85,10 +83,8 @@ export function loadMusicXmlPlaybackScore(prepared: PreparedMusicXml, settings: 
     });
   });
   applyMusicXmlTimeVisibility(score, prepared.timeVisibility ?? readMusicXmlTimeVisibility(prepared.bytes));
-  applyAlphaTabPlaybackDynamics(score, prepared.partsWithExplicitDynamics, score.tracks.length, prepared.dynamicEventsByPart, prepared.wedgeEventsByPart, prepared.dynamicGlyphsCompleteByPart);
+  applyAlphaTabPlaybackDynamics(score, prepared.partsWithExplicitDynamics, score.tracks.length, prepared.dynamicEventsByPart, prepared.wedgeEventsByPart);
   score.tracks.forEach((track,index) => restoreMusicXmlWedgeGlyphs(track, prepared.wedgeEventsByPart?.[index] ?? []));
-  score.tracks.forEach((track,index)=>{ const events=prepared.wedgeEventsByPart?.[index]; if(Array.isArray(events)) restoreSourceWedgeDeclarations(track,events); });
-  score.tracks.forEach((track,index)=>restoreSourceTextDeclarations(track,prepared.wordEventsByPart?.[index]));
   return { score, tempoMeasures, measureLabels: prepared.measureLabels };
 }
 

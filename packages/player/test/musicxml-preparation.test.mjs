@@ -7,8 +7,6 @@ import { assignPlaybackChannels, loadPreparedMusicXml, preparePianoPlaybackMidi 
 import { prepareMusicXmlSource } from '../src/format.ts';
 import { CURRENT_IMPORT_INPUT_VERSION, isCompatibleMusicXmlPreparation, prepareMusicXmlForAlphaTabBytes } from '../src/musicxml-direction-timing.ts';
 import { IncompatibleMusicXmlPreparationError, musicXmlImportBytes, prepareMusicXmlForPlaybackBytes } from '../src/musicxml-preparation.ts';
-import { normalizeMusicXmlRepeatEndings } from '../src/musicxml-repeat-endings.ts';
-import { normalizeMusicXmlTransposedTies } from '../src/musicxml-transposed-ties.ts';
 
 const encode = xml => new TextEncoder().encode(xml);
 const attributes = '<attributes><divisions>1</divisions><time print-object="no"><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef><transpose><diatonic>-1</diatonic><chromatic>-2</chromatic></transpose></attributes>';
@@ -29,10 +27,9 @@ for (const name of ['hidden-time', 'offbeat-wedge-stop-grandstaff', 'offbeat-wed
     const bytes = name === 'custom-labels-ties-repeat' ? repeated : new Uint8Array(readFileSync(new URL(`./fixtures/${name}.musicxml`, import.meta.url)));
     const original = bytes.slice();
     const legacy = prepareMusicXmlForAlphaTabBytes(prepareMusicXmlSource(bytes));
-    const expectedBytes = normalizeMusicXmlRepeatEndings(normalizeMusicXmlTransposedTies(legacy.bytes));
     const prepared = prepareMusicXmlForPlaybackBytes(bytes), snapshot = structuredClone(prepared);
     assert.equal(prepared.importInputVersion, CURRENT_IMPORT_INPUT_VERSION);
-    assert.deepEqual(prepared.bytes, expectedBytes, 'direction, ties and repeat transformations retain their established order');
+    assert.deepEqual(prepared.bytes, legacy.bytes, "leave ties and repeat endings for native import");
     assert.deepEqual({ ...prepared, bytes: legacy.bytes, importInputVersion: undefined }, { ...legacy, importInputVersion: undefined }, 'source metadata stays from the original direction pass');
     const oldScore = loadPreparedMusicXml(legacy, new alphaTab.Settings());
     const newScore = loadPreparedMusicXml(structuredClone(prepared), new alphaTab.Settings());
@@ -59,16 +56,14 @@ test('MXL is validated and expanded by the same compiler without retaining compr
   assert.equal(Object.values(prepared).filter(value => value instanceof Uint8Array).length, 1);
 });
 
-test('CDATA keeps the legacy text normalization when ties or repeat endings are rewritten', () => {
+test('CDATA retains text without an extra parse for ties or repeat endings', () => {
   const bytes = encode(new TextDecoder().decode(repeated)
     .replace('>Voice<', '><![CDATA[ Voice  One ]]><')
     .replace('<step>D</step>', '<step><![CDATA[ D ]]></step>'));
   const directionOnly = prepareMusicXmlForAlphaTabBytes(prepareMusicXmlSource(bytes));
   const prepared = prepareMusicXmlForPlaybackBytes(bytes);
   assert.match(new TextDecoder().decode(directionOnly.bytes), /<part-name> Voice  One <\/part-name>/);
-  const imported = new TextDecoder().decode(prepared.bytes);
-  assert.match(imported, /<part-name>Voice  One<\/part-name>/);
-  assert.equal((imported.match(/<tied type="start" number="1"\/>/g) ?? []).length, 2);
+  assert.deepEqual(prepared.bytes, directionOnly.bytes);
   assert.deepEqual(prepared, {
     ...directionOnly,
     bytes: musicXmlImportBytes(directionOnly),
@@ -76,9 +71,10 @@ test('CDATA keeps the legacy text normalization when ties or repeat endings are 
   });
 });
 
-test('new input is imported directly, old unversioned payloads retain fallback, unknown versions reject explicitly', () => {
+test('new input is imported directly, old unversioned payloads remain readable, unknown versions reject explicitly', () => {
   const prepared = prepareMusicXmlForPlaybackBytes(repeated);
   assert.equal(musicXmlImportBytes(prepared), prepared.bytes, 'hot opens must not normalize again');
+  assert.equal(isCompatibleMusicXmlPreparation({ ...prepared, importInputVersion: "direction-timing-ties-repeat-v1" }), true);
   const legacy = prepareMusicXmlForAlphaTabBytes(prepareMusicXmlSource(repeated));
   delete legacy.measureLabels;
   assert.equal(isCompatibleMusicXmlPreparation(legacy), true);

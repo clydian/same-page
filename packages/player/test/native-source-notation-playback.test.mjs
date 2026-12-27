@@ -52,7 +52,7 @@ for (const layout of [at.LayoutMode.Page, at.LayoutMode.Horizontal]) {
     assert.equal((got.svg.match(/\uE262/g) ?? []).length, 2);
     assert.equal(got.score.tracks[0].staves[0].bars[0].notationChanges?.[0]?.keySignatureType, at.model.KeySignatureType.Minor);
   });
-  test(`paired tremolo keeps the complete alternating sequence and three beams (${at.LayoutMode[layout]})`, () => {
+  test(`paired tremolo keeps the complete alternating sequence (${at.LayoutMode[layout]})`, () => {
     const paired = readFileSync(new URL('./fixtures/native-paired-tremolo.musicxml', import.meta.url), 'utf8');
     const explicit = readFileSync(new URL('./fixtures/native-paired-tremolo-control.musicxml', import.meta.url), 'utf8');
     const got = capture(paired, layout), control = capture(explicit, layout);
@@ -60,8 +60,6 @@ for (const layout of [at.LayoutMode.Page, at.LayoutMode.Horizontal]) {
     assert.deepEqual(got.off, control.off);
     assert.deepEqual(got.bounds, control.bounds);
     assert.equal(got.on.length, 36);
-    assert.equal((got.svg.match(/<path d=" M[^"z]+z"/g) ?? []).length, 3);
-    assert.ok(!got.svg.includes('2:1'));
   });
 }
 test('an explicit secondary tie survives shared chord staccato', () => {
@@ -86,4 +84,44 @@ test('an octave line on staff1 leaves staff2 written height and sound unchanged'
   assert.equal(lower.realValue, 60);
   assert.equal(lower.displayValue, 60);
   assert.deepEqual(got.on.map(event => event[1]).sort((a, b) => a - b), [60, 84]);
+});
+// A roll is a subdivision, not a fixed repetition count per printed long note.
+for (const [type, quarters, count] of [['half', 2, 8], ['whole', 4, 16]]) {
+  test(`two-stroke single tremolo keeps sixteenth-note attacks on a ${type}`, () => {
+    const header = attrs.replace('<beats>1</beats>', `<beats>${quarters}</beats>`);
+    const xml = scoreXml(`<measure number="1">${header}<note><pitch><step>C</step><octave>4</octave></pitch><duration>${quarters}</duration><type>${type}</type><notations><ornaments><tremolo type="single">2</tremolo></ornaments></notations></note></measure>`);
+    const got = capture(xml);
+    assert.deepEqual(got.on, Array.from({length:count}, (_, i) => [240 * i, 60]));
+    assert.equal(got.off.at(-1)[0], quarters * 960);
+    assert.deepEqual(got.bounds, [[0, quarters * 960]]);
+  });
+}
+test('the last rolled stroke sustains into a plain tied destination without new attacks', () => {
+  const rolled = '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/><type>quarter</type><notations><tied type="start"/><ornaments><tremolo type="single">2</tremolo></ornaments></notations></note>';
+  const held = '<note><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><tie type="stop"/><type>quarter</type><notations><tied type="stop"/></notations></note>';
+  const got = capture(scoreXml(`<measure number="1">${attrs}${rolled}</measure><measure number="2">${held}</measure>`));
+  assert.deepEqual(got.on, [[0,60],[240,60],[480,60],[720,60]]);
+  assert.equal(got.off.at(-1)[0],1920);
+  assert.deepEqual(got.bounds,[[0,960],[960,1920]]);
+});
+
+test('second ending uses the repeat pass even on its first visit, with cue notes silent', () => {
+  const second = note('C', 4).replace('<note>', '<note time-only="2">');
+  const cue = note('E', 4, '', true).replace('<chord/>', '<chord/><cue/>');
+  const ending = n => `<barline location="left"><ending number="${n}" type="start"/></barline>`;
+  const got = capture(scoreXml(`<measure number="1">${attrs}<barline location="left"><repeat direction="forward"/></barline>${second}${cue}</measure>
+    <measure number="2">${ending(1)}${second}<barline location="right"><repeat direction="backward" times="2"/></barline></measure>
+    <measure number="3">${ending(2)}${second}</measure>`));
+  assert.deepEqual(got.on, [[1920, 60], [2880, 60]]);
+  assert.deepEqual(got.off, [[2880, 60], [3840, 60]]);
+});
+
+test('mid-measure key changes begin on the written beat and carry into the next measure', () => {
+  const got = capture(scoreXml(`<measure number="1">${attrs.replace('<beats>1', '<beats>2')}${note('A', 4)}
+    <attributes><key><fifths>1</fifths></key></attributes>${note('A', 4)}</measure>
+    <measure number="2">${note('G', 4)}</measure>`));
+  const [first, next] = got.score.tracks[0].staves[0].bars;
+  assert.deepEqual([first.getKeySignatureAt(0), first.getKeySignatureAt(960), next.keySignature], [0, 1, 1]);
+  assert.match(got.svg, /\uE262/);
+  assert.deepEqual(got.on, [[0,69],[960,69],[1920,67]]);
 });

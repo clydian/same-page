@@ -1,5 +1,4 @@
-# Preserve imported native source/patch bytes and focus reviews on product code.
-/vendor/alphatab/changes.patch -whitespace linguist-generated=true
-/vendor/alphatab/modified-source/** -whitespace linguist-vendored=true
+# Preserve unified diff context for the installed alphaTab build.
+/packages/player/alphatab.patch -whitespace text eol=lf
 
 /scripts/fixtures/storage-bootstrap.json.gz linguist-generated=true
