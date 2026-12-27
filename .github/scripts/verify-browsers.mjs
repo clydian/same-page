@@ -25,7 +25,7 @@ assert.ok(major > 3 || (major === 3 && (minor > 6 || (minor === 6 && patch >= 6)
 console.log(`WebKit bundled ${soupVersion[0]} verified`);
 
 // Failed browser tests sanitize their traces with Python; check that path too.
-execFileSync("python3", ["--version"], { stdio: "inherit" });
+execFileSync("python3", ["-c", "import json, sys, zipfile, zlib; print(sys.version)"], { stdio: "inherit" });
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch();
   try {

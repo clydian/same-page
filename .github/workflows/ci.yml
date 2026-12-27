@@ -138,7 +138,7 @@ jobs:
     runs-on: ubuntu-latest
     # Match package-lock.json; browsers and OS dependencies are baked in.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
     # Includes runner preparation, browser validation and evidence upload.
     timeout-minutes: 20
@@ -156,6 +156,10 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Set up Python for trace sanitization
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - name: Verify preinstalled browser environment
         timeout-minutes: 1
         run: node .github/scripts/verify-browsers.mjs
@@ -241,7 +245,7 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
     timeout-minutes: 20
     steps:
@@ -254,6 +258,10 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Set up Python for trace sanitization
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - name: Verify preinstalled browser environment
         timeout-minutes: 1
         run: node .github/scripts/verify-browsers.mjs
@@ -321,7 +329,7 @@ jobs:
         shard: ${{ fromJSON(needs.scope.outputs.smokeShards) }}
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
     timeout-minutes: 12
     steps:
@@ -346,6 +354,10 @@ jobs:
         run: |
           tar -xf release.tar
           node scripts/release-artifact.mjs verify "$GITHUB_SHA"
+      - name: Set up Python for trace sanitization
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - name: Verify preinstalled browser environment
         timeout-minutes: 1
         run: node .github/scripts/verify-browsers.mjs
