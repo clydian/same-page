@@ -92,9 +92,9 @@ export default defineConfig(({ isPreview, command, mode }) => {
   experimental: {
     renderBuiltUrl(file, { hostType, hostId }) {
       if (assetBase !== "/" && hostType === "js" && /^assets\/musicxml-engine-/.test(hostId)
-        && /^assets\/prepare\.worker-[^/]+\.js$/.test(file)) {
+        && /^assets\/(?:alphaTab|prepare)\.worker-[^/]+\.js$/.test(file)) {
         // Keep dedicated workers in /app/ while resolving their release from
-        // the engine module. alphaTab URLs are handled by playbackAssets.
+        // the engine module.
         const sibling = JSON.stringify(file.slice("assets/".length));
         return { runtime: `"/app" + new URL(${sibling}, import.meta.url).pathname` };
       }
@@ -140,7 +140,10 @@ export default defineConfig(({ isPreview, command, mode }) => {
   plugins: [
     command === "build" && playbackAssets(buildId, assetBase),
     pdfJsAssets(),
-    alphaTab(),
+    // Two dedicated workers import the core concurrently. On cold offline
+    // WebKit one import can fail despite a cached core. Let Vite bundle their
+    // common entry as one self-contained file. The worklet still shares the page core.
+    alphaTab({ webWorkers: false }),
     {
       // Run before Cloudflare's terminal preview middleware; artifact hashing
       // below must still run after all build transforms.

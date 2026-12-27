@@ -70,7 +70,11 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
       const modules = player.entries.filter(entry => entry.url.includes(`alphaTab.${kind}-`));
       assert.equal(modules.length, 1, `Missing or duplicate alphaTab ${kind}`);
       const source = await readFile(path.join(root, localFile(modules[0].url)), "utf8");
-      assert.ok(source.includes("./" + path.basename(cores[0].url)), `alphaTab ${kind} must import the shared core`);
+      if (kind === "worker") {
+        assert.ok(!source.includes(path.basename(cores[0].url)), "alphaTab worker must bundle its core for offline startup");
+      } else {
+        assert.ok(source.includes("./" + path.basename(cores[0].url)), "alphaTab worklet must import the shared core");
+      }
     }
     assert.ok(player.entries.some(entry => /prepare\.worker-/.test(entry.url)), "Playback preparation worker missing from release");
     const base = `playback/${player.buildId}/`;

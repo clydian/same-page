@@ -25,7 +25,7 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     for (const file of required) await writeFile(path.join(output, file), "runtime asset");
     const { createHash } = await import('node:crypto');
     const playerEntries = await Promise.all(player.map(async url => {
-      const data = /alphaTab\.work/.test(url) ? 'import "./alphaTab.core-test.js"' : 'runtime asset';
+      const data = /alphaTab\.worklet/.test(url) ? 'import "./alphaTab.core-test.js"' : 'runtime asset';
       await writeFile(path.join(output, url), data);
       return {url:'/'+url, bytes:data.length, integrity:'sha256-'+createHash('sha256').update(data).digest('base64')};
     }));
@@ -46,6 +46,10 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     const manifest = files => `precacheAndRoute([${files.map(url => `{url:"${url}",revision:null}`).join(",")}])`;
     await writeFile(path.join(output, "sw.js"), manifest([...required, ...decoders]));
     await expect(verifyPrecache(output, design)).resolves.toMatchObject({ entries: required.length + decoders.length });
+    const workerFile = path.join(output, "assets/alphaTab.worker-test.js");
+    await writeFile(workerFile, 'import "./alphaTab.core-test.js"');
+    await expect(verifyPrecache(output, design)).rejects.toThrow("alphaTab worker must bundle its core");
+    await writeFile(workerFile, "runtime asset");
     await writeFile(path.join(output, viewer[1]), "a{cursor:url(/_releases/version/assets/cursor.svg),text}");
     await expect(verifyPrecache(output, design)).rejects.toThrow("PDF preview CSS must be independent");
     await writeFile(path.join(output, viewer[1]), "runtime asset");
