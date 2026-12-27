@@ -54,6 +54,8 @@ test('pitch monitor retries a dismissal and waits for a click after permission r
   const [guide] = await Promise.all([context.waitForEvent('page'), guideLink.click()]);
   await expect(guide).toHaveURL(`${fixture.origin}/help/mic`);
   await expect(guide.getByRole('heading', { name: '如何检查麦克风权限' })).toBeVisible();
+  await expect(guide.getByRole('textbox')).toHaveCount(0);
+  await guide.getByRole('combobox').selectOption('app');
   await expect(guide.getByRole('textbox')).toHaveValue(`${fixture.origin}/help/mic`);
   assert.equal(await guide.evaluate(() => window.requests), 0);
   await guide.evaluate(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
@@ -102,6 +104,8 @@ test('Home Screen help keeps the original window and copies only the current sit
   const [tutorial] = await Promise.all([context.waitForEvent('page'), link.click()]);
   await expect(tutorial).toHaveURL(guide);
   await expect(tutorial.getByRole('heading', { name: '如何检查麦克风权限' })).toBeVisible();
+  await expect(tutorial.getByRole('combobox')).toHaveValue('home');
+  await expect(tutorial.getByRole('textbox')).toHaveValue(guide);
   assert.deepEqual(await tutorial.evaluate(() => [window.requests.length, document.referrer]), [0, '']);
   await returnFromGuide(tutorial, page);
   await expect(page).toHaveURL(fixture.origin + '/app/tools/pitch-monitor?private=example#fragment');

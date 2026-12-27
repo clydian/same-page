@@ -15,21 +15,40 @@
   text-decoration: none;
 }
 .microphone-guide h1 { font-size: 1.4rem; margin: 0 0 1.25rem; }
+.microphone-guide label { display: grid; gap: .375rem; font-weight: 600; }
+.microphone-guide select {
+  min-inline-size: 0;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: .625rem;
+  font: inherit;
+  color: inherit;
+  background-color: var(--ui-surface, white);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+}
 .microphone-address {
   display: flex;
   align-items: center;
   gap: .75rem;
-  padding: .5rem .75rem;
+  margin-block-start: .5rem;
+  padding: .5rem .875rem;
   border-radius: 2rem;
   background: var(--brand-soft);
+  font-size: .9375rem;
 }
+.microphone-address span span { color: var(--muted); white-space: nowrap; }
+.microphone-address + small { display: block; margin-block-start: .375rem; font-size: .875rem; color: var(--muted); }
 .microphone-address svg {
+  flex: none;
   color: var(--brand);
   outline: 2px solid currentColor;
   outline-offset: 3px;
   border-radius: 50%;
   margin: .25rem;
 }
+.microphone-guide details { border-block-start: 1px solid var(--line); }
+.microphone-guide details ol { margin-block-start: 0; }
 .microphone-guide ol { padding-inline-start: 1.5rem; }
 .microphone-guide li { padding-inline-start: .25rem; margin-block: .75rem; }
 .microphone-guide li::marker { font-weight: 700; color: var(--brand); }
