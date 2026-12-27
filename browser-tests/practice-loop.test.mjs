@@ -47,17 +47,23 @@ test(`loop bounds unify score taps, transport, and transparent range preview (we
  const tap=async number=>{
   const label=page.locator('.at-surface svg text').filter({hasText:new RegExp(`^${number}\\s*$`)}).first();
 
-  const rect=await label.evaluate(element=>{
-   const texts=[...element.ownerSVGElement.querySelectorAll('text')],index=texts.indexOf(element);
-   const note=texts.slice(index+1).find(e=>e.textContent==='\uE0A2');
-   return note?.getBoundingClientRect().toJSON();
-  });assert.ok(rect);await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2);
+  // 1.9 can emit bar numbers after the notes. Use the first whole
+  // note to the right of this barline on the same printed staff.
+  const point=await label.evaluate(element=>{
+   const bar=element.getBoundingClientRect();
+   return [...element.ownerSVGElement.querySelectorAll('text')]
+    .filter(text=>text.textContent==='\uE0A2')
+    .map(text=>text.getBoundingClientRect())
+    .map(rect=>({x:rect.x+rect.width/2,y:rect.y+rect.height/2}))
+    .filter(p=>p.x>bar.x && p.y>bar.y)
+    .sort((a,b)=>a.y-b.y || a.x-b.x)[0];
+  });assert.ok(point);await page.mouse.click(point.x,point.y);return point;
  };
- await tap(8);await expect(progress).toHaveValue('4');
+ const eighth=await tap(8);await expect(progress).toHaveValue('4');
  await expect(bar.getByRole('button',{name:'后一小节',exact:true})).toBeDisabled();
  await tap(1);await expect(progress).toHaveValue('2');
  // The same visual point under magnification must use exactly the same seek rule.
- await page.locator('.practice-notation-scroll').dispatchEvent('wheel',{deltaY:-60,ctrlKey:true,clientX:100,clientY:200});
+ await page.locator('.practice-notation-scroll').dispatchEvent('wheel',{deltaY:-60,ctrlKey:true,clientX:eighth.x,clientY:eighth.y});
  await tap(8);await expect(progress).toHaveValue('4');
  await expect(page.getByRole('button',{name:'恢复查看比例',exact:true})).toHaveCount(0);
  const commands=await page.evaluate(()=>window.__loopCommands);

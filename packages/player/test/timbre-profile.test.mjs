@@ -15,6 +15,7 @@ class CaptureMidiHandler {
   programChanges = [];
   addTickShift() {}
   addTimeSignature() {}
+  addMetronome() {}
   addRest() {}
   addNote() {}
   addControlChange() {}

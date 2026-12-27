@@ -64,6 +64,9 @@ for (const engine of [chromium, webkit]) {
     assert.equal(await offlinePage.evaluate(async () => {
       try { await fetch("/api/health"); return false; } catch { return true; }
     }), true, "the origin must be unreachable");
+    // DOMContentLoaded can precede the offline app mount in WebKit.
+    // Check that startup separately from the reader and its pixel checks.
+    await expect(offlinePage.locator("#root > *").first()).toBeAttached({ timeout: 15_000 });
     const currentSheet = offlinePage.locator(".page-reader__sheet[data-page-turn-current]");
     await expect(currentSheet).toBeVisible();
     const restoredPage = Number(await currentSheet.getAttribute("data-page-number"));

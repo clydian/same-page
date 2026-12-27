@@ -53,7 +53,7 @@ export function restoreMusicXmlWedgeGlyphs(
       (voiceIndex !== null && (!Number.isSafeInteger(voiceIndex) || voiceIndex < 0))) return false;
     const lanes = new Map<number,alphaTab.model.Beat[]>();
     for (const bar of staff.bars) for (const voice of bar.voices) {
-      if (voiceIndex !== null && voice.index !== voiceIndex) continue;
+      if (voiceIndex !== null && (voice.sourceVoice ?? voice.index + 1) !== voiceIndex + 1) continue;
       const lane = lanes.get(voice.index) ?? [];
       for (const beat of voice.beats) {
         const onset = bar.masterBar.start+beat.playbackStart;

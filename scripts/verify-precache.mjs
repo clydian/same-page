@@ -64,8 +64,14 @@ export async function verifyPrecache(root = "dist/client", designRoot = "design"
     const player = JSON.parse(await readFile(file, "utf8"));
     assert.ok(player.entries.some(entry => /musicxml-player-/.test(entry.url)), "MusicXML player missing from release");
     assert.ok(entries.some(file => /audio-player-/.test(file)), "Audio player missing from release");
-    assert.equal(player.entries.filter(entry => /alphaTab\.(worker|worklet)-/.test(entry.url)).length, 1,
-      "Worker and worklet must share the offline alphaTab core");
+    const cores = player.entries.filter(e => /alphaTab\.core-/.test(e.url));
+    assert.equal(cores.length, 1, "Expected one shared offline alphaTab core");
+    for (const kind of ["worker", "worklet"]) {
+      const modules = player.entries.filter(entry => entry.url.includes(`alphaTab.${kind}-`));
+      assert.equal(modules.length, 1, `Missing or duplicate alphaTab ${kind}`);
+      const source = await readFile(path.join(root, localFile(modules[0].url)), "utf8");
+      assert.ok(source.includes("./" + path.basename(cores[0].url)), `alphaTab ${kind} must import the shared core`);
+    }
     assert.ok(player.entries.some(entry => /prepare\.worker-/.test(entry.url)), "Playback preparation worker missing from release");
     const base = `playback/${player.buildId}/`;
     const runtime = [base + "font/Bravura.woff2", base + "soundfont/sonivox.sf2"];

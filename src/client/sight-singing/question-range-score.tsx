@@ -12,7 +12,13 @@ type Score = MelodyScore['score'];
 type RangeRenderer = { api: AlphaTabApi; score?: Score };
 
 function measureRect(bar: rendering.MasterBarBounds, window: TickWindow, duration: number) {
-  const left = measureEdge(bar, window.from, duration);
+  let left = measureEdge(bar, window.from, duration);
+  // For a partial first beat, include the centered whole note without
+  // painting all of the leading space as part of the selected duration.
+  if (window.from === 0 && window.until < duration) {
+    const starts = bar.bars.flatMap(staff => staff.beats.filter(b => b.beat.playbackStart === 0).map(b => b.onNotesX));
+    if (starts.length) left = Math.max(left, Math.min(...starts) - 8);
+  }
   return { left, top: bar.realBounds.y, width: Math.max(1, measureEdge(bar, window.until, duration) - left), height: bar.realBounds.h };
 }
 

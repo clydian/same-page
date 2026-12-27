@@ -271,7 +271,7 @@ export function createDocumentPlaybackApi(element: HTMLElement, settings: Constr
     }
     if (disposed || switching || pending || !pieces[active]?.lookup) return;
     const piece = pieces[active];
-    if (replyTick !== null && event.countInBeats === 0) {
+    if (replyTick !== null && !event.countInBeats) {
       if (!event.isSeek || Math.abs(event.currentTick - replyTick) > 1) return;
       replyTick = null;
     }
@@ -383,7 +383,11 @@ export function createDocumentPlaybackApi(element: HTMLElement, settings: Constr
       const partialElement = document.createElement('div');
       partialElement.style.cssText = `position:absolute;left:${event.x}px;top:${event.y}px`;
       partialElement.innerHTML = event.renderResult; rendering.element.append(partialElement);
-      rendering.height = event.totalHeight; partial.emit(event);
+      partial.emit(event);
+    });
+    // Partial renders can arrive out of order. Only the final layout spans the entire score.
+    renderer.renderFinished.on(event => {
+      if (rendering) rendering.height = event.totalHeight;
     });
     Object.assign(element.style, { position: 'relative', overflowAnchor: 'none' });
     layoutWidth = element.clientWidth; layoutScale = native.settings.display.scale;

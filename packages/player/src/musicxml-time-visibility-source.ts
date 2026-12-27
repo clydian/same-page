@@ -2,7 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 
 type Node = Record<string, unknown>;
 export interface MusicXmlTimeVisibility {
-  /** alphaTab 1.8.4 creates one track per score-part, in part-list order. */
+  /** alphaTab creates one track per score-part, in part-list order. */
   partIds: string[];
   parts: { trackIndex: number; measures: { index: number; all: boolean | null; staves: [number, boolean][] }[] }[];
 }

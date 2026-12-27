@@ -33,6 +33,7 @@ class CaptureMidiHandler {
   notes = [];
   addTickShift() {}
   addTimeSignature() {}
+  addMetronome() {}
   addRest() {}
   addNote(track, start, length, key, velocity, channel) {
     this.notes.push({ track, start, length, key, velocity, channel });
@@ -130,7 +131,7 @@ test("printed cresc. words shape playback without adding visual hairpins", () =>
   assert.deepEqual(dynamicNames(sopranoBeats, "note"), ["P", "MP", "MF", "F"]);
 });
 
-test("source-timed dynamics repair alphaTab leakage into a later MusicXML voice", () => {
+test("source-timed dynamics preserve native timing in a later MusicXML voice", () => {
   const twoVoiceFixture = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
   <part-list><score-part id="P1"><part-name>Divisi</part-name></score-part></part-list>
@@ -157,7 +158,7 @@ test("source-timed dynamics repair alphaTab leakage into a later MusicXML voice"
     new alphaTab.Settings(),
   );
   const secondVoice = score.tracks[0].staves[0].bars[0].voices[1].beats;
-  assert.deepEqual(dynamicNames(secondVoice), ["F", "F", "F", "F"]);
+  assert.deepEqual(dynamicNames(secondVoice), ["P", "F", "F", "F"]);
 
   applyAlphaTabPlaybackDynamics(
     score,

@@ -12,7 +12,7 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     await mkdir(output); await mkdir(design);
     await writeFile(path.join(design, "original.png"), "design pixels");
     const viewer = ["assets/pdf-preview-test.js", "assets/pdf-preview-test.css", "assets/pdf_viewer-test.js"];
-    const player = ["assets/alphaTab.worker-test.js", "assets/musicxml-player-test.js", "assets/audio-player-test.js", "assets/prepare.worker-test.js", "playback/test/font/Bravura.woff2", "playback/test/soundfont/sonivox.sf2"];
+    const player = ["assets/alphaTab.worker-test.js", "assets/alphaTab.worklet-test.js", "assets/alphaTab.core-test.js", "assets/musicxml-player-test.js", "assets/audio-player-test.js", "assets/prepare.worker-test.js", "playback/test/font/Bravura.woff2", "playback/test/soundfont/sonivox.sf2"];
     const required = ["index.html", "favicon-32.png", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "pdf.worker-current.mjs", "playback/test/manifest.json", ...player, ...viewer];
     const decoders = pdfJsDecoderFiles.map(name => pdfJsWasmDirectory + name);
     await mkdir(path.join(output, pdfJsWasmDirectory), { recursive: true });
@@ -24,7 +24,11 @@ it("rejects leaked design sources, missing offline dependencies and oversized or
     await mkdir(path.join(output, 'playback/test/soundfont'), { recursive: true });
     for (const file of required) await writeFile(path.join(output, file), "runtime asset");
     const { createHash } = await import('node:crypto');
-    const playerEntries = player.map(url => ({url:'/'+url,bytes:13,integrity:'sha256-'+createHash('sha256').update('runtime asset').digest('base64')}));
+    const playerEntries = await Promise.all(player.map(async url => {
+      const data = /alphaTab\.work/.test(url) ? 'import "./alphaTab.core-test.js"' : 'runtime asset';
+      await writeFile(path.join(output, url), data);
+      return {url:'/'+url, bytes:data.length, integrity:'sha256-'+createHash('sha256').update(data).digest('base64')};
+    }));
     await writeFile(path.join(output, 'playback/test/manifest.json'), JSON.stringify({buildId:'test',entries:playerEntries}));
     const { shellManifest } = await import('./shell-manifest.ts');
     const assetBase = `/_releases/${'a'.repeat(40)}/`;

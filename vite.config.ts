@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-import { playbackWorker, playbackAssets, playbackFontDirectory } from "./scripts/playback-assets";
+import { playbackAssets, playbackFontDirectory } from "./scripts/playback-assets";
 import { verifyClientScripts } from "./scripts/client-script-budget.ts";
 import { shellManifest } from "./scripts/shell-manifest";
 import { pdfJsAssets } from "./scripts/pdfjs-assets-plugin.ts";
@@ -92,10 +92,9 @@ export default defineConfig(({ isPreview, command, mode }) => {
   experimental: {
     renderBuiltUrl(file, { hostType, hostId }) {
       if (assetBase !== "/" && hostType === "js" && /^assets\/musicxml-engine-/.test(hostId)
-        && /^assets\/(?:alphaTab\.(?:worker|worklet)|prepare\.worker)-[^/]+\.js$/.test(file)) {
+        && /^assets\/prepare\.worker-[^/]+\.js$/.test(file)) {
         // Keep dedicated workers in /app/ while resolving their release from
-        // the engine module. The worklet uses the ordinary release URL.
-        if (file.includes(".worklet-")) return { relative: true };
+        // the engine module. alphaTab URLs are handled by playbackAssets.
         const sibling = JSON.stringify(file.slice("assets/".length));
         return { runtime: `"/app" + new URL(${sibling}, import.meta.url).pathname` };
       }
@@ -129,14 +128,15 @@ export default defineConfig(({ isPreview, command, mode }) => {
         test: id => /\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/(?:preparation-format|notation-size|playback-audio-session)\.js$/.test(id.replaceAll("\\", "/")),
       },
       {
+        name: "alphaTab.core", priority: 2, test: /alphatab\/dist\/alphaTab\.core\.mjs$/,
+      },
+      {
         name: "musicxml-engine",
-        test: id => id.replaceAll("\\", "/").includes("/packages/player/dist/") || /node_modules\/(?:@coderline\/alphatab|@same-page\/player|fflate|saxes|xmlchars)/.test(id),
+        test: id => id.replaceAll("\\", "/").includes("/packages/player/dist/") || /node_modules\/(?:@same-page\/player|fflate|saxes|xmlchars)/.test(id),
       },
     ] } } },
   },
-  // AlphaTab builds its own workers through the Vite bridge, which takes
-  // these output options instead of inheriting Vite's client minifier.
-  worker: { plugins: () => [playbackWorker()], rolldownOptions: { output: { minify: true } } },
+  worker: { rolldownOptions: { output: { minify: true } } },
   plugins: [
     command === "build" && playbackAssets(buildId, assetBase),
     pdfJsAssets(),

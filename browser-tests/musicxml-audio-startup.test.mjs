@@ -17,7 +17,7 @@ for (const [engine, type] of [["chromium", chromium], ["webkit", webkit]]) {
     await context.addInitScript(() => {
       // Hold completion of the real module load, rather than sleeping or
       // changing the library. Every browser exercises the initialization window.
-      const state = window.__audioStartup = { pending: [], nodes: 0, stopped: 0, analysers: [] };
+      const state = window.__audioStartup = { pending: [], nodes: 0, started: 0, stopped: 0, analysers: [] };
       const addModule = AudioWorklet.prototype.addModule;
       AudioWorklet.prototype.addModule = function (...args) {
         return addModule.apply(this, args).then(() => new Promise(resolve => state.pending.push(resolve)));
@@ -25,6 +25,11 @@ for (const [engine, type] of [["chromium", chromium], ["webkit", webkit]]) {
       const WorkletNode = AudioWorkletNode;
       window.AudioWorkletNode = class extends WorkletNode {
         constructor(...args) { super(...args); state.nodes++; }
+      };
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        state.started++;
+        return start.apply(this, args);
       };
       const stop = AudioBufferSourceNode.prototype.stop;
       AudioBufferSourceNode.prototype.stop = function (...args) {
@@ -71,12 +76,14 @@ for (const [engine, type] of [["chromium", chromium], ["webkit", webkit]]) {
             await expect(page).toHaveURL(library);
             await expect(player).toHaveCount(0);
           }
-          await expect.poll(() => page.evaluate(() => window.__audioStartup.stopped)).toBe(1);
+          // 1.9 creates its looping source only after addModule resolves.
+          assert.equal(await page.evaluate(() => window.__audioStartup.started), 0);
           await page.evaluate(async () => {
             window.__audioStartup.pending.shift()();
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
           });
           assert.equal(await page.evaluate(() => window.__audioStartup.nodes), 0, "cancelled startup must not create or connect a worklet");
+          assert.equal(await page.evaluate(() => window.__audioStartup.started), 0, "late module completion must stay silent");
           assert.deepEqual(errors, [], "cancel and late completion must not throw");
 
           if (action === "pause") {
@@ -90,6 +97,7 @@ for (const [engine, type] of [["chromium", chromium], ["webkit", webkit]]) {
             })), { timeout: 10000 }).toBe(true);
             assert.equal(await page.evaluate(() => window.__audioStartup.nodes), 1);
             await player.getByRole("button", { name: "暂停", exact: true }).click();
+            await expect.poll(() => page.evaluate(() => window.__audioStartup.stopped)).toBe(1);
             await closePractice(page);
             await expect(player).toHaveCount(0);
             assert.deepEqual(errors, []);
