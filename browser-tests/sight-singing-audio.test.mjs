@@ -192,7 +192,7 @@ test('Start requests the microphone from the click and explains actionable captu
   await expect(start).toHaveText('重试');
   const help = run.getByText('如何检查麦克风权限');
   await help.click();
-  await expect(run.locator('details ol')).toContainText(`确认合谱的网址是 ${new URL(origin).host}`);
+  await expect(run.locator('details ol')).toContainText(`确认网址的域名是 ${new URL(origin).host}`);
   await expect(run.locator('details ol')).toContainText('网址左侧的滑杆');
   await permission('granted');
   await expect(alert).toHaveText('权限已更新，请重试。');

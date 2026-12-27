@@ -476,7 +476,7 @@
     "other": "Altro browser",
     "home": "Schermata Home (iPhone / iPad)",
     "app": "App o browser senza barra degli indirizzi",
-    "site": "Verifica che l’indirizzo di SamePage sia {site}.",
+    "site": "Verifica che il dominio sia {site}. Non occorre eliminare il percorso che segue.",
     "menu": "Tocca il menu della pagina a sinistra nella barra degli indirizzi. Cerca un rettangolo sopra due righe o aA nelle versioni precedenti.",
     "more": "Tocca … in alto a destra nel menu. Nelle versioni precedenti, se vedi invece “Impostazioni sito web”, tocca questa voce.",
     "scroll": "Scorri verso il basso fino alle impostazioni del sito web {site}.",

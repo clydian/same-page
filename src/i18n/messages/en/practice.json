@@ -476,7 +476,7 @@
     "other": "Other browser",
     "home": "Home Screen (iPhone / iPad)",
     "app": "App or browser without an address bar",
-    "site": "Check that the SamePage address is {site}.",
+    "site": "Check that the domain is {site}. You don’t need to remove the path after it.",
     "menu": "Tap Page Menu on the left of the address bar. Look for a rectangle above two lines or aA on older versions.",
     "more": "Tap … at the top right of the pop-up. On older versions, tap Website Settings if shown instead.",
     "scroll": "Scroll down to Website Settings for {site}.",

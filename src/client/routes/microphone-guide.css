@@ -37,6 +37,7 @@
   background: var(--brand-soft);
   font-size: .9375rem;
 }
+.microphone-address span span { color: var(--muted); white-space: nowrap; }
 .microphone-address + small { display: block; margin-block-start: .375rem; font-size: .875rem; color: var(--muted); }
 .microphone-address svg {
   flex: none;

@@ -476,7 +476,7 @@
     "other": "Autre navigateur",
     "home": "Écran d’accueil (iPhone / iPad)",
     "app": "App ou navigateur sans barre d’adresse",
-    "site": "Vérifiez que l’adresse de SamePage est {site}.",
+    "site": "Vérifiez que le nom de domaine est {site}. Inutile de supprimer le chemin qui suit.",
     "menu": "Touchez le menu de la page à gauche dans la barre d’adresse. Repérez le rectangle au-dessus de deux lignes ou aA sur les anciennes versions.",
     "more": "Touchez … en haut à droite du menu. Sur les anciennes versions, si « Réglages du site web » apparaît à la place, touchez cette option.",
     "scroll": "Faites défiler vers le bas jusqu’aux réglages du site web {site}.",

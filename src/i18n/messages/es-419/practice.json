@@ -476,7 +476,7 @@
     "other": "Otro navegador",
     "home": "Pantalla de inicio (iPhone / iPad)",
     "app": "App o navegador sin barra de direcciones",
-    "site": "Comprueba que la dirección de SamePage sea {site}.",
+    "site": "Comprueba que el dominio sea {site}. No hace falta borrar la ruta que sigue.",
     "menu": "Toca el menú de la página a la izquierda de la barra de direcciones. Busca un rectángulo sobre dos líneas o aA en versiones anteriores.",
     "more": "Toca … arriba a la derecha del menú. En versiones anteriores, si aparece “Configuración del sitio web” en su lugar, toca esa opción.",
     "scroll": "Desplázate hacia abajo hasta la configuración del sitio web {site}.",

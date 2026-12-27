@@ -476,7 +476,7 @@
     "other": "Outro navegador",
     "home": "Tela de Início (iPhone / iPad)",
     "app": "App ou navegador sem barra de endereço",
-    "site": "Confira se o endereço do SamePage é {site}.",
+    "site": "Confira se o domínio é {site}. Não é preciso apagar o caminho que vem depois.",
     "menu": "Toque no menu da página à esquerda da barra de endereço. Procure um retângulo sobre duas linhas ou aA nas versões anteriores.",
     "more": "Toque em … no canto superior direito do menu. Em versões anteriores, se aparecer “Ajustes do Site” no lugar, toque nessa opção.",
     "scroll": "Role para baixo até os ajustes do site {site}.",

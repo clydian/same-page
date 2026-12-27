@@ -105,7 +105,7 @@ function AddressExample({ browser, edge, site }: { browser: string; edge: boolea
       {browser === 'safari' ? <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
         <rect x="2" y="2" width="16" height="8" rx="2" /><path d="M2 14h16M2 18h11" />
       </svg> : <Icon size={20} />}
-      {site}
+      <span>{site}<wbr /><span>{location.pathname}</span></span>
     </div>
     <small>{t('mic.different')}</small>
   </>;

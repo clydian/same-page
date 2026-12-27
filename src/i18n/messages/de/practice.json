@@ -476,7 +476,7 @@
     "other": "Anderer Browser",
     "home": "Home-Bildschirm (iPhone / iPad)",
     "app": "App oder Browser ohne Adressleiste",
-    "site": "Prüfe, ob die Adresse von SamePage {site} ist.",
+    "site": "Prüfe, ob die Domain {site} ist. Den Pfad dahinter musst du nicht entfernen.",
     "menu": "Tippe links in der Adressleiste auf das Seitenmenü. Das Symbol ist ein Rechteck über zwei Linien, bei älteren Versionen auch aA.",
     "more": "Tippe im Menü oben rechts auf … . Falls ältere Versionen stattdessen „Website-Einstellungen“ anzeigen, tippe darauf.",
     "scroll": "Scrolle nach unten zu den Website-Einstellungen für {site}.",
