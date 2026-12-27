@@ -6,6 +6,8 @@
 
 | 上游缺口 | 回归入口 |
 | --- | --- |
+| MusicXML 的 extend 延音横线、syllabic 音节连接及 print-object="no" 休止符。沿用 1.9 的歌词行和空拍，按声部与歌词行连接 | native-source-notation-playback 的 lyrics connect |
+| forward / backup 的舍入余量被导入成全谱最短拍，普通小节也被迫独占一行。沿用 ModelUtils 的零值容差 | 同文件 fractional forward |
 | 仅第二遍的音符提前发声、提示音、中途调号与谱号、波音默认音程、和弦断奏及震音时值 | player 的 native-source-notation-playback |
 | #498 同起点多条分句线在原生单值端点处被覆盖，跨谱表匹配被过滤。保留编号、起止音及方向，待全部谱表就绪再关联，沿用原生曲线绘制 | native-source-notation-playback 的 numbered phrase slurs（长短线叠加、跨谱表、编号不符） |
 | 文档顺序相反的跨声部延音和渲染序列化 | musicxml-crossvoice-ties |
@@ -18,6 +20,8 @@
 | 先读完乐谱、后收到合成器 ready 时重复生成 MIDI | 浏览器 musicxml-startup 的 prepared-reopen |
 | 人声滑入滑出符号和逐音滑音。原生 PerNotePitchBend 以声道和音高为键，会影响同键齐唱。保留原生 NoteBendEvent 和传输格式，在空闲槽区分发音，仅 GM 52–54 响应 | native-source-notation-playback 的 tied vocal attack、rhythm-audio 的 vocal slides |
 | 七种实时键盘音色共享已有 SoundFont 与 Worklet | 浏览器 piano |
+
+上游 [开发版 MusicXmlImporter](https://github.com/CoderLine/alphaTab/blob/47970fd0bd98333534a68df925ff1d5826b358d7/packages/alphatab/src/importer/MusicXmlImporter.ts#L4373) 已实现新歌词模型及隐藏休止符。稳定版覆盖后移除 lyricConnectors 的导入、复制、序列化和绘制，以及休止符 isEmpty 赋值。浮点空拍独立核验，保留真实间隔。
 
 升级时一起更新根依赖、peer、版本校验和 lockfile。按上表逐项在新上游移除对应 hunk 和声明，运行 `npm run test:player`、`npm run test:unit` 及对应入口。若上游未覆盖，重新对比干净 npm 包生成 LF 统一差异并更新 patch-alphatab.mjs 的输出 SHA-256。移除最后一项后删除补丁和应用步骤。保留按声部分配、同键、力度与练习等产品逻辑。不要复制整个上游项目。
 

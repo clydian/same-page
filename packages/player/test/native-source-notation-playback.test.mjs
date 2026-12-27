@@ -176,3 +176,30 @@ test('a tied vocal attack keeps its scoop and final falloff through the score ro
   assert.ok(bends[0].tick < 480);
   assert.equal(bends.at(-1).tick, 1920);
 });
+
+test('lyrics connect syllables and held vowels, hidden rests keep their time', () => {
+  const words = '<lyric><syllabic>begin</syllabic><text>lu</text></lyric>';
+  const held = '<lyric><syllabic>end</syllabic><text>na</text><extend type="start"/></lyric>';
+  const stop = '<lyric><extend type="stop"/></lyric>';
+  const rest = '<note print-object="no"><rest/><duration>1</duration><type>quarter</type></note>';
+  const xml = scoreXml(`<measure number="1">${attrs.replace('<beats>1', '<beats>4')}${note('C', 4, words)}${note('D', 4, held)}${note('E', 4, stop)}${rest}</measure>`);
+  const control = capture(xml.replace('print-object="no"', '').replaceAll(/<extend [^>]+\/>/g, '').replace('begin', 'single'));
+  for (const layout of [at.LayoutMode.Page, at.LayoutMode.Horizontal]) {
+    const result = capture(xml, layout);
+    assert.match(result.svg, />-<\/text>/);
+    assert.match(result.svg, /<rect [^>]*height="0.75"/);
+    assert.match(control.svg, /\uE4E5/);
+    assert.doesNotMatch(result.svg, /\uE4E5/);
+    assert.deepEqual(result.events, control.events);
+  }
+});
+
+test('fractional forward and backup do not insert a microscopic spacing beat', () => {
+  const header = attrs.replace('<divisions>1', '<divisions>7').replace('<beats>1', '<beats>2');
+  const move = '<backup><duration>7</duration></backup><forward><duration>11</duration><voice>2</voice></forward><backup><duration>4</duration></backup>';
+  const beat = note('D', 4).replace('<duration>1', '<duration>7');
+  const xml = scoreXml(`<measure number="1">${header}${beat}${move}${beat}</measure>`);
+  const result = capture(xml);
+  assert.deepEqual(result.score.tracks[0].staves[0].bars[0].voices[0].beats.map(b => b.displayDuration), [960, 960]);
+  assert.deepEqual(result.events, capture(xml.replace(move, '')).events);
+});
