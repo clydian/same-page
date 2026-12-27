@@ -2,7 +2,25 @@ import { localDatabase } from "../platform/local-database";
 import { withLocalWorkspaceTransaction, type LocalWorkspace } from "../platform/local-workspace";
 import { offlineFileFenceKeys } from "./offline-file-fence";
 import type { OfflinePreparation, OfflinePreparationState } from "./offline-score";
-import { revokeScorePdfDownloads } from "./score-pdf-download";
+import type { ScorePdfProgress } from "./score-pdf-download";
+
+export type Download = {
+  ownerKey: string;
+  controller: AbortController;
+  promise: Promise<ArrayBuffer>;
+  progress: ScorePdfProgress | null;
+  listeners: Set<(progress: ScorePdfProgress) => void>;
+  references: number;
+};
+export const downloads = new Map<string, Download>();
+
+function revokeScorePdfDownloads(userId: string) {
+  for (const [key, download] of downloads) {
+    if (download.ownerKey === `user:${userId}` || download.ownerKey === `experience:user:${userId}`) {
+      download.controller.abort(); downloads.delete(key);
+    }
+  }
+}
 
 export type PreparationTask = {
   controller: AbortController;
