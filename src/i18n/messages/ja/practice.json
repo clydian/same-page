@@ -471,7 +471,8 @@
     "onTime": "正確"
   },
   "mic": {
-    "environment": "SamePage を使うブラウザまたはアプリ",
+    "environment": "ブラウザまたはアプリを選択",
+    "different": "アイコンや位置が異なる場合は、上でお使いのブラウザを選んでください。",
     "other": "その他のブラウザ",
     "home": "ホーム画面（iPhone / iPad）",
     "app": "アドレスバーのないアプリや内蔵ブラウザ",
@@ -654,7 +655,6 @@
     "microphoneUpdated": "権限が変更されました。再試行してください。",
     "microphoneGuide": "マイクの利用を再開する手順を開く",
     "microphoneAccessHint": "ブラウザや端末の設定により、許可を求める画面が表示されずにマイクの使用が制限されることがあります。",
-    "microphoneHomeScreen": "「設定」→「プライバシーとセキュリティ」→「マイク」を開き、SamePage があればオンにします。",
     "microphoneSafariFallback": "使えない場合は、下のリンクを Safari に貼り付けてサイトの権限を個別に確認できます。Safari の許可はホーム画面のアプリには適用されないことがあります。",
     "microphoneReturn": "元の SamePage ウインドウに戻ってもう一度試し、確認が表示されたら「許可」を選びます。",
     "microphoneMore": "見つからない、またはまだ使えない場合",

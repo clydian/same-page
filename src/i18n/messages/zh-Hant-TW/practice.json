@@ -471,7 +471,8 @@
     "onTime": "敲準"
   },
   "mic": {
-    "environment": "使用合譜的瀏覽器或 App",
+    "environment": "選擇瀏覽器或 App",
+    "different": "若圖示或位置不同，請在上方選取目前的瀏覽器。",
     "other": "其他瀏覽器",
     "home": "主畫面版（iPhone / iPad）",
     "app": "沒有網址列的 App 或內建瀏覽器",
@@ -654,7 +655,6 @@
     "microphoneUpdated": "權限已更新，請重試。",
     "microphoneGuide": "開啟麥克風恢復教學",
     "microphoneAccessHint": "瀏覽器或系統可能會限制麥克風存取，有時不會顯示授權提示。",
-    "microphoneHomeScreen": "開啟「設定」→「隱私權與安全性」→「麥克風」。若有合譜，請開啟開關。",
     "microphoneSafariFallback": "仍無法使用？可將下方連結貼到 Safari，另外檢查網站權限。Safari 的授權不一定適用於主畫面版。",
     "microphoneReturn": "回到剛才的合譜視窗再試一次。若出現提示，點「允許」。",
     "microphoneMore": "找不到或仍無法使用？",

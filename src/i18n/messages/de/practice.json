@@ -471,7 +471,8 @@
     "onTime": "Im Takt"
   },
   "mic": {
-    "environment": "Browser oder App für SamePage",
+    "environment": "Browser oder App auswählen",
+    "different": "Wenn das Symbol oder seine Position abweicht, wähle oben deinen Browser.",
     "other": "Anderer Browser",
     "home": "Home-Bildschirm (iPhone / iPad)",
     "app": "App oder Browser ohne Adressleiste",
@@ -654,7 +655,6 @@
     "microphoneUpdated": "Berechtigung geändert. Bitte erneut versuchen.",
     "microphoneGuide": "Anleitung zur Mikrofonfreigabe öffnen",
     "microphoneAccessHint": "Browser- oder Systemeinstellungen können den Mikrofonzugriff blockieren, ohne dass eine Berechtigungsanfrage erscheint.",
-    "microphoneHomeScreen": "Öffne Einstellungen → Datenschutz & Sicherheit → Mikrofon. Aktiviere SamePage, falls es aufgeführt ist.",
     "microphoneSafariFallback": "Immer noch blockiert? Füge den Link unten in Safari ein, um die Website-Berechtigungen separat zu prüfen. Sie gelten möglicherweise nicht für die App auf dem Home-Bildschirm.",
     "microphoneReturn": "Kehre zum ursprünglichen SamePage-Fenster zurück und versuche es erneut. Wähle bei Nachfrage „Erlauben“.",
     "microphoneMore": "Nicht gefunden oder immer noch blockiert?",

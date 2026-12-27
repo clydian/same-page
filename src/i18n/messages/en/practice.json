@@ -471,7 +471,8 @@
     "onTime": "On time"
   },
   "mic": {
-    "environment": "Browser or app you use for SamePage",
+    "environment": "Choose a browser or app",
+    "different": "If the icon or its position differs, select your browser above.",
     "other": "Other browser",
     "home": "Home Screen (iPhone / iPad)",
     "app": "App or browser without an address bar",
@@ -654,7 +655,6 @@
     "microphoneUpdated": "Permission updated. Try again.",
     "microphoneGuide": "Open microphone recovery guide",
     "microphoneAccessHint": "Browser or system settings may block microphone access without showing a permission prompt.",
-    "microphoneHomeScreen": "Open Settings → Privacy & Security → Microphone. Turn on SamePage if listed.",
     "microphoneSafariFallback": "Still blocked? Paste the link below into Safari to check site permissions separately. Safari permissions may not apply to the Home Screen app.",
     "microphoneReturn": "Return to the original SamePage window and try again. Choose Allow if prompted.",
     "microphoneMore": "Can’t find it or still blocked?",

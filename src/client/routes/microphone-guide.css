@@ -27,7 +27,25 @@
   border: 1px solid var(--line);
   border-radius: .5rem;
 }
-.microphone-guide li svg { vertical-align: -.2em; margin-inline-end: .375rem; }
+.microphone-address {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-block-start: .5rem;
+  padding: .5rem .875rem;
+  border-radius: 2rem;
+  background: var(--brand-soft);
+  font-size: .9375rem;
+}
+.microphone-address + small { display: block; margin-block-start: .375rem; font-size: .875rem; color: var(--muted); }
+.microphone-address svg {
+  flex: none;
+  color: var(--brand);
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 50%;
+  margin: .25rem;
+}
 .microphone-guide details { border-block-start: 1px solid var(--line); }
 .microphone-guide details ol { margin-block-start: 0; }
 .microphone-guide ol { padding-inline-start: 1.5rem; }

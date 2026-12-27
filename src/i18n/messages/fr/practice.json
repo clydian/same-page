@@ -471,7 +471,8 @@
     "onTime": "En rythme"
   },
   "mic": {
-    "environment": "Navigateur ou app pour SamePage",
+    "environment": "Choisissez un navigateur ou une app",
+    "different": "Si l’icône ou sa position diffère, sélectionnez votre navigateur ci-dessus.",
     "other": "Autre navigateur",
     "home": "Écran d’accueil (iPhone / iPad)",
     "app": "App ou navigateur sans barre d’adresse",
@@ -654,7 +655,6 @@
     "microphoneUpdated": "Autorisation modifiée. Réessayez.",
     "microphoneGuide": "Ouvrir le guide de réactivation du micro",
     "microphoneAccessHint": "Les réglages du navigateur ou du système peuvent bloquer l’accès au micro sans afficher de demande d’autorisation.",
-    "microphoneHomeScreen": "Ouvrez Réglages → Confidentialité et sécurité → Microphone. Activez SamePage si l’app apparaît.",
     "microphoneSafariFallback": "Toujours bloqué ? Collez le lien ci-dessous dans Safari pour vérifier séparément les autorisations du site. Elles peuvent être différentes dans l’app de l’écran d’accueil.",
     "microphoneReturn": "Revenez à la fenêtre initiale de SamePage et réessayez. Si une demande apparaît, choisissez Autoriser.",
     "microphoneMore": "Introuvable ou toujours bloqué ?",

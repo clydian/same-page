@@ -471,7 +471,8 @@
     "onTime": "정확"
   },
   "mic": {
-    "environment": "SamePage를 사용하는 브라우저 또는 앱",
+    "environment": "브라우저 또는 앱 선택",
+    "different": "아이콘이나 위치가 다르면 위에서 사용 중인 브라우저를 선택하세요.",
     "other": "기타 브라우저",
     "home": "홈 화면(iPhone / iPad)",
     "app": "주소창이 없는 앱 또는 내장 브라우저",
@@ -654,7 +655,6 @@
     "microphoneUpdated": "권한이 변경되었습니다. 다시 시도하세요.",
     "microphoneGuide": "마이크 복구 안내 열기",
     "microphoneAccessHint": "브라우저나 기기 설정에 따라 권한 요청 창이 뜨지 않고 마이크 사용이 제한될 수 있어요.",
-    "microphoneHomeScreen": "설정 → 개인정보 보호 및 보안 → 마이크에서 SamePage가 보이면 켜세요.",
     "microphoneSafariFallback": "여전히 차단되나요? 아래 링크를 Safari에 붙여넣어 사이트 권한을 따로 확인하세요. Safari 권한은 홈 화면 앱에 적용되지 않을 수 있습니다.",
     "microphoneReturn": "원래 SamePage 창으로 돌아가 다시 시도하세요. 메시지가 나타나면 허용을 선택하세요.",
     "microphoneMore": "찾을 수 없거나 여전히 차단되나요?",
