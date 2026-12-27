@@ -120,15 +120,19 @@ export default function InstallPage() {
         <p>{t(error)}</p>
         {error !== "installPage.expired" && <Button className="secondary-button" onPress={() => { setError(""); setAttempt(value => value + 1); }}>{t("installPage.retry")}</Button>}
       </div>}
+      {loginTarget && <>
+        {showGuide && <p className="install-platform-note">{t("installPage.signInAfterSwitch")}</p>}
+        <Link className="primary-button install-native" to={loginHref(loginTarget)} state={{ home: true }}>{entry("authIdentify")}</Link>
+      </>}
       {showGuide && <>
         {android ? <AndroidInstallOption page>{nativeButton}</AndroidInstallOption> : nativeButton ?? <InstallSteps guide={guide} />}
         {external && hasNotes && <p className="install-note">{t("installPage.localNotes")}</p>}
-        {!direct && (external || loginTarget) && <p className="install-note">{needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume")}</p>}
+        {!direct && external && <p className="install-note">{needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume")}</p>}
       </>}
       {complete && !inApp && ready && !error && <InstallCompletion guide={guide} />}
-      {(ready || external || error) && <Link className={inApp || error ? "primary-button install-continue" : "install-skip"}
-        to={loginTarget ? loginHref(loginTarget) : destination ?? drivePath ?? "/"} state={{ home: true }}>
-        {loginTarget ? entry("authIdentify") : t("installPage.skip")}
+      {!loginTarget && (ready || external || error) && <Link className={inApp || error ? "primary-button install-continue" : "install-skip"}
+        to={destination ?? drivePath ?? "/"} state={{ home: true }}>
+        {t("installPage.skip")}
       </Link>}
       {ready && !error && !external && !inApp && (!unknownDesktop || nativeButton || complete) && <p className="install-note">{t("installPage.firstOpen")}</p>}
       {showGuide && (!unknownDesktop || nativeButton) && <details className="install-fallback">
