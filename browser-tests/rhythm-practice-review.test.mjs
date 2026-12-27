@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test, { after, before } from 'node:test';
-import { chromium, devices, expect } from '@playwright/test';
+import { chromium, devices, expect, request } from '@playwright/test';
 import { seedPracticeQuestion, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
@@ -441,9 +441,10 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   assert.equal(result.score, score);
   assert.equal(result.delay, -10);
   const scope = new URLSearchParams({ version: String(result.version), voiceId: result.voiceId });
-  // The fixture can reset the idle connection while we tap. Only retry
-  // ECONNRESET on this read, never the submission or an HTTP error.
-  const board = await context.request.get(`${endpoint}?${scope}`, { maxRetries: 1 });
+  // Read once with the same session but a fresh connection after the exercise.
+  const reader = await request.newContext({ storageState: await context.request.storageState() });
+  t.after(() => reader.dispose());
+  const board = await reader.get(`${endpoint}?${scope}`);
   assert.equal(board.status(), 200);
   assert.equal((await board.json()).results[0].score, score);
 });
