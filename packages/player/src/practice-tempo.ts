@@ -1,3 +1,4 @@
+import { tempoAtTick } from './playback-measures.ts';
 import type { MusicXmlTempoMeasure } from './musicxml-metronome.ts';
 
 type PlaybackBar = {
@@ -12,9 +13,7 @@ export function playbackTempo(bars: readonly PlaybackBar[], tick: number, source
   let bpm = 120, unit = 1;
   for (const bar of bars) {
     if (bar.start > tick) break;
-    for (const change of bar.tempoChanges ?? []) {
-      if (change.tick <= tick) bpm = change.tempo;
-    }
+    if (bar.tempoChanges) bpm = tempoAtTick(bar.tempoChanges, tick, bpm);
     for (const event of source[bar.masterBar.index]?.events ?? []) {
       if (bar.start + Math.round(event.quarter * 960) > tick) break;
       unit = event.unitQuarters ?? 1;
