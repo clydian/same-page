@@ -6,7 +6,8 @@ import { Blob as NodeBlob } from "node:buffer";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { activateVerifiedOfflineScore, findActiveOfflineScore, localDatabase, type OfflineScoreRecord } from "../platform/local-database";
-import { captureOfflineFileFence, activateAuthenticatedLocalOwner, captureLocalWorkspaceSession, resolveLocalWorkspace } from "../platform/local-workspace";
+import { captureOfflineFileFence } from "./preparation-tasks";
+import { activateAuthenticatedLocalOwner, captureLocalWorkspaceSession, resolveLocalWorkspace } from "../platform/local-workspace";
 import { useOfflineScore } from "./use-offline-score";
 import { findVerifiedOfflineScore, sha256Hex, verifyOfflineScore } from "./offline-score-verification";
 

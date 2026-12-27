@@ -1,4 +1,3 @@
-import { offlineFileFenceKeys } from "../offline/offline-file-fence";
 import { readLogoutFence } from "../auth/logout-fence";
 import type { Table } from "dexie";
 
@@ -95,13 +94,6 @@ export async function captureLocalWorkspaceSession(workspace: LocalWorkspace): P
     ...workspace,
     sessionEpoch: (await localDatabase.system.get("local-workspace:epoch"))?.value ?? "",
   }));
-}
-
-export function captureOfflineFileFence(workspace: LocalWorkspace) {
-  return withLocalWorkspaceTransaction(workspace, "r", [], async () => {
-    const rows = await localDatabase.system.bulkGet(offlineFileFenceKeys(workspace));
-    return JSON.stringify(rows.map(row => row?.value ?? ""));
-  });
 }
 
 export async function assertLocalWorkspaceActive(workspace: LocalWorkspace) {

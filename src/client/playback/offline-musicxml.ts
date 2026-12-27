@@ -1,6 +1,7 @@
 import { musicXmlFiles } from '../platform/musicxml-files';
 import { localDatabase } from '../platform/local-database';
-import { captureOfflineFileFence, createLocalWorkspace, captureLocalWorkspaceSession, withLocalWorkspaceTransaction, type LocalWorkspaceOwnerKey } from '../platform/local-workspace';
+import { captureOfflineFileFence } from '../offline/preparation-tasks';
+import { createLocalWorkspace, captureLocalWorkspaceSession, withLocalWorkspaceTransaction, type LocalWorkspaceOwnerKey } from '../platform/local-workspace';
 import { attachmentDirectoryFence, attachmentWorkspace, readAttachmentDirectory, clearAttachmentDirectories } from '../score-library/attachments/attachment-directory';
 import { readLogoutFence } from '../auth/logout-fence';
 import { findVerifiedOfflineScore, sha256Hex } from '../offline/offline-score-verification';

@@ -2,7 +2,8 @@ import { Blob as NodeBlob } from 'node:buffer';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { OfflinePreparation, revokeOfflinePreparationIdentity } from './offline-score';
 import { localDatabase } from '../platform/local-database';
-import { captureOfflineFileFence, activateAuthenticatedLocalOwner, createLocalWorkspace, experienceOwnerKey, resolveLocalWorkspace } from '../platform/local-workspace';
+import { captureOfflineFileFence } from './preparation-tasks';
+import { activateAuthenticatedLocalOwner, createLocalWorkspace, experienceOwnerKey, resolveLocalWorkspace } from '../platform/local-workspace';
 import { clearLocalFiles } from './local-files';
 import { sha256Hex, findVerifiedOfflineScore } from './offline-score-verification';
 

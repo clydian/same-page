@@ -15,7 +15,8 @@ import { restoreOfflineAnnotationSnapshot } from "../annotations/annotation-stat
 import { syncReader, subscribeReaderSync, ReaderSyncError } from "./sync-reader";
 import type { ReaderSyncResponse } from "../../shared/reader-sync";
 import { type OfflineScoreRecord } from "../platform/local-database";
-import { captureOfflineFileFence, assertLocalWorkspaceActive, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
+import { captureOfflineFileFence } from "../offline/preparation-tasks";
+import { assertLocalWorkspaceActive, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
 import { readOfflineFileBytes, findVerifiedOfflineScore } from "../offline/offline-score-verification";
 import { markLoadingJourneyMilestone } from "../performance/loading-performance";
 import { acquireReaderDocument, confirmReaderDocumentVersion, invalidateReaderDocument, ReaderDocumentVersionMismatchError, type ReaderDocumentLease } from "./reader-document-cache";

@@ -1,3 +1,6 @@
+import { localDatabase } from "../platform/local-database";
+import { withLocalWorkspaceTransaction, type LocalWorkspace } from "../platform/local-workspace";
+import { offlineFileFenceKeys } from "./offline-file-fence";
 import type { OfflinePreparation, OfflinePreparationState } from "./offline-score";
 import { revokeScorePdfDownloads } from "./score-pdf-download";
 
@@ -24,4 +27,11 @@ export function revokeOfflinePreparationIdentity(userId: string) {
   const ownerKey = `user:${userId}`;
   identityGenerations.set(ownerKey, identityGeneration(ownerKey) + 1);
   for (const task of preparations.values()) if (task.ownerKey === ownerKey) task.controller.abort();
+}
+
+export function captureOfflineFileFence(workspace: LocalWorkspace) {
+  return withLocalWorkspaceTransaction(workspace, "r", [], async () => {
+    const rows = await localDatabase.system.bulkGet(offlineFileFenceKeys(workspace));
+    return JSON.stringify(rows.map(row => row?.value ?? ""));
+  });
 }

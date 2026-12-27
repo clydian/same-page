@@ -3,7 +3,8 @@ import { publishedQuestionSchema, SIGHT_SINGING_SCORE_MAX_BYTES, type PracticeQu
 import { readAvailableOfflineSession } from '../auth/offline-session';
 import { readOfflineFileBytes, sha256Hex } from '../offline/offline-score-verification';
 import { ACTIVE_LOCAL_OWNER_KEY, localDatabase, type SystemRecord } from '../platform/local-database';
-import { captureOfflineFileFence, authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from '../platform/local-workspace';
+import { captureOfflineFileFence } from '../offline/preparation-tasks';
+import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from '../platform/local-workspace';
 import { publishedQuestionFilePrefix, publishedQuestionFiles, publishedQuestionStorageId } from '../platform/published-question-files';
 
 export type PublishedQuestionScope = { userId: string; choirId: string; sessionId: string };
