@@ -2,14 +2,8 @@ import { isPublishedQuestionStorageId, publishedQuestionFiles, publishedQuestion
 import { musicXmlFiles } from "../platform/musicxml-files";
 import { deleteMaterialFiles, readMaterialCatalog, storedMaterialFiles } from "../platform/material-files";
 import { localDatabase, guestOwnerSystemKey, type OfflineScoreFile } from "../platform/local-database";
-import { assertLocalWorkspaceActive, authenticatedLocalOwnerKey, currentLocalOwnerKey, experienceOwnerKey, type LocalWorkspace, type LocalWorkspaceOwnerKey } from "../platform/local-workspace";
-import { offlineFileFenceKeys } from "./offline-file-fence";
-export async function captureOfflineFileFence(workspace: LocalWorkspace) {
-  return localDatabase.transaction("r", localDatabase.system, async () => {
-    await assertLocalWorkspaceActive(workspace);
-    return JSON.stringify((await localDatabase.system.bulkGet(offlineFileFenceKeys(workspace))).map(row => row?.value ?? ""));
-  });
-}
+import { authenticatedLocalOwnerKey, currentLocalOwnerKey, experienceOwnerKey, type LocalWorkspaceOwnerKey } from "../platform/local-workspace";
+
 export type LocalFileScope = { ownerKey: LocalWorkspaceOwnerKey; choirId?: string; scoreId?: string };
 function pdfFiles(scope: LocalFileScope) {
   const { ownerKey, choirId, scoreId } = scope;

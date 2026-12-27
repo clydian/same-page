@@ -2,7 +2,7 @@ import { Blob as NodeBlob } from 'node:buffer';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { OfflinePreparation, revokeOfflinePreparationIdentity } from './offline-score';
 import { localDatabase } from '../platform/local-database';
-import { activateAuthenticatedLocalOwner, createLocalWorkspace, experienceOwnerKey, resolveLocalWorkspace } from '../platform/local-workspace';
+import { captureOfflineFileFence, activateAuthenticatedLocalOwner, createLocalWorkspace, experienceOwnerKey, resolveLocalWorkspace } from '../platform/local-workspace';
 import { clearLocalFiles } from './local-files';
 import { sha256Hex, findVerifiedOfflineScore } from './offline-score-verification';
 
@@ -86,7 +86,6 @@ it('only cancels when the final automatic requester leaves; an old completion ca
 });
 
 it('fences a pending explicit download on file cleanup, but a new explicit request can prepare again', async () => {
-  const { clearLocalFiles } = await import('./local-files');
   const f = await fixture();
   const client = f.client();
   const old = client.prepare('explicit');
@@ -102,7 +101,6 @@ it('fences a pending explicit download on file cleanup, but a new explicit reque
 });
 
 it('does not cancel preparations outside the cleaned score', async () => {
-  const { clearLocalFiles } = await import('./local-files');
   const f = await fixture();
   const pending = f.client().prepare('explicit');
   await vi.waitFor(() => expect(f.downloads()).toBe(1));
@@ -151,7 +149,6 @@ it('never observes another version or score as the requested copy', async () => 
 });
 
 it('another score waiting to capture its fence cannot retain an unowned automatic task', async () => {
-  const { captureOfflineFileFence } = await import('./local-files');
   const f = await fixture();
   const reader = f.client();
   const pending = reader.prepare('automatic');
@@ -195,7 +192,6 @@ it('an explicit download survives the displayed PDF byte provider becoming unava
 });
 
 it('cleanup also fences an explicit request still waiting for its initial context', async () => {
-  const { captureOfflineFileFence, clearLocalFiles } = await import('./local-files');
   const f = await fixture();
   const initialFence = await captureOfflineFileFence(f.workspace);
   let release!: (value: string) => void;
@@ -211,7 +207,6 @@ it('cleanup also fences an explicit request still waiting for its initial contex
 });
 
 it('prepares a cleaned healthy score when rewriting another score file would fail, with no queued drafts', async () => {
-  const { clearLocalFiles } = await import('./local-files');
   const f = await fixture();
   const first = f.client().prepare('explicit');
   await vi.waitFor(() => expect(f.downloads()).toBe(1));

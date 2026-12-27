@@ -3,14 +3,13 @@ import { untilAborted } from "../platform/abortable";
 import { readLogoutFence } from "../auth/logout-fence";
 import Dexie, { liveQuery } from "dexie";
 import type { OfflineScoreRecord } from "../platform/local-database";
-import { captureOfflineFileFence } from "./local-files";
 import { preparations, identityGeneration, type PreparationTask } from "./preparation-tasks";
 import { acquireScorePdf } from "./score-pdf-download";
 import type { ScoreSummary } from "../../shared/scores";
 import { captureOfflineAnnotationSnapshot, ensureOfflineAppShell } from "../annotations/offline-snapshot";
 import { syncAnnotations } from "../annotations/sync";
 import { activateVerifiedOfflineScore, findActiveOfflineFile, findActiveOfflineScore, localDatabase } from "../platform/local-database";
-import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, localWorkspaceRecordKey, type LocalWorkspace } from "../platform/local-workspace";
+import { captureOfflineFileFence, assertLocalWorkspaceActive, captureLocalWorkspaceSession, localWorkspaceRecordKey, type LocalWorkspace } from "../platform/local-workspace";
 
 import { findVerifiedOfflineScore, withOfflineVerificationSlot, sha256Hex, hasCompleteOfflineSnapshot } from "./offline-score-verification";
 
