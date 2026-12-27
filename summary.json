@@ -1,0 +1,65 @@
+[
+  {
+    "sample": "slide",
+    "attacks": 1,
+    "barVisits": 1,
+    "pcmSha256": [
+      "5f559407d26eddfa33e2d3e15cf12484a53e5ce4891cddf9e5c6f4cebf2593bf",
+      "b4745ff1e4aa18bef5099f381ef82cac41bbd393b601febc464568259eab4853"
+    ]
+  },
+  {
+    "sample": "repeat",
+    "attacks": 133,
+    "barVisits": 17,
+    "pcmSha256": [
+      "19f912e40e64865162e3fc72f97de5592f4048e6bd53d39f3669763391226624",
+      "19f912e40e64865162e3fc72f97de5592f4048e6bd53d39f3669763391226624"
+    ]
+  },
+  {
+    "sample": "piano",
+    "attacks": 8,
+    "barVisits": 4,
+    "pcmSha256": [
+      "9c8acabfd388dd6303bbcde6f213dff33f937995a34ae8d2987331fb53632ad9",
+      "9c8acabfd388dd6303bbcde6f213dff33f937995a34ae8d2987331fb53632ad9"
+    ]
+  },
+  {
+    "sample": "trill",
+    "attacks": 3,
+    "barVisits": 1,
+    "pcmSha256": [
+      "4cb0fb8fab36a433e7005de87e23dccbb45a86893f6a8b6ac70e73874fcc5080",
+      "4cb0fb8fab36a433e7005de87e23dccbb45a86893f6a8b6ac70e73874fcc5080"
+    ]
+  },
+  {
+    "sample": "key",
+    "attacks": 1,
+    "barVisits": 1,
+    "pcmSha256": [
+      "877f1992eadda3fc6c4d1eddf14acbdf16f3f13c4ebf9ecd71ad093629ce2a9e",
+      "877f1992eadda3fc6c4d1eddf14acbdf16f3f13c4ebf9ecd71ad093629ce2a9e"
+    ]
+  },
+  {
+    "sample": "satb",
+    "attacks": 8,
+    "barVisits": 2,
+    "pcmSha256": [
+      "09764673a701421f9bba924f13705de8d572b5bc1a0d36422eacf33c5a13eb3a",
+      "09764673a701421f9bba924f13705de8d572b5bc1a0d36422eacf33c5a13eb3a"
+    ]
+  },
+  {
+    "sample": "flat",
+    "attacks": 5,
+    "barVisits": 1,
+    "pcmSha256": [
+      "65c60644c2b9657ebcd5f64bdc2444de89d7ca38e3e3c9c7d365a6c025db4489",
+      "65c60644c2b9657ebcd5f64bdc2444de89d7ca38e3e3c9c7d365a6c025db4489"
+    ]
+  }
+]
