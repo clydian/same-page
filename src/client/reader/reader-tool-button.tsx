@@ -4,15 +4,13 @@ import { Button, Tooltip, TooltipTrigger, TooltipContext, TooltipTriggerStateCon
 type ReaderToolButtonProps = ComponentProps<typeof Button> & {
   "aria-label": string;
   hint?: string;
-  belowPageCounter?: boolean;
   placement?: "bottom" | "left" | "right" | "top";
 };
 
-export function ReaderToolButton({ placement = "bottom", belowPageCounter, hint, ...props }: ReaderToolButtonProps) {
-  // A straight path down from More avoids crossing Layers. Clear the page counter below them.
+export function ReaderToolButton({ placement = "bottom", hint, ...props }: ReaderToolButtonProps) {
   return <TooltipTrigger delay={400}>
     <Button {...props} />
-    <ReaderTooltip placement={placement} offset={belowPageCounter ? 72 : 8}>
+    <ReaderTooltip placement={placement} offset={8}>
       {hint ?? props["aria-label"]}
     </ReaderTooltip>
   </TooltipTrigger>;

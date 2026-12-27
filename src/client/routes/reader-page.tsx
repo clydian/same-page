@@ -572,7 +572,6 @@ function ReaderPageContent() {
             <div className="reader-chrome__actions">
               {editing && <div className="reader-settings-slot" ref={setSettingsSlot} />}
               <ReaderToolButton
-                belowPageCounter={!editing}
                 aria-describedby={editAvailability === "ready" ? undefined : "reader-edit-status"}
                 aria-label={editing ? t("finishEditing") : t("edit")}
                 aria-description={editing ? t("resumeReadingHint") : t("startEditingHint")}
@@ -588,7 +587,6 @@ function ReaderPageContent() {
                 {editing ? <Check aria-hidden="true" size={24} strokeWidth={2.4} /> : <Pencil aria-hidden="true" size={21} />}
               </ReaderToolButton>
               {!editing && <ReaderToolButton
-                belowPageCounter
                 ref={layersTrigger}
                 aria-label={t("noteLayers")}
                 aria-expanded={readerPanel === "layers"}
@@ -598,7 +596,6 @@ function ReaderPageContent() {
                 <Layers aria-hidden="true" size={21} />
               </ReaderToolButton>}
               {!editing && <ReaderToolButton
-                belowPageCounter
                 ref={moreTrigger}
                 aria-label={t("more")}
                 aria-expanded={moreOpen}
