@@ -24,7 +24,7 @@ import { MaterialEditor, MaterialScorePicker, type MaterialKind, type MaterialWr
 import { MaterialFileDialog } from "./material-file-dialog";
 import { materialCategory } from "./material-file-format";
 import { materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
-import { applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, renameMaterialAncestor } from "./materials-cache";
+import { appendScoreReceipts, applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, renameMaterialAncestor } from "./materials-cache";
 import { sortMaterials, type MaterialsSortPreference } from "./materials-view-state";
 import "./materials.css";
 
@@ -212,7 +212,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     return { entry, created };
   }
 
-  async function mutate(...writes: MaterialWrite[]) {
+  async function mutate({ suffix, method, body, entryId, scoreIds, onSaved }: MaterialWrite) {
     const addingScores = task?.action === "add" && task.kind === "score";
     if (operation.current || !writable || (addingScores && !canAdd)) return;
     const controller = operation.current = new AbortController();
@@ -221,45 +221,56 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     setIssue(null);
     try {
       const active = captureNavigationIdentity();
-      // Sequential creates preserve the selection order in the folder and PDF export.
-      for (const { suffix, method, body, entryId, onSaved } of writes) {
-        if (controller.signal.aborted || !active()) return;
-        const persist = entryId && captureMaterialReceipt(userId, choirId, controller.signal).catch(() => null);
-        const path = entryId ? suffix + (suffix.includes("?") ? "&" : "?") + "receipt=entry" : suffix;
-        const response = await requestMaterial(base + path, {
-          method, body, signal: controller.signal,
-          headers: { "X-Same-Page-Owner-User-Id": userId, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
-        });
-        // Legacy Workers return 204 or just an id. A missing receipt never
-        // turns an accepted write into a retry or invents a local revision.
-        const receipt = entryId && response.status !== 204 ? await response.json().catch(() => null) : null;
-        if (controller.signal.aborted) return;
-        if (!active()) {
-          setTask(null);
-          setAttempt(value => value + 1);
-          return;
-        }
-        // A read issued before this write can no longer replace the directory.
-        reading.current?.abort();
-        if (entryId && receipt?.entry) {
-          const confirmed = confirmEntry(entryId, receipt.entry);
-          if (confirmed && persist) void persist.then(save => save?.(confirmed.entry, confirmed.created));
-        }
-        if (method === "DELETE" && task?.action === "remove") {
-          const entry = task.entry;
-          if (entry.kind === "folder") for (const [id, saved] of directories) {
-            if (id === entry.id || saved.ancestors.some(folder => folder.id === entry.id)) directories.delete(id);
-          }
-          const current = directories.get(folderId);
-          if (current) {
-            const next = { ...current, items: current.items.filter(item => item.id !== entry.id) };
-            directories.set(folderId, next);
-            setDirectory(next);
-          }
-          await forgetRemovedMaterial(userId, choirId, entry, controller.signal).catch(() => {});
-        }
-        onSaved?.();
+      const persist = (entryId || scoreIds) && captureMaterialReceipt(userId, choirId, controller.signal).catch(() => null);
+      const path = entryId ? suffix + (suffix.includes("?") ? "&" : "?") + "receipt=entry" : suffix;
+      const response = await requestMaterial(base + path, {
+        method, body, signal: controller.signal,
+        headers: { "X-Same-Page-Owner-User-Id": userId, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
+      });
+      // Legacy Workers return 204 or just an id. A missing receipt never
+      // turns an accepted write into a retry or invents a local revision.
+      const receipt = (entryId || scoreIds) && response.status !== 204 ? await response.json().catch(() => null) : null;
+      if (controller.signal.aborted) return;
+      if (!active()) {
+        setTask(null);
+        setAttempt(value => value + 1);
+        return;
       }
+      // A read issued before this write can no longer replace the directory.
+      reading.current?.abort();
+      if (scoreIds) {
+        const entries = materialEntrySchema.array().parse(receipt?.entries);
+        const requested = new Set(scoreIds);
+        if (entries.some(entry => entry.kind !== "score" || entry.parentId !== (folderId ?? null) ||
+          !entry.scoreId || !requested.has(entry.scoreId))) throw new Error("invalid_score_receipt");
+        const current = directories.get(folderId);
+        if (current) {
+          const next = appendScoreReceipts(current, entries);
+          directories.set(folderId, next);
+          setDirectory(next);
+        }
+        if (persist) void persist.then(save => save?.(entries, true));
+        if (new Set(entries.map(entry => entry.scoreId)).size !== requested.size) {
+          throw new MaterialRequestError(409, "material_scores_incomplete");
+        }
+      } else if (entryId && receipt?.entry) {
+        const confirmed = confirmEntry(entryId, receipt.entry);
+        if (confirmed && persist) void persist.then(save => save?.(confirmed.entry, confirmed.created));
+      }
+      if (method === "DELETE" && task?.action === "remove") {
+        const entry = task.entry;
+        if (entry.kind === "folder") for (const [id, saved] of directories) {
+          if (id === entry.id || saved.ancestors.some(folder => folder.id === entry.id)) directories.delete(id);
+        }
+        const current = directories.get(folderId);
+        if (current) {
+          const next = { ...current, items: current.items.filter(item => item.id !== entry.id) };
+          directories.set(folderId, next);
+          setDirectory(next);
+        }
+        await forgetRemovedMaterial(userId, choirId, entry, controller.signal).catch(() => {});
+      }
+      onSaved?.();
       setTask(null);
       setAttempt(value => value + 1);
     } catch (error) {
@@ -393,7 +404,8 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     </LibraryTaskDialog>}
     {task?.action === "add" && task.kind === "score" && <MaterialScorePicker scores={scores} items={items}
       folderId={folderId} busy={busy} writable={canAdd && available && !!directory}
-      error={errors?.status === 403 ? t("apiCurrentlyThereNoOperation") : message} onSave={mutate} onClose={() => show(null)} />}
+      error={errors?.status === 403 ? t("apiCurrentlyThereNoOperation") :
+        errors?.code === "material_scores_incomplete" ? t("materials.incompleteScores") : message} onSave={mutate} onClose={() => show(null)} />}
     {task?.action === "add" && task.kind !== "score" && <MaterialEditor kind={task.kind} folderId={folderId} busy={busy}
       writable={canAdd} error={message} onSave={mutate} onClose={() => show(null)} />}
     {task?.action === "edit" && <MaterialEditor kind={task.entry.kind} edit={task.entry} folderId={folderId}
