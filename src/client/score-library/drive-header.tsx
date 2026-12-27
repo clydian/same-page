@@ -38,11 +38,7 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
     <div className="drive-library-controls">
       {sortControl ?? <ScoreSortControl view={{ sort: "name" }} disabled onSort={() => {}} onDirection={() => {}} />}
       <Form className="library-search drive-search" role="search" onSubmit={event => event.preventDefault()}>
-        <TextField isDisabled={loading} value={search} aria-label={searchLabel} onChange={value => {
-          // Only an explicit edit starts a new list. Returning from a file restores its position.
-          document.documentElement.scrollTop = 0;
-          onSearch(value);
-        }}>
+        <TextField isDisabled={loading} value={search} onChange={onSearch} aria-label={searchLabel}>
           <Input type="search" placeholder={searchLabel} />
         </TextField>
       </Form>
