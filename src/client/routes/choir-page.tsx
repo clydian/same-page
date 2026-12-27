@@ -29,7 +29,7 @@ import { FileMusic, FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "luci
 import { FileRowMenu } from "../score-library/file-row-menu";
 import { ScorePlaybackIcon } from "../playback/score-playback";
 import { ScorePlaybackPicker } from "../playback/score-playback-picker";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   Button,
   Form,
@@ -66,7 +66,7 @@ import { DrivePage } from "../score-library/drive-page";
 import { DriveHeader } from "../score-library/drive-header";
 import { MaterialsSortControl, ScoreSortControl } from "../score-library/library-sort-control";
 import { UploadFab } from "../score-library/upload-fab";
-import type { LibrarySort, LibrarySortDirection } from "../score-library/library-view-state";
+import type { LibrarySortDirection } from "../score-library/library-view-state";
 import { PullToRefresh } from "../score-library/pull-to-refresh";
 import { OfflineScoreControl } from "../score-library/offline-score-control";
 import { MaterialsView } from "../materials/materials-page";
@@ -204,19 +204,16 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     if (change) attachments.confirm(change.previous, change.score, update.attachment);
     void refreshAfterMutation();
   };
-  const updateSearch = (value: string) => {
+  const scrollFrame = useRef(0);
+  useLayoutEffect(() => () => cancelAnimationFrame(scrollFrame.current), [location.key]);
+  // Reset only for explicit list changes, after touch selection has focused the sort radio.
+  const fromTop = <T,>(change: (value: T) => void) => (value: T) => {
     setAttachmentReveal(undefined);
-    library.setSearch(value);
+    change(value);
+    cancelAnimationFrame(scrollFrame.current);
+    scrollFrame.current = requestAnimationFrame(() => { document.documentElement.scrollTop = 0; });
   };
-  const updateSort = (value: LibrarySort) => {
-    setAttachmentReveal(undefined);
-    library.setSort(value);
-  };
-
-  const updateDirection = (value: LibrarySortDirection) => {
-    setAttachmentReveal(undefined);
-    library.setSortDirection(value);
-  };
+  const updateSearch = fromTop(library.setSearch);
 
   const updateMaterialsPreference = (preference: MaterialsSortPreference) => {
     setMaterialSort(preference);
@@ -324,11 +321,11 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const writable = Boolean(member && online && identity.authenticatedUserId && opened?.isMember && !opened.local);
   const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
     showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
-    section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? setMaterialSearch : updateSearch}
+    section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? fromTop<string>(setMaterialSearch) : updateSearch}
     sortControl={materials
       ? <MaterialsSortControl view={materialSort} disabled={loading || !member || editingMaterialOrder}
-          onSort={updateMaterialsSort} onDirection={updateMaterialsDirection} />
-      : <ScoreSortControl view={snapshot.view} disabled={loading} onSort={updateSort} onDirection={updateDirection} />} />;
+          onSort={fromTop(updateMaterialsSort)} onDirection={fromTop(updateMaterialsDirection)} />
+      : <ScoreSortControl view={snapshot.view} disabled={loading} onSort={fromTop(library.setSort)} onDirection={fromTop(library.setSortDirection)} />} />;
   const connectionHelp = <div className="drive-connection-help">
     <IdentityNotice identity={identity} showConnectionIssue />
     {!materials && searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}

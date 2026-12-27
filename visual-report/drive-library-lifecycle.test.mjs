@@ -62,7 +62,10 @@ test(`webkit: cached return restores once and background refresh preserves the c
   await page.goto(`${server.origin}/choirs/visual-choir`);
   await expect(page.locator(".file-row")).toHaveCount(60);
   await expect(library).toHaveAttribute("aria-busy", "false");
+  // All 60 rows still match. A shorter document must not mask a stale offset.
+  await page.evaluate(() => window.scrollTo(0, 900));
   await page.getByRole("searchbox", { name: /搜索.*中的乐谱/ }).fill("秋日");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   const score = page.locator('a.file-row__open[href$="/scores/visual-score"]');
   await score.scrollIntoViewIfNeeded();
   // Browser focus/actionability scrolling may move the viewport before click.
@@ -102,8 +105,9 @@ test(`webkit: cached return restores once and background refresh preserves the c
     window.dispatchEvent(new Event("focus"));
   });
   await expect.poll(() => requests).toBe(before + 1);
-  await page.getByRole("searchbox", { name: /搜索.*中的乐谱/ }).fill("040");
   await chooseLibrarySort(page, "updated");
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await page.getByRole("searchbox", { name: /搜索.*中的乐谱/ }).fill("040");
   unavailable = true;
   release(); waiting = null;
   await expect(library).toHaveAttribute("aria-busy", "false");
