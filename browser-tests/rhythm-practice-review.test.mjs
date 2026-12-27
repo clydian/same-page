@@ -441,7 +441,9 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
   assert.equal(result.score, score);
   assert.equal(result.delay, -10);
   const scope = new URLSearchParams({ version: String(result.version), voiceId: result.voiceId });
-  const board = await context.request.get(`${origin}/api/choirs/${choirId}/rhythm/questions/${questionId}/results?${scope}`);
+  // The fixture can reset the idle connection while we tap. Only retry
+  // ECONNRESET on this read, never the submission or an HTTP error.
+  const board = await context.request.get(`${endpoint}?${scope}`, { maxRetries: 1 });
   assert.equal(board.status(), 200);
   assert.equal((await board.json()).results[0].score, score);
 });
