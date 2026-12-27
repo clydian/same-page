@@ -1,14 +1,14 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "react-aria-components";
 import { useMessages } from "../../i18n";
-import { MAX_MATERIAL_FILE_BYTES, materialCreateSchema, materialNameSchema, materialUpdateSchema, type MaterialEntry } from "../../shared/drive-materials";
+import { MAX_MATERIAL_FILE_BYTES, MAX_MATERIAL_ITEMS, materialCreateSchema, materialNameSchema, materialUpdateSchema, type MaterialEntry } from "../../shared/drive-materials";
 import { scoreFileNameKey, type ScoreSummary } from "../../shared/scores";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 
 export type MaterialKind = MaterialEntry["kind"];
 
-export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; entryId?: string; onSaved?(): void };
+export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; entryId?: string; scoreIds?: string[]; onSaved?(): void };
 
 type Props = {
   kind: MaterialKind;
@@ -19,7 +19,7 @@ type Props = {
   error: string | null;
   onReload?(): Promise<MaterialEntry | undefined>;
   onClose(): void;
-  onSave(...writes: MaterialWrite[]): Promise<void>;
+  onSave(write: MaterialWrite): Promise<void>;
 };
 
 export function MaterialEditor({ kind, edit, folderId, busy, writable, error, onSave, onClose, onReload }: Props) {
@@ -115,24 +115,29 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
   const list = useRef<HTMLDivElement>(null);
   // Keep the same request ID across retries, even if the response was lost.
   const [selected, setSelected] = useState(new Map<string, string>());
-  const [accepted, setAccepted] = useState(new Set<string>());
   const existing = new Set(items.filter(item => item.kind === "score").map(item => item.scoreId));
   const available = new Map(scores.map(score => [score.id, score]));
-  const pending = [...selected].filter(([id]) => available.has(id) && !existing.has(id) && !accepted.has(id));
+  const pending = [...selected].filter(([id]) => available.has(id) && !existing.has(id));
   const query = scoreFileNameKey(search.trim());
   const reviewing = review && pending.length > 0;
   const matches = reviewing ? pending.map(([id]) => available.get(id)!) : scores.filter(score => scoreFileNameKey(score.fileName).includes(query))
     .sort((a, b) => a.fileName.localeCompare(b.fileName));
 
+  // A refresh after a lost response can confirm the entire selection.
+  const recovered = !!error && selected.size > 0 && [...selected.keys()].every(id => existing.has(id));
+  useEffect(() => {
+    if (recovered && !busy) onClose();
+  }, [recovered, busy, onClose]);
+
+  const remaining = MAX_MATERIAL_ITEMS - items.length;
+  const overLimit = pending.length > remaining;
   function add() {
-    if (!writable || busy || !pending.length) return;
-    setReview(false);
-    setSearch("");
-    void onSave(...pending.map(([scoreId, id]) => ({
-      suffix: "?skipExisting=1", method: "POST", entryId: id,
-      body: JSON.stringify({ id, parentId: folderId ?? null, kind: "score", scoreId }),
-      onSaved: () => setAccepted(previous => new Set(previous).add(scoreId)),
-    })));
+    if (!writable || busy || !pending.length || overLimit) return;
+    const references = pending.map(([scoreId, id]) => ({ scoreId, id }));
+    void onSave({
+      suffix: "/scores", method: "POST", scoreIds: references.map(row => row.scoreId),
+      body: JSON.stringify({ parentId: folderId ?? null, references }),
+    });
   }
 
   return <LibraryTaskDialog size="tall" title={t("materials.add.score")} busy={busy} onClose={onClose}>
@@ -147,7 +152,7 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
         value={search} onChange={event => setSearch(event.target.value)} disabled={busy} />}
       <div key={reviewing ? "review" : "all"} ref={list} className="material-score-list" role="group" aria-label={t("materials.selectScore")}>
         {matches.map((score, index) => {
-          const added = existing.has(score.id) || accepted.has(score.id);
+          const added = existing.has(score.id);
           return <label key={score.id}>
             <input type="checkbox" disabled={busy || added || !writable} checked={added || selected.has(score.id)}
               onChange={event => {
@@ -169,11 +174,12 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
         })}
         {!matches.length && <p role="status">{scores.length ? t("scoreSearchNoMatch", { search }) : t("materials.noScores")}</p>}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {overLimit ? <p role="alert">{t("materials.scoreLimit", { count: remaining })}</p>
+        : error && pending.length > 0 && <p role="alert">{error}</p>}
       <div className="material-actions">
         <Button className="secondary-button" onPress={onClose} isDisabled={busy}>{t("cancel")}</Button>
-        <Button className="primary-button" onPress={add} isDisabled={busy || !writable || !pending.length}>
-          {busy ? t("materials.saving") : t("materials.addScores", { count: pending.length })}
+        <Button className="primary-button" onPress={add} aria-live="polite" isDisabled={busy || !writable || !pending.length || overLimit}>
+          {t(busy ? "materials.addingScores" : "materials.addScores", { count: pending.length })}
         </Button>
       </div>
     </div>

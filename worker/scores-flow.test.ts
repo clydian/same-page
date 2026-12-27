@@ -202,6 +202,25 @@ describe("PDF file library and delivery", () => {
     expect((await add(score.id, crypto.randomUUID())).status).toBe(409);
   });
 
+  it("appends available scores in one ordered batch and replays without duplicating references", async () => {
+    const { adminCookie, choirId } = await createAdminChoir();
+    const a = await upload(choirId, adminCookie, "A.pdf", createMinimalPdf(200, 200));
+    const b = await upload(choirId, adminCookie, "B.pdf", createMinimalPdf(200, 210));
+    const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
+    const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner!, "content-type": "application/json" };
+    const path = `/api/choirs/${choirId}/materials`;
+    const add = (scoreIds: string[]) => callWorker(path + "/scores", {
+      method: "POST", headers, body: JSON.stringify({ parentId: null,
+        references: scoreIds.map(scoreId => ({ id: crypto.randomUUID(), scoreId })) }),
+    });
+    const first = await add([b.id, crypto.randomUUID(), a.id]);
+    expect(first.status).toBe(200);
+    const { entries } = await first.json() as { entries: { scoreId: string }[] };
+    expect(entries.map(entry => entry.scoreId)).toEqual([b.id, a.id]);
+    expect(await (await add([a.id, b.id])).json()).toEqual({ entries });
+    expect(await (await callWorker(path, { headers })).json()).toEqual({ ancestors: [], items: entries });
+  });
+
   it("lists material roots and nested folders and distinguishes invalid from missing folders", async () => {
     const { adminCookie, choirId } = await createAdminChoir();
     const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");

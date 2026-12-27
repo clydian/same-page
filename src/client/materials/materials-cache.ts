@@ -94,6 +94,14 @@ export function applyMaterialReceipt(directory: MaterialDirectory, entry: Materi
   return { ...directory, items: directory.items.map(item => item.id === entry.id ? entry : item) };
 }
 
+// Score references are append-only here. Preserve existing rows and their order on replay.
+export function appendScoreReceipts(directory: MaterialDirectory, entries: MaterialEntry[]) {
+  const parentId = directory.ancestors.at(-1)?.id ?? null;
+  const ids = new Set(directory.items.map(item => item.id));
+  const added = entries.filter(entry => entry.parentId === parentId && !ids.has(entry.id));
+  return added.length ? { ...directory, items: [...directory.items, ...added] } : directory;
+}
+
 export function renameMaterialAncestor(directory: MaterialDirectory, folder: MaterialEntry) {
   if (!directory.ancestors.some(item => item.id === folder.id && item.name !== folder.name)) return directory;
   const ancestors = directory.ancestors.map(item => item.id === folder.id ? { ...item, name: folder.name } : item);
@@ -104,11 +112,13 @@ export function renameMaterialAncestor(directory: MaterialDirectory, folder: Mat
 // cached row, so neither a late receipt nor a partial list replaces newer data.
 export async function captureMaterialReceipt(userId: string, choirId: string, signal: AbortSignal) {
   const cache = await captureAccess(userId, choirId, signal);
-  return (entry: MaterialEntry, created: boolean) => cache.save(async () => {
+  return (receipt: MaterialEntry | MaterialEntry[], created: boolean) => cache.save(async () => {
+    const entry = Array.isArray(receipt) ? receipt[0] : receipt;
+    if (!entry) return;
     const key = materialDirectoryKey(cache.owner, choirId, entry.parentId);
     const directory = parseDirectory((await localDatabase.system.get(key))?.value);
     if (!directory) return;
-    const next = applyMaterialReceipt(directory, entry, created);
+    const next = Array.isArray(receipt) ? appendScoreReceipts(directory, receipt) : applyMaterialReceipt(directory, entry, created);
     if (next === directory) return;
     if (!created && entry.kind === "file") await deleteMaterialFilesById(cache.owner, choirId, new Set([entry.id]));
     await localDatabase.system.put({ key, value: JSON.stringify(next) });

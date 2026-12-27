@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import {
-  MAX_MATERIAL_ITEMS, materialCreateSchema, materialOrderSchema, materialUpdateSchema, materialUploadSchema,
+  MAX_MATERIAL_ITEMS, materialCreateSchema, materialOrderSchema, materialScoresSchema, materialUpdateSchema, materialUploadSchema,
   type MaterialEntry,
 } from "../../src/shared/drive-materials";
 import { AuthorizationError } from "../auth/authorization";
@@ -107,6 +107,40 @@ materialsRoutes.post(root, async context => {
   )`).bind(choirId, value.id, value.parentId, value.kind, writer.id, scoreId, Number(skipExisting)).first<{ id: string | null }>();
   if (!existing) return context.json({ error: "not_found" }, 404);
   return existing.id ? context.json({ id: existing.id }) : context.json({ error: "material_conflict" }, 409);
+});
+
+materialsRoutes.post(`${root}/scores`, async context => {
+  const choirId = context.req.param("choirId");
+  const writer = await member(context, choirId, "uploadFiles");
+  const limited = await limitDriveMutation(context, writer.userId, "materials-create", 90);
+  if (limited) return limited;
+  const data = materialScoresSchema.safeParse(await context.req.json().catch(() => null));
+  if (!data.success) return context.json({ error: "invalid_material" }, 400);
+  const { parentId, references } = data.data;
+  const db = context.env.DB;
+  // Append in selection order. Pending uploads also reserve space in the folder.
+  // Read back in the same transaction, including references from a lost response.
+  const [, confirmed] = await db.batch([
+    db.prepare(`WITH siblings AS MATERIALIZED (
+      SELECT position, score_id FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?2
+    )
+    INSERT INTO drive_materials (choir_id, id, parent_id, kind, name, position, score_id, updated_at)
+    SELECT ?1, r.value->>'id', ?2, 'score', s.file_name,
+      (SELECT COALESCE(MAX(position) + 1, 0) FROM siblings) + r.key, s.id, ?4
+    FROM json_each(?3) r JOIN scores s ON s.id = r.value->>'scoreId' AND s.choir_id = ?1
+      JOIN score_versions v ON v.id = s.current_version_id AND v.state = 'ready'
+    WHERE s.file_name <> '' AND s.trashed_at IS NULL AND s.purged_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM siblings WHERE score_id = s.id)
+      AND (?2 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder' AND ready = 1))
+      AND ${operationPredicate("uploadFiles")}
+    ORDER BY r.key LIMIT MAX(0, ${MAX_MATERIAL_ITEMS} - (SELECT COUNT(*) FROM siblings))
+    ON CONFLICT(choir_id, id) DO NOTHING`).bind(choirId, parentId, JSON.stringify(references), Date.now(), writer.id),
+    db.prepare(`SELECT ${entryColumns} FROM drive_materials
+      WHERE choir_id = ? AND parent_id IS ? AND kind = 'score' AND ready = 1
+        AND score_id IN (SELECT value FROM json_each(?)) AND ${operationPredicate("uploadFiles")}
+      ORDER BY position, id`).bind(choirId, parentId, JSON.stringify(references.map(row => row.scoreId)), writer.id),
+  ]);
+  return context.json({ entries: confirmed.results });
 });
 
 materialsRoutes.put(`${root}/file/:id`, async context => {

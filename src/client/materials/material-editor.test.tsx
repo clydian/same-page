@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MaterialEditor, MaterialScorePicker } from "./material-editor";
 
@@ -9,8 +9,9 @@ it("keeps selection order across searches and retries only unconfirmed reference
     currentVersion: { id: "version", versionNumber: 1, sizeBytes: 1, sha256: "hash", etag: "etag", pageCount: 1, createdAt: 1 },
   };
   const save = vi.fn().mockResolvedValue(undefined);
-  render(<MaterialScorePicker folderId={folderId} items={[]} scores={[score, { ...score, id: "other", fileName: "开场.pdf" }]}
-    busy={false} writable error={null} onClose={() => {}} onSave={save} />);
+  const props = { folderId, scores: [score, { ...score, id: "other", fileName: "开场.pdf" }],
+    busy: false, writable: true, error: null, onClose: () => {}, onSave: save };
+  const view = render(<MaterialScorePicker {...props} items={[]} />);
 
   fireEvent.click(screen.getByRole("checkbox", { name: "排练谱" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "开场" } });
@@ -26,15 +27,17 @@ it("keeps selection order across searches and retries only unconfirmed reference
   expect(screen.getByRole("searchbox")).toHaveValue("开场");
   fireEvent.click(screen.getByRole("checkbox", { name: "开场" }));
   fireEvent.click(screen.getByRole("button", { name: "添加 2 份" }));
-  const [first, second] = save.mock.calls[0];
-  expect(JSON.parse(first.body)).toEqual({ id: first.entryId, parentId: folderId, kind: "score", scoreId: score.id });
-  expect(JSON.parse(second.body).scoreId).toBe("other");
-  expect(second.entryId).not.toBe(first.entryId);
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ suffix: "/scores", method: "POST" }));
+  expect(save.mock.calls[0]).toHaveLength(1);
+  const { parentId, references } = JSON.parse(save.mock.calls[0][0].body);
+  expect(parentId).toBe(folderId);
+  expect(references.map((row: { scoreId: string }) => row.scoreId)).toEqual(["score", "other"]);
+  expect(references[0].id).not.toBe(references[1].id);
 
-  act(() => first.onSaved());
-  expect(screen.getByRole("checkbox", { name: /排练谱/ })).toBeDisabled();
+  view.rerender(<MaterialScorePicker {...props} items={[{ ...references[0], parentId, kind: "score",
+    name: score.fileName, text: null, url: null, sizeBytes: 0, updatedAt: 1 }]} />);
   fireEvent.click(screen.getByRole("button", { name: "添加 1 份" }));
-  expect(save.mock.calls[1]).toMatchObject([{ body: second.body }]);
+  expect(JSON.parse(save.mock.calls[1][0].body).references).toEqual([references[1]]);
 });
 
 it("keeps the opened version and draft until the user loads the latest material", async () => {
