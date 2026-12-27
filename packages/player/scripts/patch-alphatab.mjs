@@ -15,7 +15,7 @@ if (require(join(root, 'package.json')).version !== version ||
 }
 
 const patched = {
-  'b/dist/alphaTab.core.mjs': '92faa664e36be7215a124ba27112891c48bdbfd590d84e987bd03698d52b7280',
+  'b/dist/alphaTab.core.mjs': 'fcc83fe7d8874828a30005c1f5ad9109604ca763a880d573e7c44c86a0c2da1e',
   'b/dist/alphaTab.d.ts': 'f59bc1121625fef670e7c8f4ca59e7d3bb7a8830f60a06bf0c13b7b7fa9f25d2',
 };
 const digest = data => createHash('sha256').update(data).digest('hex');

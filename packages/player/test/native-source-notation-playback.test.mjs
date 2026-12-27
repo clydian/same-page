@@ -36,7 +36,47 @@ function capture(xml, layout = at.LayoutMode.Page) {
   return {score, svg, events, on: selected('NoteOnEvent'), off: selected('NoteOffEvent'), bounds: generator.tickLookup.masterBars.map(bar => [bar.start, bar.end])};
 }
 
+const slur = (kind, number='1') => `<notations><slur type="${kind}" number="${number}" placement="above"/></notations>`;
+function crossing(startNumber='1',stopNumber='1') {
+ const first=note('C',5,`<staff>1</staff>${slur('start',startNumber)}`).replace('<type>quarter</type>','<voice>1</voice><type>quarter</type>');
+ const last=note('C',3,`<staff>2</staff>${slur('stop',stopNumber)}`).replace('<type>quarter</type>','<voice>2</voice><type>quarter</type>');
+ return scoreXml(`<measure number="1">${attrs.replace('<beats>1</beats>','<beats>2</beats>').replace('<clef>','<staves>2</staves><clef>').replace('</attributes>','<clef number="2"><sign>F</sign><line>4</line></clef></attributes>')}${first}${last}</measure>`);
+}
+
+// #498: two numbered slurs leave the same head. The short span takes
+// placement from its stop; the long span's explicit start wins over its stop.
+function sharedHead(short, long) {
+  const marks = value => value ? `<notations>${value}</notations>` : '';
+  const starts = (short ? '<slur type="start" number="1"/>' : '') +
+    (long ? '<slur type="start" number="2" placement="below"/>' : '');
+  const first = note('G', 3, marks(starts));
+  const second = note('A', 3, short ? slur('stop', '1') : '');
+  const last = note('B', 3, long ? slur('stop', '2') : '')
+    .replace('<duration>1</duration><type>quarter</type>', '<duration>2</duration><type>half</type>');
+  const header = attrs.replace('<beats>1', '<beats>4').replace('</clef>', '<clef-octave-change>-1</clef-octave-change></clef>');
+  return scoreXml(`<measure number="1">${header}${first}${second}${last}</measure>`);
+}
+
 for (const layout of [at.LayoutMode.Page, at.LayoutMode.Horizontal]) {
+  test(`numbered phrase slurs retain independent endpoints after JSON (${at.LayoutMode[layout]})`, () => {
+    const curves = result => result.svg.match(/<path\b[^>]*>/g) ?? [];
+    const both = capture(sharedHead(true, true), layout);
+    const plain = capture(sharedHead(false, false), layout);
+    const short = curves(capture(sharedHead(true, false), layout));
+    const long = curves(capture(sharedHead(false, true), layout));
+    assert.equal(short.length, 1);
+    assert.equal(long.length, 1);
+    assert.notDeepEqual(short, long);
+    assert.deepEqual(curves(both).sort(), [...short, ...long].sort());
+    assert.deepEqual(both.events, plain.events);
+    const across = capture(crossing(), layout);
+    const [first, last] = across.score.tracks[0].staves.flatMap(staff =>
+      staff.bars.flatMap(bar => bar.voices.flatMap(voice => voice.beats.flatMap(beat => beat.notes))));
+    assert.equal(first.slurDestination, last);
+    assert.equal(curves(across).length, 1);
+    assert.equal(curves(capture(crossing('1', '2'), layout)).length, 0);
+  });
+
   test(`shared chord staccato shortens every member with one printed dot (${at.LayoutMode[layout]})`, () => {
     const got = capture(scoreXml(`<measure number="1">${attrs}${note('C', 5, '<notations><articulations><staccato/></articulations></notations>')}${note('E', 5, '', true)}${note('G', 5, '', true)}</measure>`), layout);
     assert.deepEqual(got.off, [[480, 72], [480, 76], [480, 79]]);

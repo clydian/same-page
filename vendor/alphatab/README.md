@@ -7,6 +7,7 @@
 | 上游缺口 | 回归入口 |
 | --- | --- |
 | 仅第二遍的音符提前发声、提示音、中途调号与谱号、波音默认音程、和弦断奏及震音时值 | player 的 native-source-notation-playback |
+| #498 同起点多条分句线在原生单值端点处被覆盖，跨谱表匹配被过滤。保留编号、起止音及方向，待全部谱表就绪再关联，沿用原生曲线绘制 | native-source-notation-playback 的 numbered phrase slurs（长短线叠加、跨谱表、编号不符） |
 | 文档顺序相反的跨声部延音和渲染序列化 | musicxml-crossvoice-ties |
 | 无音高映射时误发音、括号降低力度 | unpitched-playback、musicxml-notehead-parentheses |
 | 同一拍两条演唱指令只保留末条 | 浏览器 musicxml-playback |
