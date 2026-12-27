@@ -71,7 +71,8 @@
     "tapBpm": "{bpm} BPM",
     "tempoChart": "Recent tap tempos in BPM, oldest first: {readings}"
   },
-  "practiceScores": "Practice scores",
+  "chooseScore": "Choose a score to play",
+  "chooseVersion": "Select a version to start practicing.",
   "listUnavailable": "Practice scores are temporarily unavailable.",
   "retry": "Retry",
   "readingPracticeScores": "Loading practice scores…",

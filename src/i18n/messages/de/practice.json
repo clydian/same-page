@@ -71,7 +71,8 @@
     "tapBpm": "{bpm} BPM",
     "tempoChart": "Letzte gemessene Tempi in BPM, vom ältesten zum neuesten: {readings}"
   },
-  "practiceScores": "Übungspartituren",
+  "chooseScore": "Partitur zum Abspielen auswählen",
+  "chooseVersion": "Wähle eine Version zum Üben aus.",
   "listUnavailable": "Übungspartituren sind vorübergehend nicht verfügbar.",
   "retry": "Erneut versuchen",
   "readingPracticeScores": "Übungspartituren werden geladen…",

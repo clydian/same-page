@@ -71,7 +71,8 @@
     "tapBpm": "{bpm} BPM",
     "tempoChart": "Últimos andamentos medidos em BPM, do mais antigo ao mais recente: {readings}"
   },
-  "practiceScores": "Partituras de ensaio",
+  "chooseScore": "Escolha a partitura para tocar",
+  "chooseVersion": "Selecione uma versão para começar a praticar.",
   "listUnavailable": "Não foi possível carregar as partituras de ensaio no momento.",
   "retry": "Tentar de novo",
   "readingPracticeScores": "Carregando partituras de ensaio…",

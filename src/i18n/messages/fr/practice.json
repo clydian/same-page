@@ -71,7 +71,8 @@
     "tapBpm": "{bpm} BPM",
     "tempoChart": "Derniers tempos mesurés en BPM, du plus ancien au plus récent : {readings}"
   },
-  "practiceScores": "Partitions de répétition",
+  "chooseScore": "Choisir la partition à lire",
+  "chooseVersion": "Sélectionnez une version pour commencer à répéter.",
   "listUnavailable": "Les partitions de répétition sont temporairement indisponibles.",
   "retry": "Réessayer",
   "readingPracticeScores": "Chargement des partitions de répétition…",

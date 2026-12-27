@@ -108,8 +108,7 @@ test('webkit: appearance preferences, PDF/annotation separation and live practic
   await page.getByRole('button', { name: '更多', exact: true }).click();
   await expect(page.getByRole('link', { name: '外观设置', exact: true })).toHaveAttribute('href', '/app/appearance');
   await page.getByRole('button', { name: '关闭更多阅读选项' }).click();
-  await page.getByRole('button', { name: '练习谱', exact: true }).click();
-  await page.getByRole('button', { name: '声部练习版.musicxml', exact: true }).click();
+  await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
   await page.locator('.practice-notation[data-visible] .at-surface').waitFor();
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled();
   const notation = page.locator('.practice-notation-paper');

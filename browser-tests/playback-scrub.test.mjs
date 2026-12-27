@@ -17,7 +17,7 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
  await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({timeout:20000});
  await page.locator('.page-reader__viewport').click({position:{x:180,y:300}});
- await page.getByRole('button',{name:'练习谱',exact:true}).click();await page.getByRole('button',{name:'scrub.xml',exact:true}).click();
+ await page.getByRole('button',{name:'播放乐谱',exact:true}).click();
  const viewportSelector='.practice-notation-scroll';
  const bar=page.getByTestId('musicxml-player'),slider=bar.getByRole('slider',{name:'播放进度',exact:true}),viewport=page.locator(viewportSelector);
  await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});

@@ -22,8 +22,7 @@ test(`comparison keeps independent PDF and XML viewports (chromium)`, { timeout:
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
   await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({ timeout: 20000 });
   await page.locator('.page-reader__viewport').click({ position: { x: 180, y: 200 } });
-  await page.getByRole('button', { name: '练习谱', exact: true }).click();
-  await page.getByRole('button', { name: 'compare.xml', exact: true }).click();
+  await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
   const bar = page.getByTestId('musicxml-player');
   await expect(bar.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
   const progress = bar.getByRole('slider', { name: '播放进度', exact: true });
@@ -183,10 +182,9 @@ test(`comparison keeps independent PDF and XML viewports (chromium)`, { timeout:
   await page.setViewportSize({ width: 1440, height: 1000 });
   const openComparison = async () => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const entry = page.getByRole('button', { name: '练习谱', exact: true });
+    const entry = page.getByRole('button', { name: '播放乐谱', exact: true });
     if (!await entry.isVisible()) await page.locator('.page-reader__viewport').click();
     await entry.click();
-    await page.getByRole('button', { name: 'compare.xml', exact: true }).click();
     await expect(bar.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
     await expect(bar.getByRole('button', { name: '展开练习控制', exact: true })).toBeVisible();
     await bar.getByRole('button', { name: '展开练习控制', exact: true }).click(); await expandPracticeTools(page);

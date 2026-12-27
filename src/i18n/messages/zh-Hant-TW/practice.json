@@ -71,7 +71,8 @@
     "tapBpm": "{bpm} BPM",
     "tempoChart": "最近的實測速度（BPM），由早到晚：{readings}"
   },
-  "practiceScores": "練習譜",
+  "chooseScore": "選擇要播放的樂譜",
+  "chooseVersion": "請選擇一個版本開始練習。",
   "listUnavailable": "暫時無法讀取練習譜。",
   "retry": "重試",
   "readingPracticeScores": "正在讀取練習譜…",

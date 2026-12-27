@@ -81,9 +81,8 @@ try {
   page=await context.newPage(); page.setDefaultTimeout(30000);
   const open=async()=>{
     await page.locator('canvas[data-pdf-canvas-active]').first().waitFor();
-    if(!await page.getByRole('button',{name:'练习谱',exact:true}).isVisible()) await page.locator('.page-reader__viewport').click();
-    await page.getByRole('button',{name:'练习谱',exact:true}).click();
-    await page.getByRole('button',{name:'升级离线练习.mxl',exact:true}).click();
+    if(!await page.getByRole('button',{name:'播放乐谱',exact:true}).isVisible()) await page.locator('.page-reader__viewport').click();
+    await page.getByRole('button',{name:'播放乐谱',exact:true}).click();
     await expect(page.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
     await expect(page.locator('.practice-notation .at-surface svg').first()).toBeVisible();
   };

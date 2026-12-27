@@ -71,7 +71,8 @@
     "tapBpm": "{bpm} BPM",
     "tempoChart": "Ultimi tempi misurati in BPM, dal meno recente: {readings}"
   },
-  "practiceScores": "Partiture di prova",
+  "chooseScore": "Scegli lo spartito da riprodurre",
+  "chooseVersion": "Seleziona una versione per iniziare a esercitarti.",
   "listUnavailable": "Le partiture di prova non sono disponibili al momento.",
   "retry": "Riprova",
   "readingPracticeScores": "Caricamento delle partiture di prova…",

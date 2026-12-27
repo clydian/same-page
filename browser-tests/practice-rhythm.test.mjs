@@ -19,7 +19,7 @@ test(`XML rhythm, count-in and precise speed (chromium)`, {timeout:180000}, asyn
  await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
  await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({timeout:20000});
  await page.locator('.page-reader__viewport').click({position:{x:180,y:200}});
- await page.getByRole('button',{name:'练习谱',exact:true}).click();await page.getByRole('button',{name:'rhythm.xml',exact:true}).click();
+ await page.getByRole('button',{name:'播放乐谱',exact:true}).click();
  const bar=page.getByTestId('musicxml-player');
  await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
  await bar.getByRole('button',{name:'调节速度',exact:true}).click();

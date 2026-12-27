@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { playbackVersions } from './score-playback';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 import { FileMusic, Play, Upload } from 'lucide-react';
 import { useMessages } from '../../i18n';
@@ -22,10 +23,13 @@ export type ScorePlaybackPickerProps = {
 
 export function ScorePlaybackPicker({ source, availability, canUpload, onClose, onChanged, onPlay = startPlayback }: ScorePlaybackPickerProps) {
   const t = useMessages('practice');
+  const library = useMessages('library');
   const identity = useApplicationIdentity();
   const settled = identity.onlineState === 'authenticated' || identity.onlineState === 'signed-out';
   const current = identity.authenticatedSessionId === source.sessionId;
-  const active = settled && current && availability === 'online';
+  const sameDrive = source.choirId === source.score.choirId;
+  const valid = sameDrive && (!settled || current);
+  const active = valid && settled && availability === 'online';
   const offline = availability === 'offline' || (availability !== 'unavailable' && !settled && identity.onlineState !== 'checking');
   const checking = !offline && (availability === 'checking' || (availability === 'online' && !settled));
   const owner = source.ownerKey.replace(/^experience:/, '');
@@ -33,30 +37,46 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   const writable = active && canUpload && Boolean(identity.authenticatedUserId);
   const { score, choirId } = source;
   const metadata = useLibraryAttachments(choirId, [score], active && !uploading, `${owner}:${source.sessionId ?? 'guest'}`,
-    availability === 'unavailable' ? undefined : owner, { includeEmpty: true });
+    !valid || availability === 'unavailable' ? undefined : owner, { includeEmpty: true });
   const directoryStatus = metadata.statusFor(score.id);
-  const items = (availability === 'unavailable' ? [] : metadata.items)
-    .filter(item => item.kind === 'musicxml' && !item.trashExpiresAt)
-    .sort((left, right) => Number(right.source === 'generated') - Number(left.source === 'generated'));
+  const items = !valid || availability === 'unavailable' ? [] : playbackVersions(score, metadata.items);
+  // Avoid flashing a modal during a fast read. A slow lookup remains cancellable.
+  const [showProgress, setShowProgress] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShowProgress(true), 180);
+    return () => clearTimeout(timer);
+  }, []);
+  const single = !uploading && items.length === 1 ? items[0] : undefined;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!single || opened.current) return;
+    opened.current = true;
+    onClose();
+    onPlay({ ...source, attachment: single });
+  }, [single, source, onClose, onPlay]);
   const loading = !items.length && (checking || directoryStatus === 'loading' || (active && metadata.pending && !metadata.error));
   const empty = active && !loading && !metadata.error && directoryStatus === 'ready' && items.length === 0;
 
   // A confirmed session change invalidates any rows and unsaved input for it.
-  if (settled && !current) return null;
+  if (!valid || single || (loading && !showProgress && !uploading)) return null;
   if (uploading) return <AttachmentEntry selection={{ action: 'upload', score }} choirId={choirId} ownerKey={owner}
     uploadKind="musicxml" canModify={false} writable={writable} onClose={onClose} onChanged={onChanged} />;
 
-  return <LibraryTaskDialog title={t('practiceScores')} size="compact" onClose={onClose}>
+  const names = items.map(item => item.source === 'generated' ? t('generatedVersion') : item.name);
+  return <LibraryTaskDialog title={items.length ? t('chooseScore') : library('playScore')} size="compact" onClose={onClose}>
     <div className="score-playback-picker" aria-busy={loading}>
       {loading && <LoadingStatus>{t('readingPracticeScores')}</LoadingStatus>}
-      {(availability === 'unavailable' || (offline && !loading && !items.length)) && <p role="status">{t('listUnavailable')}</p>}
+      {availability === 'unavailable' && <p role="status">{t('listUnavailable')}</p>}
+      {offline && !loading && !items.length && <p role="status">{t('offlineNotReady')}</p>}
       {active && metadata.error && !items.length && <div className="score-playback-feedback">
         <p role="status">{t('listUnavailable')}</p>
         <Button className="secondary-button" onPress={metadata.retry}>{t('retry')}</Button>
       </div>}
-      {items.map(attachment => {
+      {items.length > 1 && <p className="version-hint">{t('chooseVersion')}</p>}
+      {items.map((attachment, index) => {
         const generated = attachment.source === 'generated';
-        const name = generated ? t('generatedVersion') : attachment.name;
+        const label = names[index];
+        const name = names.indexOf(label) === names.lastIndexOf(label) ? label : `${label} (${index + 1})`;
         return <Button className="reader-practice-source" key={attachment.id} aria-label={name} onPress={() => {
           onClose();
           onPlay({ ...source, attachment });

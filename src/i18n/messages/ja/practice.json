@@ -71,7 +71,8 @@
     "tapBpm": "{bpm} BPM",
     "tempoChart": "直近のタップテンポ（BPM）、古い順：{readings}"
   },
-  "practiceScores": "練習用楽譜",
+  "chooseScore": "再生する楽譜を選択",
+  "chooseVersion": "練習するバージョンを選んでください。",
   "listUnavailable": "練習用楽譜を読み込めません。",
   "retry": "再試行",
   "readingPracticeScores": "練習用楽譜を読み込んでいます…",
