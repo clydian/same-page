@@ -125,7 +125,7 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.visual-shards || '[1, 2]') }}
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
     timeout-minutes: 20
     steps:
@@ -138,6 +138,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Set up Python for trace sanitization
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - run: node .github/scripts/verify-browsers.mjs
       - run: node scripts/run-browser-tests.mjs visual "$BROWSER_GROUP" "${{ matrix.shard }}/$SHARDS" "$TEST_BASE"
         env:
@@ -161,7 +165,7 @@ jobs:
         shard: ${{ fromJSON(needs.plan.outputs.smoke-shards || '[1, 2]') }}
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --init --ipc=host
     timeout-minutes: 20
     steps:
@@ -185,6 +189,10 @@ jobs:
         run: |
           tar -xf release.tar
           node scripts/release-artifact.mjs verify "$SOURCE_SHA"
+      - name: Set up Python for trace sanitization
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - run: node .github/scripts/verify-browsers.mjs
       - run: node scripts/run-browser-tests.mjs smoke "$BROWSER_GROUP" "${{ matrix.shard }}/$SHARDS" "$TEST_BASE"
         env:
