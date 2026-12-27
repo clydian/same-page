@@ -21,10 +21,9 @@ import { PreparedScoreLink } from "../score-library/prepared-score-link";
 import { PdfFileIcon } from "../score-library/pdf-file-icon";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { useRememberOpenedDrive } from "../score-library/last-drive";
-import { presentationSessionId as resolvePresentationSessionId, useApplicationIdentity, type ApplicationIdentity } from "../auth/application-identity";
-import { readAvailableOfflineSession } from "../auth/offline-session";
+import { presentationSessionId as resolvePresentationSessionId, type ApplicationIdentity } from "../auth/application-identity";
+import { useFilesWorkspace } from "../score-library/workspace-directory";
 import { IdentityNotice } from "../auth/local-entry";
-import { useLiveQuery } from "dexie-react-hooks";
 import { FileMusic, FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { FileRowMenu } from "../score-library/file-row-menu";
 import { ScorePlaybackPicker } from "../playback/score-playback-picker";
@@ -81,7 +80,7 @@ const DriveSetup = lazy(() => import("../drives/drive-setup"));
 
 export default function ChoirPage() {
   const { choirId = "" } = useParams();
-  const identity = useApplicationIdentity();
+  const { identity } = useFilesWorkspace();
   const cacheOwner = driveCacheOwnerKey(identity.localUserId, choirId);
   return <ChoirLibrary key={`${choirId}:${cacheOwner}`} choirId={choirId} identity={identity} cacheOwner={cacheOwner} />;
 }
@@ -100,14 +99,16 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   // A remembered session scopes the mounted view; only authenticatedUserId grants authority.
   const [dialogSession, setDialogSession] = useState(session.data?.session?.id ?? null);
   const userId = identity.localUserId ?? undefined;
-  const rememberedSession = useLiveQuery(() => userId ? readAvailableOfflineSession(userId).catch(() => null) : null, [userId]);
+  const { rememberedSession, directory } = useFilesWorkspace();
   const presentationSessionId = resolvePresentationSessionId(identity, dialogSession ?? rememberedSession?.sessionId ?? null);
   // Scope cached rows before exposing their controls on a cold visit.
   const restoringPresentation = Boolean(userId && !presentationSessionId && rememberedSession === undefined &&
     identity.onlineState !== "authenticated" && identity.onlineState !== "signed-out");
   const online = useNetworkStatus();
-  const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId),
+  const { library, snapshot: current } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId),
     !identity.restoring && !restoringPresentation && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
+  const snapshot = useMemo(() => directory && !restoringPresentation && current.access.kind === "loading"
+    ? library.previewDirectory(current, directory) : current, [current, directory, library, restoringPresentation]);
   const { access, view: { search }, scores: visibleScores, refreshMessage: searchMessage, joining: busy } = snapshot;
   const [materialSearch, setMaterialSearch] = useReturnState(`materials-search:${cacheOwner}:${choirId}`, "");
   const [materialSort, setMaterialSort] = useState(() => readMaterialsSort(cacheOwner, choirId));

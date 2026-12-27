@@ -1,5 +1,6 @@
+import { preloadRoute } from "../navigation/preload-route";
 import { Grid2X2, Maximize2, Minus, X } from "lucide-react";
-import { lazy, Suspense, useRef, useState } from "react";
+import { useEffect, Suspense, useRef, useState } from "react";
 import { ReaderToolButton } from "./reader-tool-button";
 import { useMessages } from "../../i18n";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
@@ -7,11 +8,12 @@ import { useInputVisibility } from "../platform/use-input-visibility";
 import { useExitLayer } from "../navigation/navigation-context";
 import "./reader-tools.css";
 
+type PanelProps = { hidden: boolean; minimized: boolean };
 const tools = {
-  piano: { Icon: PianoKeys, Panel: lazy(() => import("./reader-piano")) },
-  pitch: { Icon: PitchTrace, Panel: lazy(() => import("./reader-pitch")) },
-  glossary: { Icon: MusicLookup, Panel: lazy(() => import("./reader-glossary")) },
-  metronome: { Icon: MechanicalMetronome, Panel: lazy(() => import("../metronome/metronome")) },
+  piano: { Icon: PianoKeys, panel: preloadRoute<PanelProps>(() => import("./reader-piano")) },
+  pitch: { Icon: PitchTrace, panel: preloadRoute<PanelProps>(() => import("./reader-pitch")) },
+  glossary: { Icon: MusicLookup, panel: preloadRoute<PanelProps>(() => import("./reader-glossary")) },
+  metronome: { Icon: MechanicalMetronome, panel: preloadRoute<PanelProps>(() => import("../metronome/metronome")) },
 };
 type ReaderTool = keyof typeof tools;
 
@@ -30,6 +32,10 @@ function useToolLabels() {
 export function ReaderTools({ compact, chromeVisible, obscured, onRead }: {
   compact: boolean; chromeVisible: boolean; obscured: boolean; onRead: () => void;
 }) {
+  // Warm code only. Audio and microphone hooks belong to the selected panel.
+  useEffect(() => {
+    for (const { panel } of Object.values(tools)) void panel.preload().catch(() => undefined);
+  }, []);
   const [selected, select] = useState<ReaderTool | null>(null);
   return <>
     {chromeVisible && !obscured && <ReaderToolLauncher compact={compact} selected={selected}
@@ -66,7 +72,7 @@ const clamp = (fraction: number) => Math.max(0, Math.min(1, fraction));
 function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: boolean; onClose: () => void }) {
   const t = useMessages("reader");
   const label = useToolLabels()[tool];
-  const { Panel } = tools[tool];
+  const [Panel] = useState(tools[tool].panel.createPage);
   const bounds = useInputVisibility("overlay");
   const panel = useRef<HTMLElement>(null);
   const grab = useRef<{ pointer: number; x: number; y: number } | null>(null);

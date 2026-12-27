@@ -1,7 +1,7 @@
 import { getCurrentLocale, getMessages } from "../../i18n";
 import { NAVIGATION_FRESH_MS, notifyDriveAccessRevoked, onDriveChange } from "../settings/navigation-events";
 import { revokeDriveReadResources, type ReadState } from "../settings/read-resource";
-import { localDatabase } from "../platform/local-database";
+import { localDatabase, type LocalDriveDirectory } from "../platform/local-database";
 import { liveQuery } from "dexie";
 import { readRetainedScores } from "../offline/retained-scores";
 import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, experienceOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
@@ -481,6 +481,16 @@ export class DriveLibrary {
     }
     // A missing row is not a known empty directory during a first online visit.
     if (!directory && this.authenticated) return null;
+    return this.directoryAccess(directory);
+  }
+
+  // This preview is never published as authenticated data or persisted.
+  previewDirectory(snapshot: DriveLibrarySnapshot, directory: LocalDriveDirectory) {
+    return this.withScores({ ...snapshot, access: this.directoryAccess(directory) });
+  }
+
+  private directoryAccess(directory?: LocalDriveDirectory | null): OpenedAccess {
+    const t = getMessages(getCurrentLocale(), "library");
     const choir = directory?.choir ?? readDriveSummary(this.ownerKey, this.choirId);
     return { kind: "opened", local: true, isMember: false, placeholder: !choir,
       rememberedMembership: directory?.membership ?? false,
@@ -538,15 +548,17 @@ export class DriveLibrary {
 
   private isActive() { return this.active && !this.ownerSignal.aborted; }
 
+  private withScores(next: DriveLibrarySnapshot) {
+    next.scores = next.access.kind === "opened"
+      ? selectLibraryScores(next.access.result.scores, next.view.search, next.view.sort, this.ownerKey, this.choirId, librarySortDirection(next.view))
+      : [];
+    return next;
+  }
+
   private publish(update: Partial<DriveLibrarySnapshot>) {
     if (!this.isActive()) return;
     const next = { ...this.snapshot, ...update };
-    if (update.access || update.view) {
-      next.scores = next.access.kind === "opened"
-        ? selectLibraryScores(next.access.result.scores, next.view.search, next.view.sort, this.ownerKey, this.choirId, librarySortDirection(next.view))
-        : [];
-    }
-    this.snapshot = next;
+    this.snapshot = update.access || update.view ? this.withScores(next) : next;
     for (const listener of this.listeners) listener();
   }
 }

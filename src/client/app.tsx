@@ -1,3 +1,5 @@
+import { useWorkspaceDirectory } from "./score-library/workspace-directory";
+import { musicToolRoutes } from "./navigation/tool-routes";
 import { FeedbackToastProvider } from "./components/feedback-toast";
 import { cancelScoreOpenings } from "./score-library/score-openings";
 import { DriveVisitReporter } from "./drives/drive-visit-reporter";
@@ -36,11 +38,7 @@ const InstallPage = lazy(() => import("./install/install-page"));
 const AboutPage = lazy(() => import("./routes/about-page"));
 const AppearancePage = lazy(() => import("./routes/appearance-page"));
 const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page"));
-const PitchMonitorPage = lazy(() => import("./pitch-monitor/pitch-monitor-page"));
-const MusicGlossaryPage = lazy(() => import("./music-glossary/music-glossary-page"));
-const MetronomePage = lazy(() => import("./metronome/metronome-page"));
 const TranscriptionPage = lazy(() => import("./transcription/transcription-page"));
-const PianoPage = lazy(() => import("./piano/piano-page"));
 const PersonalSettingsPage = lazy(() => import("./routes/personal-settings-page"));
 const LeaveDrivePage = lazy(() => import("./routes/leave-drive-page"));
 const UserLifecyclePage = lazy(() => import("./routes/user-lifecycle-page"));
@@ -95,8 +93,8 @@ export function AppRoutes() {
                 element={<RouteContent><WorkspacePage page={page} pianoLink={pianoLink} /></RouteContent>} />))}
             </Route>
             {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/tools`} path={`${scope}/tools`}>
-              <Route path="metronome" element={<RouteContent><MetronomePage /></RouteContent>} />
-              <Route path="music-glossary" element={<RouteContent><MusicGlossaryPage /></RouteContent>} />
+              <Route path="metronome" element={<PreloadedRoute key="metronome" route={musicToolRoutes.metronome} />} />
+              <Route path="music-glossary" element={<PreloadedRoute key="glossary" route={musicToolRoutes.glossary} />} />
             </Route>)}
             {["", "/choirs/:choirId"].map(scope => <Route
               key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<RouteContent><ProductIntroPage /></RouteContent>} />)}
@@ -131,9 +129,9 @@ export function AppRoutes() {
           </Route>
           {/* Only edge-to-edge views own their insets outside the ordinary layout. */}
           {["", "/choirs/:choirId"].map(scope => <Route key={scope} path={`${scope}/tools/pitch-monitor`}
-            element={<RouteContent><PitchMonitorPage /></RouteContent>} />)}
+            element={<PreloadedRoute key="pitch" route={musicToolRoutes.pitch} />} />)}
           {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/piano`} path={`${scope}/tools/piano`}
-            element={<RouteContent><PianoPage /></RouteContent>} />)}
+            element={<PreloadedRoute key="piano" route={musicToolRoutes.piano} />} />)}
           <Route
             path="/choirs/:choirId/scores/:scoreId"
             element={<PreloadedRoute key={location.pathname} route={readerRoute} />}
@@ -147,7 +145,8 @@ export function AppRoutes() {
 
 function WorkspaceConnectionLayout() {
   const materials = useMatch("/choirs/:choirId/materials/*");
-  return <><Outlet />{!materials && <ConnectionControl />}</>;
+  const workspace = useWorkspaceDirectory(useMatch("/choirs/:choirId/*")?.params.choirId);
+  return <><Outlet context={workspace} />{!materials && <ConnectionControl />}</>;
 }
 
 function DriveFilesRoute() {

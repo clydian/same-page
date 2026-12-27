@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useId, useLayoutEffect, useState } from "react";
+import { musicToolRoutes } from "../navigation/tool-routes";
+import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useState } from "react";
 import { Drum, FileMusic, Link2, Mic } from "lucide-react";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
@@ -27,6 +28,9 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
   const t = useMessages("common");
   const practice = useMessages("practice");
   const glossary = useMessages("glossary");
+  useEffect(() => {
+    for (const route of Object.values(musicToolRoutes)) void route.preload().catch(() => undefined);
+  }, []);
   const musicTools = [
     { path: "pitch-monitor", title: practice("pitchMonitor.title"), Icon: PitchTrace },
     { path: "metronome", title: practice("metronome"), Icon: MechanicalMetronome },
