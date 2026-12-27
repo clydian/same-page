@@ -127,7 +127,7 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           }
           const edit = page.getByRole("button", { name: "编辑", exact: true });
           await expect(edit).toBeVisible();
-          const attachments = page.getByRole("button", { name: "练习谱", exact: true });
+          const attachments = page.getByRole("button", { name: "播放乐谱", exact: true });
           stage = `${text}:edit`;
           await edit.click();
           await expect(page.locator(".annotation-controls")).toBeVisible();
@@ -141,10 +141,9 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
           await expect(page.locator(".annotation-text").filter({ hasText: text })).toBeVisible();
           if (scenario === "guest-sign-in-pdf") {
             await attachments.click();
-            const picker = page.getByRole("dialog", { name: "练习谱", exact: true });
-            await expect(picker.getByRole("button", { name: "试唱.musicxml", exact: true })).toBeVisible();
-            await picker.getByRole("button", { name: "关闭", exact: true }).click();
-            await expect(picker).toHaveCount(0);
+            await expect(page.getByTestId("musicxml-player")).toBeVisible();
+            await page.getByRole("button", { name: "退出练习", exact: true }).click();
+            await expect(page.getByTestId("musicxml-player")).toHaveCount(0);
           }
           stage = `${text}:persisted`;
           // Verify the committed note's identity through a fresh IndexedDB

@@ -99,7 +99,9 @@
 .practice-part output { font-variant-numeric: tabular-nums; }
 .practice-focus-volumes { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
 .practice-field input[type=range], .practice-part input[type=range] { min-height: 44px; }
-.attachment-play-badge { position: absolute; right: 4px; bottom: 4px; padding: 2px; border-radius: 50%; background: var(--ui-surface, #fcfdfb); }
+.reader-playback-entry:disabled { cursor: default; }
+.reader-playback-entry:is([data-empty], :disabled) svg { opacity: .42; }
+.score-playback-picker .version-hint { font-size: .875rem; color: var(--muted); margin-bottom: .5rem; }
 .reader-playback-entry { position: relative; }
 .reader-practice-source span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .reader-practice-source small { display: block; margin-top: 3px; color: var(--ui-muted, #637268); font-size: 12px; }

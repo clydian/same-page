@@ -1,6 +1,7 @@
 import type { ScoreSummary } from '../../../shared/scores';
 import type { ScoreAttachment } from '../../../shared/attachments';
 import { visibleAttachmentCount } from '../../../shared/scores';
+import { hasPlayback } from '../../playback/score-playback';
 import { useLibraryAttachments } from './use-library-attachments';
 
 // Legacy summaries need their saved directory even while collapsed. Resolving
@@ -10,6 +11,7 @@ export function useLibraryAttachmentPresentation(choirId: string, scores: ScoreS
   const metadata = useLibraryAttachments(choirId, requested, active, generation, owner);
   return {
     retry: metadata.retry,
+    canPlay: (score: ScoreSummary) => hasPlayback(score, metadata.statusFor(score.id) === 'ready' ? metadata.itemsFor(score.id) : undefined),
     confirm: metadata.confirm,
     forScore(score: ScoreSummary) {
       const status = metadata.statusFor(score.id);

@@ -27,6 +27,7 @@ import { IdentityNotice } from "../auth/local-entry";
 import { useLiveQuery } from "dexie-react-hooks";
 import { FileMusic, FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { FileRowMenu } from "../score-library/file-row-menu";
+import { ScorePlaybackIcon } from "../playback/score-playback";
 import { ScorePlaybackPicker } from "../playback/score-playback-picker";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
@@ -91,6 +92,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [openedScoreId, setOpenedScoreId] = useReturnState<string | null>(`opened-score:${cacheOwner}:${choirId}`, null);
   const t = useMessages("library");
   const entry = useMessages("entry");
+  const practice = useMessages("practice");
   const common = useMessages("common");
   const system = useMessages("system");
   const navigate = useNavigate(), location = useLocation();
@@ -417,6 +419,10 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
             <section className="file-list" aria-label={t("choirPdfFile")}>
               {visibleScores.map((score) => {
                 const presentation = attachments.forScore(score);
+                const playable = attachments.canPlay(score);
+                const playLabel = playable ? t("playScore") : practice("playScoreEmpty");
+                const openPlayback = (trigger: HTMLButtonElement | null) =>
+                  setPlaybackSelection({ scoreId: score.id, sessionId: presentationSessionId, trigger });
                 const name = scoreDisplayName(score.fileName);
                 return (
                 <article className="score-file-group" data-returned-score={openedScoreId === score.id || undefined} key={score.id}
@@ -431,7 +437,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                   onOpen={scrollY => beforeScoreOpen(score, scrollY)}
                   disabledKeys={!online || access.local ? ["rename", "replace", "trash", "attachment-add"] : []}
                   onAction={(key, trigger) => {
-                    if (key === "playback") setPlaybackSelection({ scoreId: score.id, sessionId: presentationSessionId, trigger });
+                    if (key === "playback") openPlayback(trigger);
                     else if (key === "export") setExportSelection({ score, trigger, sessionId: presentationSessionId });
                     else if (key === "attachment-add") selectAttachment({ score, action: "add" });
                     else openScoreAction(score, key as ScoreAction);
@@ -451,6 +457,12 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
                       setAttachmentReveal(expanding ? { scoreId: score.id, scope: revealScope, scrollY: window.scrollY } : undefined);
                       setExpandedScoreIds(current => { const next = new Set(current); if (expanding) next.add(score.id); else next.delete(score.id); return next; });
                     }} />
+                  <button type="button" className="file-row__play" aria-label={playLabel} aria-description={name} title={playLabel}
+                    data-empty={!playable || undefined}
+                    disabled={playbackAvailability === "unavailable" || score.choirId !== choirId}
+                    onClick={event => openPlayback(event.currentTarget)}>
+                    <ScorePlaybackIcon size={21} aria-hidden="true" />
+                  </button>
                   <div className="file-row__offline"><OfflineScoreControl experience={choir.isPreviewEntry === true} score={score} authenticatedUserId={userId ?? null} authenticatedSessionId={identity.authenticatedSessionId} disabled={session.isPending || access.local} onUnavailable={explainDownload} onOnlineOpen={() => {
                     beforeScoreOpen(score);
                     void navigate(readerHref({ choirId, scoreId: score.id, experience: choir.isPreviewEntry === true }));

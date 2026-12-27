@@ -28,8 +28,7 @@ test(`chromium: preparation exposes its real download phase and preserves the re
   await page.locator('canvas[data-pdf-canvas-active]').first().waitFor();
   const reader = await page.locator('.reader-shell').elementHandle();
   await page.locator('.page-reader__viewport').click();
-  await page.getByRole('button', { name: '练习谱', exact: true }).click();
-  await page.getByRole('button', { name: '声部练习版.musicxml', exact: true }).click();
+  await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
   try {
    await expect(page.getByText('正在下载乐谱…', { exact: true })).toBeVisible();
    await expect(page.getByRole('progressbar', { name: '正在下载乐谱…' })).toHaveAttribute('value', '0');
@@ -76,9 +75,8 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
      return;
     }
     await page.locator('canvas[data-pdf-canvas-active]').first().waitFor();
-    if (!await page.getByRole('button', { name: '练习谱', exact: true }).isVisible()) await page.locator('.page-reader__viewport').click();
-    await page.getByRole('button', { name: '练习谱', exact: true }).click();
-    await page.getByRole('button', { name: target === 'audio-player' ? '示范录音.wav' : '声部练习版.musicxml', exact: true }).click();
+    if (!await page.getByRole('button', { name: '播放乐谱', exact: true }).isVisible()) await page.locator('.page-reader__viewport').click();
+    await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
    };
    await page.goto(url); await open();
    const failure = page.getByRole('complementary', { name: '播放器加载失败' });

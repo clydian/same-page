@@ -165,7 +165,6 @@ test('XML solfege format, focused marking and part scope combine (chromium)', { 
     await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
     await page.getByRole('button', { name: /更多操作$/ }).click();
     await page.getByRole('menuitem', { name: '播放乐谱', exact: true }).click();
-    await page.getByRole('button', { name: file, exact: true }).click();
     await expect(player.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 45_000 });
     await openSettings();
     const toggle = dialog.getByRole('switch', { name: '首调', exact: true });
@@ -266,7 +265,6 @@ test('XML solfege follows lazy systems after playback and settings changes (webk
   await page.goto(`${fixture.origin}/choirs/${fixture.choirId}`);
   await page.getByRole('button', { name: /更多操作$/ }).click();
   await page.getByRole('menuitem', { name: '播放乐谱', exact: true }).click();
-  await page.getByRole('button', { name: file, exact: true }).click();
   await expect(play).toBeEnabled({ timeout: 45_000 });
   await openSettings();
   await toggle.press('Space');

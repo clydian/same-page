@@ -18,8 +18,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
     await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({ timeout: 20000 });
     await page.locator('.page-reader__viewport').click({ position: { x: 400, y: 300 } });
-    await page.getByRole('button', { name: '练习谱', exact: true }).click();
-    await page.getByRole('button', { name: 'selection.xml', exact: true }).click();
+    await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
     const player = page.getByTestId('musicxml-player');
     await expect(player.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 60000 });
     const title = page.locator('.practice-notation .at-surface svg text').filter({ hasText: '练习乐谱' }).first();

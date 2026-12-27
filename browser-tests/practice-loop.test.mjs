@@ -22,7 +22,7 @@ test(`loop bounds unify score taps, transport, and transparent range preview (we
  const page=await context.newPage();await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/scores/${fixture.scoreId}`);
  await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible({timeout:20000});
  await page.locator('.page-reader__viewport').click({position:{x:400,y:300}});
- await page.getByRole('button',{name:'练习谱',exact:true}).click();await page.getByRole('button',{name:'loop.xml',exact:true}).click();
+ await page.getByRole('button',{name:'播放乐谱',exact:true}).click();
  const bar=page.getByTestId('musicxml-player');await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
  await bar.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);
  const settings=page.getByRole('dialog',{name:'练习设置',exact:true}),progress=bar.getByRole('slider',{name:'播放进度',exact:true});

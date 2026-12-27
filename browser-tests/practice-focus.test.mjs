@@ -30,8 +30,7 @@ for (const name of engines) test(`${name}: floating tools, direct zoom, transpor
     await page.goto(`${server.origin}/choirs/visual-choir/scores/visual-score`);
     await page.locator('.page-reader__sheet[data-page-turn-current] [data-pdf-canvas-active]').waitFor();
     await page.locator('.page-reader__viewport').click();
-    await page.getByRole('button', { name: '练习谱', exact: true }).click();
-    await page.getByRole('button', { name: '声部练习版.musicxml', exact: true }).click();
+    await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
     await page.locator('.practice-bar').waitFor();
     await checkTransport(page); // Loading notices must not move the rightmost toggle inward.
     await page.locator('.practice-notation[data-visible] .at-surface').waitFor();

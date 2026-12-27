@@ -25,8 +25,7 @@ for (const name of (process.env.PRACTICE_TEST_ENGINES?.split(',') ?? ['chromium'
   const pdfRequests = () => fixture.diagnostics.requests.filter(request => request.pathname.endsWith('/pdf')).length;
   const initialPdfRequests = pdfRequests();
   for (let cycle = 1; cycle <= 2; cycle++) {
-    await page.getByRole('button', { name: '练习谱', exact: true }).click();
-    await page.getByRole('button', { name: '声部练习版.musicxml', exact: true }).click();
+    await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
     await page.locator('.practice-notation[data-visible] .at-surface').waitFor();
     await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled();
     if (cycle === 2) {

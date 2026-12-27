@@ -66,7 +66,7 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   await expect(page.locator('.attachment-list')).not.toContainText('后台文件名');
   await expect(page.locator('.attachment-list')).toContainText('排练录音.wav');
   const sources = ['自动生成练习版', '女高声部练习.musicxml'];
-  const popup = page.getByRole('dialog', { name: '练习谱', exact: true });
+  const popup = page.getByRole('dialog', { name: /^(选择要播放的乐谱|播放乐谱)$/ });
   const rowMenu = page.getByRole('button', { name: '本地链路测试 更多操作' });
   const libraryPicker = async () => {
     await rowMenu.click();
@@ -80,10 +80,12 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
     assert.deepEqual(await popup.locator('.reader-practice-source').evaluateAll(rows => rows.map(row => row.getAttribute('aria-label'))), sources);
     await expect(popup).not.toContainText('排练录音');
   };
-  await libraryPicker();
+  const playEntry = page.locator('.file-row__play');
+  await playEntry.click();
+  await expect(popup).toHaveAccessibleName('选择要播放的乐谱');
   await expectSources();
   await page.keyboard.press('Escape');
-  await expect(rowMenu).toBeFocused();
+  await expect(playEntry).toBeFocused();
 
   // A cold visit can show the cached PDF before the same session is confirmed.
   const sessionRequest = url => url.pathname === '/api/auth/get-session';
@@ -140,7 +142,7 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   await expect(page.getByLabel('阅读器控制', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '返回云盘', exact: true })).toBeFocused();
   await reveal();
-  await page.getByRole('button', { name: '练习谱', exact: true }).click();
+  await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
   await expectSources();
   await page.setViewportSize({ width: 390, height: 844 });
   await popup.getByRole('button', { name: '自动生成练习版', exact: true }).click();
@@ -163,19 +165,24 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   await expect(page.locator('canvas[data-pdf-canvas-active]').first()).toBeVisible();
   await reveal();
   await expect(page.getByRole('button', { name: '编辑', exact: true })).toBeVisible();
-  const emptyMessage = '暂无手动上传或自动生成的可播放版本。';
-  await page.getByRole('button', { name: '练习谱', exact: true }).click();
+  const emptyMessage = '这份乐谱还没有可播放的谱面。';
+  await page.getByRole('button', { name: '播放乐谱', exact: true }).click();
   await expect(popup.getByText(emptyMessage)).toBeVisible();
-  await expect(popup.getByRole('button', { name: '上传 MusicXML 附件' })).toBeVisible();
+  await expect(popup.getByRole('button', { name: '上传 MusicXML 或 MXL 附件' })).toBeVisible();
   await page.goBack();
   await expect(popup).toHaveCount(0);
   await expect(page).toHaveURL(reader);
   await page.goto(library);
   await expect(page.getByRole('button', { name: /1 个附件/ })).toBeVisible();
   await expect(page.getByRole('img', { name: '有自动生成练习版', exact: true })).toHaveCount(0);
+  await expect(playEntry).toHaveAccessibleName('播放乐谱，暂无可播放谱面');
+  await playEntry.click();
+  await expect(popup.getByText(emptyMessage)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(playEntry).toBeFocused();
   await libraryPicker();
   await expect(popup.getByText(emptyMessage)).toBeVisible();
-  await popup.getByRole('button', { name: '上传 MusicXML 附件' }).click();
+  await popup.getByRole('button', { name: '上传 MusicXML 或 MXL 附件' }).click();
   const uploadForm = page.getByRole('dialog', { name: '添加可播放乐谱' });
   await uploadForm.getByLabel('选择附件文件').setInputFiles({
     name: '合成新版本.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: Buffer.from(musicXmlFixture()),
@@ -184,9 +191,11 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   await expect(uploadForm).toHaveCount(0);
   await expect(rowMenu).toBeFocused();
   await expect(page).toHaveURL(library);
-  await libraryPicker();
-  await expect(popup.getByRole('button', { name: '合成新版本.musicxml' })).toBeVisible();
-  assert.equal(await popup.locator('.reader-practice-source').count(), 1);
+  await playEntry.click();
+  await expect(page).toHaveURL(reader);
+  await expect(page.getByTestId('musicxml-player')).toBeVisible();
+  await closePractice(page);
+  await expect(page).toHaveURL(library);
 
   const viewer = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const account = fixture.accounts[1];
@@ -200,18 +209,13 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   });
   await readerView.addInitScript(() => localStorage.setItem('reader-gesture-hint-seen', 'true'));
   await readerView.goto(library);
-  await readerView.getByRole('button', { name: '本地链路测试 更多操作' }).click();
-  await readerView.getByRole('menuitem', { name: '播放乐谱' }).click();
-  await expect(readerView.getByRole('button', { name: '合成新版本.musicxml' })).toBeVisible();
+  await readerView.locator('.attachment-count').click();
+  await expect(readerView.getByRole('button', { name: '合成新版本.musicxml', exact: true })).toBeVisible();
   const saved = await context.request.get(`${fixture.origin}/api/choirs/${fixture.choirId}/attachments?scoreIds=${fixture.scoreId}`, { headers: { 'X-Same-Page-Attachments': '2' } });
   const { attachments: rows } = await saved.json();
   const uploaded = rows.find(row => row.name === '合成新版本.musicxml');
   assert.equal((await context.request.delete(`${base}/${uploaded.id}?expectedRevision=1`)).status(), 204);
-  const viewerPicker = readerView.getByRole('dialog', { name: '练习谱', exact: true });
-  // Keep the viewer's live session and stale library state across the deletion.
-  // A document reload here discards both the picker and the in-memory directory.
-  await readerView.keyboard.press('Escape');
-  await expect(viewerPicker).toHaveCount(0);
+  // Keep the viewer's stale directory across deletion and navigation.
   await readerView.getByRole('link', { name: '本地链路测试', exact: true }).click();
   await expect(readerView).toHaveURL(reader);
   try {
@@ -220,12 +224,12 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
     t.diagnostic(JSON.stringify(evidence.events));
     throw error;
   }
-  const entry = readerView.getByRole('button', { name: '练习谱', exact: true });
+  const entry = readerView.getByRole('button', { name: '播放乐谱，暂无可播放谱面', exact: true });
   if (await readerView.locator('.reader-shell').getAttribute('data-chrome-visible') === null) {
     await readerView.locator('.page-reader__viewport').click();
   }
   await entry.click();
-  await expect(viewerPicker.getByText(emptyMessage)).toBeVisible();
-  await expect(viewerPicker.getByText('请联系有上传权限的成员添加 MusicXML 附件。')).toBeVisible();
-  await expect(viewerPicker.getByRole('button', { name: '上传 MusicXML 附件' })).toHaveCount(0);
+  await expect(readerView.getByText('请有权限的成员上传 MusicXML 或 MXL 附件。')).toBeVisible();
+  await expect(readerView.getByRole('button', { name: '上传 MusicXML 或 MXL 附件' })).toHaveCount(0);
+  await expect(readerView).toHaveURL(reader);
 });
