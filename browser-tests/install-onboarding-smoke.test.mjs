@@ -61,6 +61,10 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
   await expect(external.getByRole("textbox", { name: "合谱网址" })).toHaveValue(/\/install\?drive=.*#handoff=/);
   const cookies = (await safari.cookies()).filter(cookie => cookie.name === "same_page_guest");
   assert.equal(cookies.length, 1);
+  // A member link has no bearer. The browser's existing guest drive must
+  // not replace its target, even when that guest session is still valid.
+  await external.goto(fixture.origin + "/app/install?drive=other");
+  await expect(external.getByRole("link", { name: "登录或注册" })).toHaveAttribute("href", "/app/login?returnTo=%2Fchoirs%2Fother");
   // Models Safari 17.2+ documented cookie-copy contract, not actual OS install.
   const installed = await browser.newContext({ locale: "zh-CN", viewport: { width: 390, height: 844 } });
   await simulateStandalone(installed);
