@@ -18,7 +18,8 @@
 .file-library .file-menu-button { position: static; flex: 0 0 44px; width: 44px; height: 44px; }
 .file-row__play { flex: 0 0 44px; display: grid; place-items: center; height: 44px; padding: 0; border: 0; border-radius: .5rem; background: none; color: var(--ink); cursor: pointer; }
 .file-row__play:hover:enabled { background: var(--brand-soft); }
-.file-row__play:disabled { opacity: .3; cursor: default; }
+.file-row__play:disabled { cursor: default; }
+.file-row__play:is([data-empty], :disabled) svg { opacity: .42; }
 .file-row__offline { flex: 0 0 44px; }
 .library-empty-state { padding: 2.5rem 1rem; text-align: center; }
 .library-empty-state p { overflow-wrap: anywhere; }

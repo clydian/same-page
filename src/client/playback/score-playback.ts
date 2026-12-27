@@ -1,4 +1,4 @@
-export { CirclePlay as ScorePlaybackIcon } from 'lucide-react';
+export { Play as ScorePlaybackIcon } from 'lucide-react';
 import type { ScoreAttachment } from '../../shared/attachments';
 import type { ScoreSummary } from '../../shared/scores';
 

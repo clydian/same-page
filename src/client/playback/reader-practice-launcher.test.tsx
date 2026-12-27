@@ -15,7 +15,7 @@ const score: ScoreSummary = { id: 'score', choirId: 'drive', fileName: '排练.p
 const source = { score, choirId: 'drive', ownerKey: 'user:review', sessionId: 'session' };
 const audio = { id: 'audio', scoreId: score.id, name: '排练.wav', kind: 'audio', source: 'user', url: null, sizeBytes: 10, revision: 1, updatedAt: 1, trashExpiresAt: null };
 const props = { source, availability: 'online' as const, canUpload: false, onOpenChange: vi.fn(), onChanged: vi.fn() };
-const empty = '暂无手动上传或自动生成的可播放版本。';
+const empty = '这份乐谱还没有可播放的谱面。';
 beforeEach(() => { fetchMock.mockReset(); onlineState = 'authenticated'; });
 
 it('keeps the reader entry visible and loads the directory only when opened', async () => {
@@ -31,14 +31,14 @@ it('keeps the reader entry visible and loads the directory only when opened', as
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
   await act(async () => resolve(Response.json({ attachments: [audio] })));
   expect(await screen.findByText(empty)).toBeVisible();
-  expect(screen.getByText('请联系有上传权限的成员添加 MusicXML 附件。')).toBeVisible();
-  expect(screen.queryByRole('button', { name: '上传 MusicXML 附件' })).toBeNull();
+  expect(screen.getByText('请有权限的成员上传 MusicXML 或 MXL 附件。')).toBeVisible();
+  expect(screen.queryByRole('button', { name: '上传 MusicXML 或 MXL 附件' })).toBeNull();
 });
 
 it('offers the existing MusicXML upload form to accounts with upload permission', async () => {
   fetchMock.mockResolvedValueOnce(Response.json({ attachments: [] }));
   render(<ReaderPracticeLauncher {...props} source={{ ...source, score: { ...score, attachmentCount: 0 } }} canUpload open />);
-  const upload = await screen.findByRole('button', { name: '上传 MusicXML 附件' });
+  const upload = await screen.findByRole('button', { name: '上传 MusicXML 或 MXL 附件' });
   fireEvent.click(upload);
   expect(screen.getByRole('dialog', { name: '添加可播放乐谱' })).toBeVisible();
   expect(screen.getByLabelText('选择附件文件')).toHaveAttribute('accept', '.musicxml,.xml,.mxl');

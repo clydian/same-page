@@ -29,7 +29,7 @@ export function ReaderPracticeLauncher({ open, onOpenChange, ...picker }: Omit<S
   // A restored PDF may lack counters. Only consult this account's saved directory.
   const saved = useLibraryAttachments(choirId, available && score.musicXmlCount === undefined ? [score] : [],
     false, String(sessionId), ownerKey.replace(/^experience:/, ''), { includeEmpty: true });
-  const enabled = available && hasPlayback(score, saved.statusFor(score.id) === 'ready' ? saved.items : undefined);
+  const playable = hasPlayback(score, saved.statusFor(score.id) === 'ready' ? saved.items : undefined);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   useEffect(() => {
@@ -46,7 +46,8 @@ export function ReaderPracticeLauncher({ open, onOpenChange, ...picker }: Omit<S
   };
   return <>
     <div className="reader-playback-entries">
-      <ReaderToolButton placement="left" ref={trigger} className="reader-playback-entry" aria-label={library('playScore')} isDisabled={!enabled} aria-expanded={open} onPress={() => onOpenChange(!open)}>
+      <ReaderToolButton placement="left" ref={trigger} className="reader-playback-entry" aria-label={playable ? library('playScore') : t('playScoreEmpty')}
+        data-empty={!playable || undefined} isDisabled={!available} aria-expanded={open} onPress={() => onOpenChange(!open)}>
         <ScorePlaybackIcon size={21} aria-hidden="true" />
       </ReaderToolButton>
     </div>

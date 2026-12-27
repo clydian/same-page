@@ -55,7 +55,8 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
     onPlay({ ...source, attachment: single });
   }, [single, source, onClose, onPlay]);
   const loading = !items.length && (checking || directoryStatus === 'loading' || (active && metadata.pending && !metadata.error));
-  const empty = active && !loading && !metadata.error && directoryStatus === 'ready' && items.length === 0;
+  const knownEmpty = directoryStatus === 'ready' || score.musicXmlCount === 0 || score.attachmentCount === 0;
+  const empty = !loading && !items.length && knownEmpty && (offline || (active && !metadata.error));
 
   // A confirmed session change invalidates any rows and unsaved input for it.
   if (!valid || single || (loading && !showProgress && !uploading)) return null;
@@ -67,7 +68,7 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
     <div className="score-playback-picker" aria-busy={loading}>
       {loading && <LoadingStatus>{t('readingPracticeScores')}</LoadingStatus>}
       {availability === 'unavailable' && <p role="status">{t('listUnavailable')}</p>}
-      {offline && !loading && !items.length && <p role="status">{t('offlineNotReady')}</p>}
+      {offline && !loading && !items.length && !empty && <p role="status">{t('offlineNotReady')}</p>}
       {active && metadata.error && !items.length && <div className="score-playback-feedback">
         <p role="status">{t('listUnavailable')}</p>
         <Button className="secondary-button" onPress={metadata.retry}>{t('retry')}</Button>
