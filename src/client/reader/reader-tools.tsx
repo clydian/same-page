@@ -1,6 +1,6 @@
 import { Grid2X2, Maximize2, Minus, X } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
-import { Button, Tooltip, TooltipTrigger } from "react-aria-components";
+import { ReaderToolButton } from "./reader-tool-button";
 import { useMessages } from "../../i18n";
 import { MechanicalMetronome, MusicLookup, PianoKeys, PitchTrace } from "../components/tool-icons";
 import { useInputVisibility } from "../platform/use-input-visibility";
@@ -51,16 +51,13 @@ function ReaderToolLauncher({ compact, selected, onSelect }: {
     {(Object.keys(tools) as ReaderTool[]).map(tool => {
       if (compact && !expanded && tool !== selected) return null;
       const { Icon } = tools[tool];
-      return <TooltipTrigger key={tool}>
-        <Button aria-label={labels[tool]} aria-pressed={selected === tool} onPress={() => onSelect(tool)}>
-          <Icon size={21} aria-hidden="true" />
-        </Button>
-        <Tooltip className="practice-tooltip" placement="right">{labels[tool]}</Tooltip>
-      </TooltipTrigger>;
+      return <ReaderToolButton key={tool} placement="right" aria-label={labels[tool]} aria-pressed={selected === tool} onPress={() => onSelect(tool)}>
+        <Icon size={21} aria-hidden="true" />
+      </ReaderToolButton>;
     })}
-    {compact && <Button aria-label={t("tools")} aria-expanded={expanded} onPress={() => setExpanded(!expanded)}>
+    {compact && <ReaderToolButton placement="right" aria-label={t("tools")} aria-expanded={expanded} onPress={() => setExpanded(!expanded)}>
       {expanded ? <X size={21} /> : <Grid2X2 size={20} aria-hidden="true" />}
-    </Button>}
+    </ReaderToolButton>}
   </div>;
 }
 
@@ -112,11 +109,11 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
               y: rect.height <= size.height ? y : clamp((event.clientY - rect.top - grab.current.y) / (rect.height - size.height)),
             });
           }} />
-        {canMinimize && <Button aria-label={t(minimized ? "expandTool" : "minimizeTool", { tool: label })}
+        {canMinimize && <ReaderToolButton placement="top" aria-label={t(minimized ? "expandTool" : "minimizeTool", { tool: label })}
           aria-expanded={!minimized} onPress={() => setMinimized(value => !value)}>
           {minimized ? <Maximize2 size={17} /> : <Minus size={20} />}
-        </Button>}
-        <Button autoFocus aria-label={t("close")} onPress={onClose}><X size={21} /></Button>
+        </ReaderToolButton>}
+        <ReaderToolButton placement="top" autoFocus aria-label={t("close")} onPress={onClose}><X size={21} /></ReaderToolButton>
       </header>
       <Suspense fallback={<div className="reader-tool-loading" role="status">{t("preparing")}</div>}><Panel hidden={hidden} minimized={minimized} /></Suspense>
     </section>

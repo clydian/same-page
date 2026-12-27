@@ -13,6 +13,7 @@ import type { AnnotationTool } from "../annotations/annotation-overlay";
 import { isShapeTool, shapeIconPaths, shapeTools, type ShapeTool } from "../annotations/shape-tools";
 import type { AnnotationEditor } from "../annotations/annotation-editor";
 import "./reader-ux.css";
+import { ReaderToolButton } from "./reader-tool-button";
 import { LayerChoiceContent } from "./layer-choice";
 import { groupReaderLayers } from "./reader-layer-groups";
 import { StyleFields } from "../annotations/style-fields";
@@ -140,9 +141,10 @@ export function ReaderEditingControls({
       <div className="annotation-control-group annotation-drawing-tools" aria-label={t("tools")}>
         <div className="segmented-control" aria-label={t("noteTools")}>
           {(["select", "ink", "highlighter", "eraser", "text"] as const).map((entry) => (
-            <Button
+            <ReaderToolButton placement="top"
               isDisabled={controlsDisabled}
               aria-label={toolNames[entry]}
+              hint={entry === tool && toolHasStyle ? t("namedToolSettings", { tool: toolNames[entry] }) : undefined}
               aria-pressed={tool === entry}
               aria-haspopup={entry === tool && toolHasStyle ? "dialog" : undefined}
               aria-expanded={entry === tool && toolHasStyle ? panelSource === entry : undefined}
@@ -154,18 +156,18 @@ export function ReaderEditingControls({
                 else { setPanelSource(null); onToolChange(entry); }
               }}
             >
-              <AnnotationToolIcon tool={entry} label={entry === tool && toolHasStyle ? t("namedToolSettings", { tool: toolNames[entry] }) : toolNames[entry]} />
+              <AnnotationToolIcon tool={entry} />
               {tool === entry && <span className="annotation-tool-name" aria-hidden="true">{toolNames[entry]}</span>}
-            </Button>
+            </ReaderToolButton>
           ))}
           <DialogTrigger onOpenChange={open => { if (open) setPanelSource(null); }}>
-            <Button isDisabled={controlsDisabled}
+            <ReaderToolButton placement="top" isDisabled={controlsDisabled}
               className="annotation-tool-button annotation-tool-divider"
               aria-label={t("shapeTools")} aria-pressed={shapeSelected}
               aria-describedby={shapeSelected ? shapeDescriptionId : undefined}>
-              <ShapeIcon label={t("shapeTools")} shape={shapeSelected ? tool : undefined} />
+              <ShapeIcon shape={shapeSelected ? tool : undefined} />
               {shapeSelected && <span className="annotation-tool-name" id={shapeDescriptionId}>{toolNames[tool]}</span>}
-            </Button>
+            </ReaderToolButton>
             <Popover className="annotation-style-popover annotation-shape-picker" placement="top end" offset={12}>
               <Dialog ref={shapePanel} aria-label={t("shapeTools")} data-no-native-selection>
                 {({ close }) => <>
@@ -199,25 +201,25 @@ export function ReaderEditingControls({
         {selectedLayer?.kind === "personal" && <label className="annotation-toolbar-color"><span style={{ background: toolHasStyle ? toolColor : "#e5e7e5" }} /><input type="color" aria-label={t("toolColor")} title={toolHasStyle ? t("toolColor") : t("colorUnavailableForTool")} disabled={isDisabled || !selectedLayer.canEdit || !toolHasStyle} value={toolHasStyle ? toolColor : "#e5e7e5"} onChange={event => onColorChange(event.target.value)} /></label>}
       </div>
       <div className="annotation-control-group annotation-history-controls" aria-label={t("history")}>
-        <Button
+        <ReaderToolButton placement="top"
           isDisabled={isDisabled || !selectedLayer?.canEdit || !canUndo}
           aria-label={t("undo")}
           className="annotation-tool-button"
           onPress={() => activeLayerId ? void editor.undo(activeLayerId) : undefined}
         >
           <Undo2 aria-hidden="true" size={20} />
-        </Button>
-        <Button
+        </ReaderToolButton>
+        <ReaderToolButton placement="top"
           isDisabled={isDisabled || !selectedLayer?.canEdit || !canRedo}
           aria-label={t("redo")}
           className="annotation-tool-button"
           onPress={() => activeLayerId ? void editor.redo(activeLayerId) : undefined}
         >
           <Redo2 aria-hidden="true" size={20} />
-        </Button>
+        </ReaderToolButton>
       </div>
       {settingsSlot && createPortal(
-        <Button
+        <ReaderToolButton
           className="reader-icon-button annotation-settings-trigger"
           aria-label={t("annotationSettings")}
           aria-haspopup="dialog"
@@ -225,7 +227,7 @@ export function ReaderEditingControls({
           aria-controls={showingSettings ? panelId : undefined}
           isDisabled={controlsDisabled}
           onPress={event => togglePanel("settings", event.target)}
-        ><Settings size={21} aria-hidden="true" /></Button>,
+        ><Settings size={21} aria-hidden="true" /></ReaderToolButton>,
         settingsSlot,
       )}
       <Popover
@@ -333,14 +335,13 @@ function LayerSlotButton({
 
 const toolIcons = { select: Lasso, text: Type, ink: Pencil, highlighter: Highlighter, eraser: Eraser };
 
-function AnnotationToolIcon({ tool, label }: { tool: Exclude<AnnotationTool, ShapeTool>; label: string }) {
+function AnnotationToolIcon({ tool }: { tool: Exclude<AnnotationTool, ShapeTool> }) {
   const Icon = toolIcons[tool];
-  return <Icon aria-hidden="true" size={20}><title>{label}</title></Icon>;
+  return <Icon aria-hidden="true" size={20} />;
 }
 
-function ShapeIcon({ shape, label }: { shape?: ShapeTool; label?: string }) {
+function ShapeIcon({ shape }: { shape?: ShapeTool }) {
   return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    {label && <title>{label}</title>}
     {shape ? <path d={shapeIconPaths[shape]} /> : <><rect x="2" y="3" width="11" height="9" rx="1" /><path d="M22 10L6 16L22 21" /></>}
   </svg>;
 }

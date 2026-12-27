@@ -8,6 +8,7 @@ import { GuestNoteDialog } from "../auth/guest-note-invitation";
 import { ReaderPracticeLauncher } from "../playback/reader-practice-launcher";
 import { ComparisonPdf } from "../playback/comparison-pdf";
 import { playbackStore, playbackViewStore } from "../playback/playback-store";
+import { ReaderToolButton } from "../reader/reader-tool-button";
 import { ReaderTools } from "../reader/reader-tools";
 import { ReaderGuide } from "../reader/reader-guide";
 import { ReaderLayerPanel } from "../reader/reader-layer-panel";
@@ -51,7 +52,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  Button, Tooltip, TooltipTrigger, Modal, ModalOverlay, Popover,
+  Button, Modal, ModalOverlay, Popover,
 } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
 import { Link, useParams } from "react-router-dom";
@@ -560,20 +561,17 @@ function ReaderPageContent() {
             </span></>}
           </p>}
           {!editing && <div className="reader-chrome__leading">
-            <Button ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
+            <ReaderToolButton ref={readerBackTrigger} aria-label={t("backToDrive")} className="reader-chrome__back reader-icon-button" onPress={closeScore}>
               <ArrowLeft aria-hidden="true" size={21} />
-            </Button>
-            {!compact && <TooltipTrigger>
-              <Button aria-label={t("sharePdf")} className="reader-icon-button" onPress={() => setExportOpen(true)}>
-                <Share aria-hidden="true" size={21} />
-              </Button>
-              <Tooltip className="offline-score-tooltip">{t("sharePdf")}</Tooltip>
-            </TooltipTrigger>}
+            </ReaderToolButton>
+            {!compact && <ReaderToolButton aria-label={t("sharePdf")} className="reader-icon-button" onPress={() => setExportOpen(true)}>
+              <Share aria-hidden="true" size={21} />
+            </ReaderToolButton>}
           </div>}
           <div className="reader-chrome__actions-stack">
             <div className="reader-chrome__actions">
               {editing && <div className="reader-settings-slot" ref={setSettingsSlot} />}
-              <Button
+              <ReaderToolButton
                 aria-describedby={editAvailability === "ready" ? undefined : "reader-edit-status"}
                 aria-label={editing ? t("finishEditing") : t("edit")}
                 aria-description={editing ? t("resumeReadingHint") : t("startEditingHint")}
@@ -587,8 +585,8 @@ function ReaderPageContent() {
                 onPress={() => editing ? navigation.afterEditing(() => { /* Completion is performed by the editing exit layer. */ }) : requestEditing()}
               >
                 {editing ? <Check aria-hidden="true" size={24} strokeWidth={2.4} /> : <Pencil aria-hidden="true" size={21} />}
-              </Button>
-              {!editing && <Button
+              </ReaderToolButton>
+              {!editing && <ReaderToolButton
                 ref={layersTrigger}
                 aria-label={t("noteLayers")}
                 aria-expanded={readerPanel === "layers"}
@@ -596,8 +594,8 @@ function ReaderPageContent() {
                 onPress={() => { if (editing) navigation.afterEditing(() => openReaderPanel("layers")); else openReaderPanel("layers"); }}
               >
                 <Layers aria-hidden="true" size={21} />
-              </Button>}
-              {!editing && <Button
+              </ReaderToolButton>}
+              {!editing && <ReaderToolButton
                 ref={moreTrigger}
                 aria-label={t("more")}
                 aria-expanded={moreOpen}
@@ -605,7 +603,7 @@ function ReaderPageContent() {
                 onPress={() => setMoreOpen((open) => !open)}
               >
                 <Ellipsis aria-hidden="true" size={21} />
-              </Button>}
+              </ReaderToolButton>}
             </div>
             {editAvailability !== "ready" && !(editAvailability === "preparing" && readerPanel !== null) ? (
               <p
@@ -729,13 +727,10 @@ function ReaderPageContent() {
         {assistantVisible && (assistantOnline || assistant !== undefined) &&
         <div className="reader-playback-entries reader-assistant-entry">
           {assistantLoadFailed && <span role="alert">{t("assistant.loadFailed")}</span>}
-          <TooltipTrigger>
-            <Button className="reader-playback-entry" aria-busy={!!assistant && !ScoreAssistant} aria-label={t("assistant.title")} aria-expanded={!!assistant}
-              onPress={() => void toggleAssistant()}>
-              <AssistantIcon />
-            </Button>
-            <Tooltip placement="left" className="offline-score-tooltip">{t("assistant.title")}</Tooltip>
-          </TooltipTrigger>
+          <ReaderToolButton placement="left" className="reader-playback-entry" aria-busy={!!assistant && !ScoreAssistant} aria-label={t("assistant.title")} aria-expanded={!!assistant}
+            onPress={() => void toggleAssistant()}>
+            <AssistantIcon />
+          </ReaderToolButton>
         </div>}
         {ScoreAssistant && assistant !== undefined && <ScoreAssistant fileName={score.fileName} user={identity.authenticatedUserId} key={JSON.stringify([assistantScope, score.currentVersion.id])}
           visible={assistant && assistantVisible} online={assistantOnline}
