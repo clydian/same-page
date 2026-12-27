@@ -1,3 +1,4 @@
+import { downloads, type Download } from "./preparation-tasks";
 import type { ScoreSummary } from "../../shared/scores";
 import { readBody } from "../../shared/read-transport";
 import { diagnosticRead } from "../diagnostics/diagnostics";
@@ -5,23 +6,6 @@ import { untilAborted } from "../platform/abortable";
 import { sha256Hex } from "./offline-score-verification";
 
 export type ScorePdfProgress = { loadedBytes: number; totalBytes: number };
-type Download = {
-  ownerKey: string;
-  controller: AbortController;
-  promise: Promise<ArrayBuffer>;
-  progress: ScorePdfProgress | null;
-  listeners: Set<(progress: ScorePdfProgress) => void>;
-  references: number;
-};
-const downloads = new Map<string, Download>();
-
-export function revokeScorePdfDownloads(userId: string) {
-  for (const [key, download] of downloads) {
-    if (download.ownerKey === `user:${userId}` || download.ownerKey === `experience:user:${userId}`) {
-      download.controller.abort(); downloads.delete(key);
-    }
-  }
-}
 
 // Online opening and offline saving own separate leases on the same immutable
 // bytes. Releasing an open must not interrupt an explicit save's lease.

@@ -1,9 +1,9 @@
 import Dexie from 'dexie';
 import { publishedQuestionSchema, SIGHT_SINGING_SCORE_MAX_BYTES, type PracticeQuestionType, type PublishedQuestion } from '../../shared/sight-singing';
 import { readAvailableOfflineSession } from '../auth/offline-session';
-import { captureOfflineFileFence } from '../offline/local-files';
 import { readOfflineFileBytes, sha256Hex } from '../offline/offline-score-verification';
 import { ACTIVE_LOCAL_OWNER_KEY, localDatabase, type SystemRecord } from '../platform/local-database';
+import { captureOfflineFileFence } from '../offline/preparation-tasks';
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, withLocalWorkspaceTransaction } from '../platform/local-workspace';
 import { publishedQuestionFilePrefix, publishedQuestionFiles, publishedQuestionStorageId } from '../platform/published-question-files';
 

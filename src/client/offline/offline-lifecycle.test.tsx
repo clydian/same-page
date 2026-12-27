@@ -6,6 +6,7 @@ import { Blob as NodeBlob } from "node:buffer";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { activateVerifiedOfflineScore, findActiveOfflineScore, localDatabase, type OfflineScoreRecord } from "../platform/local-database";
+import { captureOfflineFileFence } from "./preparation-tasks";
 import { activateAuthenticatedLocalOwner, captureLocalWorkspaceSession, resolveLocalWorkspace } from "../platform/local-workspace";
 import { useOfflineScore } from "./use-offline-score";
 import { findVerifiedOfflineScore, sha256Hex, verifyOfflineScore } from "./offline-score-verification";
@@ -126,7 +127,7 @@ it("a late older download cannot replace a newer activation from another reader"
 
 
 it("clearing files preserves the held document and annotations but fences a late download even with no active copy", async () => {
-  const { captureOfflineFileFence, clearLocalFiles, localFileInventory } = await import("./local-files");
+  const { clearLocalFiles, localFileInventory } = await import("./local-files");
   const record = await recordFor();
   const fence = await captureOfflineFileFence(record);
   await activateVerifiedOfflineScore(record);
