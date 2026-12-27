@@ -10,7 +10,7 @@ import type { DriveCapabilities } from "../../shared/drive-permissions";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import type { ScoreSummary } from "../../shared/scores";
 import { FloatingAddButton } from "../components/floating-add-button";
-import { LoadingStatus } from "../components/loading-status";
+import { PageLoading } from "../components/loading-status";
 import { Menu } from "../navigation/overlays";
 import { readerHref } from "../reader/reader-entry";
 import { formatBytes } from "../score-library/library-format";
@@ -331,7 +331,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             </Popover>
           </MenuTrigger>)}
       </div>}
-      {!displayed && loadIssue === null && <LoadingStatus>{t("materials.loading")}</LoadingStatus>}
+      {!displayed && loadIssue === null && <PageLoading>{t("materials.loading")}</PageLoading>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
         {writable && available && <Button className="secondary-button" onPress={retryDirectory}>{t("retry")}</Button>}

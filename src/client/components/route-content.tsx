@@ -11,7 +11,7 @@ import { AppHeader } from "./app-header";
 import { BottomNavigation } from "./bottom-navigation";
 import { OrdinaryPage } from "./ordinary-page";
 import { TaskHeader } from "./task-header";
-import { LoadingStatus } from "./loading-status";
+import { PageLoading } from "./loading-status";
 import { RouteFailure } from "./route-failure";
 import { driveSettingsTitleKey } from "./route-titles";
 
@@ -79,7 +79,7 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
       {home && !failed && <><AppHeader /><h1>{title}</h1></>}
       {(tab || (home && failed)) && <h1 className="visually-hidden">{title}</h1>}
       {failed ? <RouteFailure title={title} back={back} /> : <>
-        <LoadingStatus>{t("routeLoading", { title })}</LoadingStatus>
+        <PageLoading>{t("routeLoading", { title })}</PageLoading>
         <Link className="text-button" state={{ home: true }} to={back.to}>{back.label}</Link>
       </>}
     </main>
