@@ -152,6 +152,8 @@ function placePitchLabels(notes: NoteTarget[], results: ReadonlyMap<string, Nota
     const above = centerY(bounds) - labelHeight - 3;
     // A beam or stem can sit right above the notehead. Prefer moving just
     // beyond the engraving to piling numbers in the middle of the staff.
+    // 1.9 can group the staff and attribution into a single obstacle.
+    // Allow one more row above it while keeping the label on the sheet.
     const position = [0, 14].map(offset => {
       const candidate = { x: centerX(bounds) - w / 2 + offset, y: above, w, h: labelHeight };
       for (const obstacle of engraving) {
@@ -160,7 +162,7 @@ function placePitchLabels(notes: NoteTarget[], results: ReadonlyMap<string, Nota
       return candidate;
     }).find(candidate =>
       candidate.x >= system.x && candidate.x + w <= system.x + system.w &&
-      candidate.y >= Math.max(0, above - 38) && candidate.y + labelHeight <= system.y + system.h &&
+      candidate.y >= Math.max(0, above - 3 * labelHeight) && candidate.y + labelHeight <= system.y + system.h &&
       !occupied.some(bounds => overlaps(candidate, bounds)));
     if (!position) return [];
     occupied.push(position);

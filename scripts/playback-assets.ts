@@ -13,6 +13,13 @@ export function playbackAssets(buildId: string, assetBase = "/"): Plugin {
   return {
     name: 'same-page-playback-assets', enforce: 'pre',
     transform(code, id) {
+      // The 1.9 plugin emits a sibling URL after Vite's renderBuiltUrl hook.
+      // Keep the dedicated worker inside the service worker's /app/ scope.
+      if (id.replaceAll('\\', '/').endsWith('/@coderline/alphatab/dist/alphaTab.mjs')) {
+        const scoped = code.replace(/new Worker\((new URL\([^)]*import\.meta\.url\))/, 'new Worker("/app" + $1.pathname');
+        if (scoped === code) throw new Error('alphaTab worker entry changed');
+        return scoped;
+      }
       if (!/\/(?:packages\/player|node_modules\/@same-page\/player)\/dist\/session\.js$/.test(id.replaceAll('\\', '/'))) return;
       if (!code.includes("'/font/'") || !code.includes("'/soundfont/sonivox.sf2'")) throw new Error('player_resource_contract_changed');
       if (assetBase === `/_releases/${buildId}/`) {

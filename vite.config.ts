@@ -92,10 +92,9 @@ export default defineConfig(({ isPreview, command, mode }) => {
   experimental: {
     renderBuiltUrl(file, { hostType, hostId }) {
       if (assetBase !== "/" && hostType === "js" && /^assets\/musicxml-engine-/.test(hostId)
-        && /^assets\/(?:alphaTab\.(?:worker|worklet)|prepare\.worker)-[^/]+\.js$/.test(file)) {
+        && /^assets\/prepare\.worker-[^/]+\.js$/.test(file)) {
         // Keep dedicated workers in /app/ while resolving their release from
-        // the engine module. The worklet uses the ordinary release URL.
-        if (file.includes(".worklet-")) return { relative: true };
+        // the engine module. alphaTab URLs are handled by playbackAssets.
         const sibling = JSON.stringify(file.slice("assets/".length));
         return { runtime: `"/app" + new URL(${sibling}, import.meta.url).pathname` };
       }

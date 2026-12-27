@@ -2,7 +2,7 @@ export const appLaunchPath = "/app/";
 
 // Keep one canonical cache key and one physical release object per worker.
 export function workerAssetPath(path: string) {
-  return /^\/app\/(?:_releases\/[a-f0-9]{40}\/)?assets\/[\w.-]+\.worker-[\w-]+\.m?js$/.test(path)
+  return /^\/app\/(?:_releases\/[a-f0-9]{40}\/)?assets\/(?:[\w.-]+\.worker|alphaTab\.core)-[\w-]+\.m?js$/.test(path)
     ? path.slice(4) : undefined;
 }
 

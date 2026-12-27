@@ -31,11 +31,11 @@ function harness(options = {}) {
  api.renderScores = scores => { playbackScores = scores; api.renderScore(); };
  api.tempoAt = tick => playbackTempo(api.tickCache.masterBars, tick, playbackScores[0]?.tempoMeasures);
  const importScore = prepared => ({
-  score: {tracks:[{name:'Voice',index:0},{name:'Voice',index:1}]},
+  score: {stylesheet:{},tracks:[{name:'Voice',index:0},{name:'Voice',index:1}]},
   tempoMeasures: prepared.tempoMeasures ?? [],
   measureLabels: prepared.measureLabels,
  });
- const create = factory(value=>['score','piano','aahs','oohs'].includes(value),()=>api,()=>{},importScore,{NotationElement,PlayerMode:{EnabledSynthesizer:1},ScrollMode:{Off:0,OffScreen:2},synth:{PlayerState:{Playing:1}},model:{Color:model.Color,BarNumberDisplay:{Hide:1}}},()=>{},isMusicXmlInstrument,()=>[],ScoreFollowSession,ScoreFollowScroll,playbackMillisecondsUntil,isPointerDrag,createPlaybackMeasureIndex,playbackMeasureVisits,CollectionPlaybackError,PlaybackChannelError,MusicXmlError,isCompatibleMusicXmlPreparation,()=>playbackAudioSession(options.audioNavigator),defaultNotationScale,lyricFontSize,lyricSizeRange);
+ const create = factory(value=>['score','piano','aahs','oohs'].includes(value),()=>api,()=>{},importScore,{NotationElement,PlayerMode:{EnabledSynthesizer:1},ScrollMode:{Off:0,OffScreen:2},synth:{PlayerState:{Playing:1}},model:{Color:model.Color,BarNumberDisplay:model.BarNumberDisplay}},()=>{},isMusicXmlInstrument,()=>[],ScoreFollowSession,ScoreFollowScroll,playbackMillisecondsUntil,isPointerDrag,createPlaybackMeasureIndex,playbackMeasureVisits,CollectionPlaybackError,PlaybackChannelError,MusicXmlError,isCompatibleMusicXmlPreparation,()=>playbackAudioSession(options.audioNavigator),defaultNotationScale,lyricFontSize,lyricSizeRange);
 
 
  const element={getBoundingClientRect(){return {top:-(options.scrollElement?.scrollTop ?? 0)};},addEventListener(_,fn){ready=fn;},removeEventListener(){},querySelector(){return null;}};

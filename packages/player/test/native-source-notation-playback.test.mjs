@@ -33,7 +33,7 @@ function capture(xml, layout = at.LayoutMode.Page) {
   const events = file.tracks.flatMap(track => track.events);
   const selected = kind => events.filter(event => event.constructor.name === kind).map(event => [event.tick, event.noteKey]);
   const svg = pieces.join('').replace(/&#x([0-9a-f]+);/gi, (_, value) => String.fromCodePoint(parseInt(value, 16))).replace(/&#(\d+);/g, (_, value) => String.fromCodePoint(+value));
-  return {score, svg, on: selected('NoteOnEvent'), off: selected('NoteOffEvent'), bounds: generator.tickLookup.masterBars.map(bar => [bar.start, bar.end])};
+  return {score, svg, events, on: selected('NoteOnEvent'), off: selected('NoteOffEvent'), bounds: generator.tickLookup.masterBars.map(bar => [bar.start, bar.end])};
 }
 
 for (const layout of [at.LayoutMode.Page, at.LayoutMode.Horizontal]) {
@@ -124,4 +124,15 @@ test('mid-measure key changes begin on the written beat and carry into the next 
   assert.deepEqual([first.getKeySignatureAt(0), first.getKeySignatureAt(960), next.keySignature], [0, 1, 1]);
   assert.match(got.svg, /\uE262/);
   assert.deepEqual(got.on, [[0,69],[960,69],[1920,67]]);
+});
+
+test('a tied vocal attack keeps its scoop and final falloff through the score round trip', () => {
+  const segment = (tie, mark) => note('A', 4, `<tie type="${tie}"/><notations><tied type="${tie}"/><articulations><${mark}/></articulations></notations>`);
+  const { svg, on, events } = capture(scoreXml(
+    `<measure number="1">${attrs}${segment('start', 'scoop')}</measure><measure number="2">${segment('stop', 'falloff')}</measure>`));
+  assert.deepEqual(on, [[0, 69]]);
+  for (const glyph of ['\uE5D0', '\uE5D7']) assert.equal(svg.split(glyph).length, 2);
+  const bends = events.filter(event => event instanceof at.midi.NoteBendEvent && event.slideId);
+  assert.ok(bends[0].tick < 480);
+  assert.equal(bends.at(-1).tick, 1920);
 });

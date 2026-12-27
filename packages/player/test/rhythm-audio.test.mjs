@@ -32,3 +32,42 @@ test('shipped SONiVOX renders distinct audible downbeats and weak beats, includi
  assert.ok(Math.abs(energy(0)-energy(.5))>1e-8,'accents are audibly distinct');
  synth.destroy();
 });
+
+test('vocal slides shape only the marked attack, even when another voice shares its channel and pitch', () => {
+ const soundfont = new Uint8Array(readFileSync(path.join(
+   path.dirname(path.dirname(require.resolve('@coderline/alphatab'))), 'dist/soundfont/sonivox.sf2'
+ )));
+ const render = (program, marks) => {
+   const output = new MemoryOutput(), synth = new alphaTab.synth.AlphaSynth(output, 100);
+   const file = new alphaTab.midi.MidiFile(), handler = new alphaTab.midi.AlphaSynthMidiFileHandler(file);
+   handler.addTimeSignature(0, 4, 4);
+   handler.addTempo(0, 120);
+   handler.addProgramChange(0, 0, 0, program);
+   for (const marked of marks) {
+     handler.addNote(0, 0, 960, 69, 55, 0, marked ? { scoopTicks: 307, falloffTicks: 307 } : undefined);
+   }
+   handler.finishTrack(0, 1920);
+   synth.loadSoundFont(soundfont, false);
+   synth.loadMidiFile(alphaTab.model.JsonConverter.jsObjectToMidiFile(alphaTab.model.JsonConverter.midiFileToJsObject(file)));
+   synth.metronomeVolume = 0;
+   let finished = false;
+   synth.finished.on(() => { finished = true; });
+   synth.play();
+   for (let pulls = 0; !finished && pulls < 500; pulls++) output.sampleRequest.trigger();
+   assert.equal(finished, true);
+   synth.destroy();
+   return Float32Array.from(output.chunks.flatMap(chunk => Array.from(chunk)));
+ };
+
+ const plain = render(52, [false]);
+ const slide = render(52, [true]);
+ const together = render(52, [true, false]);
+ let difference = 0, overlapError = 0;
+ for (let i = 0; i < 44100; i++) {
+   difference = Math.max(difference, Math.abs(slide[i] - plain[i]));
+   overlapError = Math.max(overlapError, Math.abs(together[i] - slide[i] - plain[i]));
+ }
+ assert.ok(difference > 0.005, 'the vocal contour changes the rendered PCM');
+ assert.ok(overlapError < 1e-5, 'the simultaneous unmarked unison keeps its original PCM');
+ assert.deepEqual(render(0, [true]), render(0, [false]), 'the same mark plays at fixed pitch on acoustic piano');
+});

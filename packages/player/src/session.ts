@@ -109,7 +109,8 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
       // as painting; keep other notation fonts at their existing sizes.
       elementFonts: new Map([['EffectLyrics', `italic ${lyricFontSize(lyricSizeRange.standard)}px Georgia, serif`]]),
     } },
-    player: { playerMode: alphaTab.PlayerMode.EnabledSynthesizer, soundFont: '/soundfont/sonivox.sf2', enableCursor: true,
+    // Keep enough samples queued for the Worklet across a long UI task.
+    player: { bufferTimeInMilliseconds: 1800, playerMode: alphaTab.PlayerMode.EnabledSynthesizer, soundFont: '/soundfont/sonivox.sf2', enableCursor: true,
       enableAnimatedBeatCursor: true, enableElementHighlighting: true, enableUserInteraction: false,
       scrollElement: viewport ?? element, scrollMode: alphaTab.ScrollMode.Off },
   });
@@ -554,6 +555,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
         for (const track of score.tracks) track.lineBreaks?.clear();
         // For custom source numbering and repeated visits,
         // replace those glyphs with labels positioned from the same post-render bounds.
+        score.stylesheet.barNumberDisplay = alphaTab.model.BarNumberDisplay.AllBars;
         if (customMeasureLabels) for (const track of score.tracks) for (const staff of track.staves) for (const bar of staff.bars) bar.barNumberDisplay = alphaTab.model.BarNumberDisplay.Hide;
         assignPlaybackChannels(score.tracks);
         const partTimbres = musicXmlPartTimbres(prepared);
