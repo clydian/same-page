@@ -1,5 +1,4 @@
-import { Environment, Settings } from '@coderline/alphatab';
-import { loadPracticeSoundFont } from '../playback/practice-soundfont';
+import type { Environment } from '@coderline/alphatab';
 import { RhythmAudioRun } from '../rhythm-practice/audio-run';
 
 export const pianoSounds = [
@@ -12,6 +11,12 @@ export const pianoSounds = [
   { program: 46, label: 'harp' },
 ] as const;
 
+// The keyboard can preload without pulling the synth into every tool.
+export async function preparePianoAudio() {
+  const { Environment, Settings, loadPracticeSoundFont } = await import('./piano-resources');
+  return { Environment, Settings, soundFont: await loadPracticeSoundFont() };
+}
+
 export function openPiano(onInterrupt: () => void, initialProgram: number) {
   const run = new RhythmAudioRun(onInterrupt);
   const { context } = run;
@@ -20,7 +25,7 @@ export function openPiano(onInterrupt: () => void, initialProgram: number) {
   let program = initialProgram;
   let output: Awaited<ReturnType<typeof Environment.createLivePiano>> | undefined;
   const ready = run.prepare(async () => {
-    const soundFont = await loadPracticeSoundFont();
+    const { Environment, Settings, soundFont } = await preparePianoAudio();
     lifetime.signal.throwIfAborted();
     output = await Environment.createLivePiano(context, new Settings(), soundFont, lifetime.signal, onInterrupt,
       pianoSounds.map(sound => sound.program));

@@ -1,6 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
-import { loadPracticeSoundFont } from '../playback/practice-soundfont';
-import { openPiano } from './piano-audio';
+import { openPiano, preparePianoAudio } from './piano-audio';
 
 type Input = number | 'keyboard';
 export type PianoRow = 'lower' | 'upper';
@@ -35,7 +34,7 @@ export function usePianoVoices(exclusiveRef?: RefObject<(() => void) | null>) {
   }, [dispose]);
 
   useEffect(() => {
-    void loadPracticeSoundFont().catch(() => {});
+    void preparePianoAudio().catch(() => {});
     const controller = new AbortController();
     const options = { signal: controller.signal };
     window.addEventListener('blur', silence, options);
