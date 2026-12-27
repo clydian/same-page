@@ -36,6 +36,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Set up Python for trace sanitization
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
       - name: Verify preinstalled browser environment
         timeout-minutes: 1
         run: node .github/scripts/verify-browsers.mjs
