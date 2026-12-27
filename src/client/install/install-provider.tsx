@@ -1,4 +1,3 @@
-import type { StartupFacts } from "../diagnostics/startup";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useMessages } from "../../i18n";
@@ -12,7 +11,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Download, X } from "lucide-react";
 import { Dialog } from "../navigation/overlays";
-import { desktopInstallGuide, detectInstallGuide, InstallContext } from "./install-context";
+import { appModes, displayMode, desktopInstallGuide, detectInstallGuide, InstallContext } from "./install-context";
 import { canSuggestInstall, dismissInstallSuggestion, rememberAppSeen } from "./install-suggestion";
 import "./install.css";
 
@@ -22,14 +21,6 @@ type InstallChoice = { outcome: "accepted" | "dismissed" };
 interface InstallPromptEvent extends Event {
   prompt(): Promise<InstallChoice | void>;
   userChoice?: Promise<InstallChoice>;
-}
-
-const appModes = ["standalone", "minimal-ui", "window-controls-overlay", "fullscreen"] as const;
-function displayMode(): StartupFacts["mode"] {
-  // Older APKs can still open / in a Custom Tab.
-  if (/^android-app:\/\/com\.clyapps\.samepage(?:\/|$)/.test(document.referrer)) return "android-referrer";
-  if ("standalone" in navigator && navigator.standalone === true) return "standalone";
-  return appModes.find(mode => window.matchMedia?.(`(display-mode: ${mode})`).matches) ?? "browser";
 }
 
 // Keep the App registration and its offline cache keyed to /app/. An older
