@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
-import { PageLoading } from '../components/loading-status';
+import { LoadingStatus } from '../components/loading-status';
 import { RouteFailure } from '../components/route-failure';
 import { useAppNavigation } from '../navigation/navigation-context';
 import './pitch-monitor.css';
@@ -33,6 +33,6 @@ export function PitchMonitorRouteFeedback({ failed }: { failed: boolean }) {
 
   return <PitchMonitorShell>
     {failed ? <div className="pitch-monitor-route-failure"><RouteFailure title={title} /></div>
-      : <div className="pitch-monitor-message"><PageLoading>{t('routeLoading', { title })}</PageLoading></div>}
+      : <div className="pitch-monitor-message"><LoadingStatus page>{t('routeLoading', { title })}</LoadingStatus></div>}
   </PitchMonitorShell>;
 }

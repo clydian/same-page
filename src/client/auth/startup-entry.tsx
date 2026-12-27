@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { libraryRoute } from "../score-library/library-route";
-import { PageLoading } from "../components/loading-status";
+import { LoadingStatus } from "../components/loading-status";
 import { DrivePage } from "../score-library/drive-page";
 import { DriveRecovery } from "../drive-entry/drive-recovery";
 import { BottomNavigation } from "../components/bottom-navigation";
@@ -150,7 +150,7 @@ export function StartupEntry({ identity, children, entry = "app" }: {
     const lastDrive = readLastDrive(userId);
     if (lastDrive) return <DrivePage choirId={lastDrive} />;
   }
-  const loading = <div className="app-page"><AppHeader /><main className="page-shell"><PageLoading>{t("startup.restore")}</PageLoading></main></div>;
+  const loading = <div className="app-page"><AppHeader /><main className="page-shell"><LoadingStatus page>{t("startup.restore")}</LoadingStatus></main></div>;
   if (!result || result.userId !== userId) return loading;
   if (typeof result.value === "object") {
     const drive = result.value.path.match(/^\/choirs\/([^/]+)$/)?.[1];

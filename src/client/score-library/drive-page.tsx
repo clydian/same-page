@@ -1,4 +1,4 @@
-import { PageLoading } from "../components/loading-status";
+import { LoadingStatus } from "../components/loading-status";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { ConnectionHelp } from "../connection/connection-control";
 import { useMessages } from "../../i18n";
@@ -21,7 +21,7 @@ export function DrivePage({ choirId, choirName, header, children, connectionHelp
     <ConnectionHelp>{connectionHelp}</ConnectionHelp>
     {header ?? <DriveHeader loading choirId={choirId} choirName={choirName ?? t("drive")} search="" onSearch={() => {}} />}
     {children ?? <main className="page-shell file-library">
-      <PageLoading>{t("driveLoadingSheetMusic")}</PageLoading>
+      <LoadingStatus page>{t("driveLoadingSheetMusic")}</LoadingStatus>
     </main>}
     <BottomNavigation choirId={choirId} active="files" parent={insideFiles ? `/choirs/${encodeURIComponent(choirId)}` : undefined} />
   </div>;

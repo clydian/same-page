@@ -72,7 +72,7 @@ import { OfflineScoreControl } from "../score-library/offline-score-control";
 import { MaterialsView } from "../materials/materials-page";
 import { readMaterialsSort, rememberMaterialsSort, type MaterialsSort, type MaterialsSortPreference } from "../materials/materials-view-state";
 import type { MaterialDirectory } from "../../shared/drive-materials";
-import { PageLoading } from "../components/loading-status";
+import { LoadingStatus } from "../components/loading-status";
 
 
 const LibraryExportDialog = lazy(() => import("../score-library/library-export-dialog").then(module => ({ default: module.LibraryExportDialog })));
@@ -339,7 +339,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
       onManualOrderSaved={() => updateMaterialsSort("manual")}
       writable={writable} capabilities={opened.result.permissions.capabilities} scores={opened.result.scores} />
-      : <main className="page-shell file-library">{loading ? <PageLoading>{t("materials.loading")}</PageLoading>
+      : <main className="page-shell file-library">{loading ? <LoadingStatus page>{t("materials.loading")}</LoadingStatus>
         : <p role="status">{t(online ? "materials.membersOnly" : "materials.onlineOnly")}</p>}</main>);
     return <><DrivePage choirId={choirId} insideFiles={Boolean(materials)} connectionHelp={connectionHelp} header={header}>
       {contents || undefined}

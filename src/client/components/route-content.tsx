@@ -11,7 +11,7 @@ import { AppHeader } from "./app-header";
 import { BottomNavigation } from "./bottom-navigation";
 import { OrdinaryPage } from "./ordinary-page";
 import { TaskHeader } from "./task-header";
-import { PageLoading } from "./loading-status";
+import { LoadingStatus } from "./loading-status";
 import { RouteFailure } from "./route-failure";
 import { driveSettingsTitleKey } from "./route-titles";
 
@@ -36,10 +36,11 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
   const { pathname, search, state } = useLocation();
   const readerDrive = useMatch("/choirs/:choirId/scores/:scoreId")?.params.choirId;
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
+  const drivePath = drive ? `/choirs/${drive}` : "";
   const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
-  if (!failed && drive && (pathname === `/choirs/${drive}` || /^\/choirs\/[^/]+\/materials(?:\/[^/]+)?\/?$/.test(pathname))) {
-    return <DrivePage choirId={drive} insideFiles={pathname !== `/choirs/${drive}`} />;
+  if (!failed && drive && (pathname === drivePath || /^\/choirs\/[^/]+\/materials(?:\/[^/]+)?\/?$/.test(pathname))) {
+    return <DrivePage choirId={drive} insideFiles={pathname !== drivePath} />;
   }
   if (!failed && readerDrive) return <ReaderShell pending={{ choirId: readerDrive }} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
@@ -67,19 +68,18 @@ function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean
     : pathname === "/diagnostics" ? t("feedback")
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
   const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
-  const backTo = metronome || musicGlossary || piano ? `${drive ? `/choirs/${drive}` : ""}/tools${search}`
+  const backTo = metronome || musicGlossary || piano ? `${drivePath}/tools${search}`
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
-  const back = drive && pathname !== `/choirs/${drive}`
-    ? { to: `/choirs/${drive}`, label: t("backToDrive") }
+  const back = drive && pathname !== drivePath
+    ? { to: drivePath, label: t("backToDrive") }
     : { to: "/", label: t("backHome") };
   const feedback = <div className={failed ? "app-page route-feedback--failed" : "app-page"}>
     {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}
-    {home && failed && <AppHeader />}
-    <main className={failed ? "page-shell route-feedback__failure" : `page-shell${home ? "" : " settings-page settings-ux"}`}>
-      {home && !failed && <><AppHeader /><h1>{title}</h1></>}
-      {(tab || (home && failed)) && <h1 className="visually-hidden">{title}</h1>}
+    {home && <AppHeader />}
+    <main className={failed ? "page-shell route-feedback__failure" : "page-shell"}>
+      {(tab || home) && <h1 className="visually-hidden">{title}</h1>}
       {failed ? <RouteFailure title={title} back={back} /> : <>
-        <PageLoading>{t("routeLoading", { title })}</PageLoading>
+        <LoadingStatus page>{t("routeLoading", { title })}</LoadingStatus>
         <Link className="text-button" state={{ home: true }} to={back.to}>{back.label}</Link>
       </>}
     </main>
