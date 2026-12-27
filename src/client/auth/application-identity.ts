@@ -1,7 +1,7 @@
 import { LocalSessionUnavailableError } from "./session-logout-fence";
 import { recoverSession } from "./session-recovery";
 import { useLayoutEffect, useRef, useState } from "react";
-import { revokeOfflinePreparationIdentity } from "../offline/offline-score";
+import { revokeOfflinePreparationIdentity } from "../offline/preparation-tasks";
 import { readLogoutFence } from "./logout-fence";
 import { useLiveQuery } from "dexie-react-hooks";
 import { authClient } from "./auth-client";
