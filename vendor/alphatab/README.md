@@ -13,6 +13,7 @@
 | 密集索引丢失源声部编号、同轨多个钢琴被合并 | offbeat-wedge-stop、piano-shared-attacks、sight-singing.node |
 | 从连线中间开始练习时起始渲染器为空 | sight-singing.node 的 incoming ties |
 | 复合拍次重音、预备拍期间跟谱提前、暂停后重启 | rhythm-audio、sight-singing.node、浏览器 practice-rhythm |
+| 暂停时尚在加载的 Worklet 随后仍会连接。每次播放独立取消加载，延迟完成不能启动音源 | 浏览器 musicxml-audio-startup 的 pause、end、back |
 | 先读完乐谱、后收到合成器 ready 时重复生成 MIDI | 浏览器 musicxml-startup 的 prepared-reopen |
 | 人声滑入滑出符号和逐音滑音。原生 PerNotePitchBend 以声道和音高为键，会影响同键齐唱。保留原生 NoteBendEvent 和传输格式，在空闲槽区分发音，仅 GM 52–54 响应 | native-source-notation-playback 的 tied vocal attack、rhythm-audio 的 vocal slides |
 | 七种实时键盘音色共享已有 SoundFont 与 Worklet | 浏览器 piano |

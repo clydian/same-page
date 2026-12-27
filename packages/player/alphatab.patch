@@ -632,6 +632,54 @@
 +		};
  	}
  }
+@@ -46267,7 +46500,7 @@
+ 	_operations = Promise.resolve();
+ 	/**
+-	* Aborted on destroy, to stop waiting for a worklet load which might never complete.
+-	*/
+-	_destroyed = new AbortController();
++	* Aborted on pause or destroy, to stop waiting for a worklet load which might never complete.
++	*/
++	_startup;
+ 	constructor(settings) {
+ 		super();
+@@ -46285,12 +46518,13 @@
+ 		const pendingEvents = [];
+ 		this._pendingEvents = pendingEvents;
+-		this._enqueue(() => this._start(ctx, pendingEvents));
++		const startup = this._startup = new AbortController();
++		this._enqueue(() => this._start(ctx, pendingEvents, startup.signal));
+ 	}
+ 	pause() {
+ 		this._pendingEvents = void 0;
++		this._startup?.abort();
+ 		this._enqueue(() => this._stop());
+ 	}
+ 	destroy() {
+-		this._destroyed.abort();
+ 		this.pause();
+ 		this._enqueue(() => super.destroy());
+@@ -46303,8 +46537,7 @@
+ 	/**
+ 	* Loads the worklet module.
+-	* @returns false if the output was destroyed before the load completed.
+-	*/
+-	_loadWorklet(ctx) {
+-		const signal = this._destroyed.signal;
++	* @returns false if the output was paused or destroyed before the load completed.
++	*/
++	_loadWorklet(ctx, signal) {
+ 		return new Promise((resolve, reject) => {
+ 			if (signal.aborted) {
+@@ -46318,6 +46551,6 @@
+ 		});
+ 	}
+-	async _start(ctx, pendingEvents) {
+-		if (!await this._loadWorklet(ctx)) return;
++	async _start(ctx, pendingEvents, signal) {
++		if (!await this._loadWorklet(ctx, signal) || signal.aborted) return;
+ 		const worklet = new AudioWorkletNode(ctx, "alphatab", {
+ 			numberOfOutputs: 1,
 @@ -46595,4 +46828,5 @@
  	_midiFile;
  	_smf1Mode;
