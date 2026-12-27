@@ -210,7 +210,6 @@ function ReaderPageContent() {
       readerBackTrigger.current?.focus();
     }
   }, [chromeVisible]);
-  const actionGroup = useRef<HTMLDivElement>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const [settingsSlot, setSettingsSlot] = useState<HTMLDivElement | null>(null);
   const layersTrigger = useRef<HTMLButtonElement>(null);
@@ -570,10 +569,10 @@ function ReaderPageContent() {
             </ReaderToolButton>}
           </div>}
           <div className="reader-chrome__actions-stack">
-            <div className="reader-chrome__actions" ref={actionGroup}>
+            <div className="reader-chrome__actions">
               {editing && <div className="reader-settings-slot" ref={setSettingsSlot} />}
               <ReaderToolButton
-                actionGroup={editing ? undefined : actionGroup}
+                belowPageCounter={!editing}
                 aria-describedby={editAvailability === "ready" ? undefined : "reader-edit-status"}
                 aria-label={editing ? t("finishEditing") : t("edit")}
                 aria-description={editing ? t("resumeReadingHint") : t("startEditingHint")}
@@ -589,7 +588,7 @@ function ReaderPageContent() {
                 {editing ? <Check aria-hidden="true" size={24} strokeWidth={2.4} /> : <Pencil aria-hidden="true" size={21} />}
               </ReaderToolButton>
               {!editing && <ReaderToolButton
-                actionGroup={actionGroup}
+                belowPageCounter
                 ref={layersTrigger}
                 aria-label={t("noteLayers")}
                 aria-expanded={readerPanel === "layers"}
@@ -599,7 +598,7 @@ function ReaderPageContent() {
                 <Layers aria-hidden="true" size={21} />
               </ReaderToolButton>}
               {!editing && <ReaderToolButton
-                actionGroup={actionGroup}
+                belowPageCounter
                 ref={moreTrigger}
                 aria-label={t("more")}
                 aria-expanded={moreOpen}
