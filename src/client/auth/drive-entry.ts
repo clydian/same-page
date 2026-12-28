@@ -53,7 +53,7 @@ export async function enterDrive(admission: GuestAdmissionRequest, authenticated
   finally { clearTimeout(timer); }
 }
 
-export async function resumeDriveEntry(signal?: AbortSignal): Promise<DriveEntryResult> {
+export async function resumeDriveEntry(expectedChoirId?: string, signal?: AbortSignal): Promise<DriveEntryResult> {
   const t = getMessages(getCurrentLocale(), "entry");
   try {
     const response = await diagnosticFetch("/api/guest/session", { signal });
@@ -61,6 +61,7 @@ export async function resumeDriveEntry(signal?: AbortSignal): Promise<DriveEntry
     if (!response.ok) return { kind: "failed", message: t("admission.unavailable"), restart: false };
     const guest = await parseDiagnosticResponse(response, guestSessionResponseSchema);
     signal?.throwIfAborted();
+    if (expectedChoirId && guest.choir.id !== expectedChoirId) return { kind: "none" };
     return await continueGuest(guest, true, signal);
   } catch { return { kind: "failed", message: t("admission.unavailable"), restart: false }; }
 }

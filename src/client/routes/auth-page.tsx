@@ -295,11 +295,13 @@ export default function AuthPage() {
       await navigate(returnTarget, { replace: true });
       return;
     }
-    const pending = resumeDriveEntry();
+    const targetDrive = returnTarget?.match(/^\/choirs\/([^/]+)/)?.[1];
+    const pending = resumeDriveEntry(targetDrive);
     pendingEntryRef.current = pending;
     const result = await pending;
     if (!isCurrent()) return;
-    if (result.kind === "none") {
+    // Another tab can switch the guest cookie between session and join-state.
+    if (result.kind === "none" || (targetDrive && "choir" in result && result.choir.id !== targetDrive)) {
       await navigate(returnTarget ?? "/", { replace: true, state: returnTarget ? { readerReturn: returnReader } : undefined });
     } else if (result.kind === "enter") {
       await enterChoir(result.choir.id);

@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "react-aria-components";
 import { guestSessionResponseSchema } from "../../shared/choirs";
+import { loginHref } from "../auth/login-return";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { activateGuestLocalOwner } from "../platform/local-workspace";
 import { desktopInstallGuide, detectInstallGuide, useInstall } from "./install-context";
@@ -21,6 +22,7 @@ import { InstallSteps } from "./install-steps";
 
 export default function InstallPage() {
   const t = useMessages("system");
+  const entry = useMessages("entry");
   const location = useLocation();
   const navigate = useNavigate();
   const identity = useApplicationIdentity();
@@ -29,6 +31,7 @@ export default function InstallPage() {
   const external = guide.endsWith("external");
   const [token] = useState(() => new URLSearchParams(location.hash.slice(1)).get("handoff"));
   const [driveId] = useState(() => new URLSearchParams(location.search).get("drive"));
+  const drivePath = driveId ? `/choirs/${encodeURIComponent(driveId)}` : null;
   const direct = !token && !driveId;
   const [link, setLink] = useState(token || direct ? window.location.href : "");
   const [destination, setDestination] = useState<string | null>(direct ? "/" : null);
@@ -73,13 +76,20 @@ export default function InstallPage() {
         const response = token
           ? await connectionFetch("/api/guest/install-handoff/redeem", { method: "POST", signal: controller.signal, headers: { "content-type": "application/json" }, body: JSON.stringify({ token }) })
           : await connectionFetch("/api/guest/session", { cache: "no-store", signal: controller.signal });
-        if (!token && driveId && response.status === 401) {
-          if (active) { setNeedsLogin(true); setDestination(`/choirs/${encodeURIComponent(driveId)}`); }
+        const missingGuest = !token && response.status === 401;
+        if (!response.ok && !missingGuest) {
+          throw new Error(token && response.status === 401 ? "expired" : "network");
+        }
+        const guest = response.ok ? guestSessionResponseSchema.parse(await response.json()) : null;
+        if (!active) return;
+        // A member's install link carries a destination, not a guest credential.
+        // A different browser may still have a valid guest cookie for another drive.
+        if (!guest || (!token && guest.choir.id !== driveId)) {
+          setNeedsLogin(true);
+          setDestination(drivePath);
           return;
         }
-        if (!response.ok) throw new Error(token && response.status === 401 ? "expired" : "network");
-        const guest = guestSessionResponseSchema.parse(await response.json());
-        if (!active) return;
+        setNeedsLogin(false);
         if (!localUserId) await activateGuestLocalOwner(guest.choir.id, controller.signal);
         if (active) setDestination(`/choirs/${guest.choir.id}`);
       } catch (cause) {
@@ -88,9 +98,10 @@ export default function InstallPage() {
     }
     void prepare();
     return () => { active = false; controller.abort(); };
-  }, [direct, checking, external, token, driveId, localUserId, attempt, navigate]);
+  }, [direct, checking, external, token, driveId, drivePath, localUserId, attempt, navigate]);
 
   const ready = external ? Boolean(link) : Boolean(destination);
+  const loginTarget = !external && needsLogin && identity.onlineState === "signed-out" ? destination : null;
   const inApp = install?.runningInApp;
   const complete = install?.requested || install?.hidden;
   const showGuide = ready && !error && !complete;
@@ -109,14 +120,20 @@ export default function InstallPage() {
         <p>{t(error)}</p>
         {error !== "installPage.expired" && <Button className="secondary-button" onPress={() => { setError(""); setAttempt(value => value + 1); }}>{t("installPage.retry")}</Button>}
       </div>}
+      {loginTarget && <>
+        {showGuide && <p className="install-platform-note">{t("installPage.signInAfterSwitch")}</p>}
+        <Link className="primary-button install-native" to={loginHref(loginTarget)} state={{ home: true }}>{entry("authIdentify")}</Link>
+      </>}
       {showGuide && <>
         {android ? <AndroidInstallOption page>{nativeButton}</AndroidInstallOption> : nativeButton ?? <InstallSteps guide={guide} />}
         {external && hasNotes && <p className="install-note">{t("installPage.localNotes")}</p>}
-        {!direct && (external || needsLogin) && <p className="install-note">{needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume")}</p>}
+        {!direct && external && <p className="install-note">{needsLogin ? t("installPage.signInAfterSwitch") : t("installPage.resume")}</p>}
       </>}
       {complete && !inApp && ready && !error && <InstallCompletion guide={guide} />}
-      <Link className={inApp || error ? "primary-button install-continue" : "install-skip"}
-        to={destination ?? (driveId ? `/choirs/${encodeURIComponent(driveId)}` : "/")} state={{ home: true }}>{t("installPage.skip")}</Link>
+      {!loginTarget && (ready || external || error) && <Link className={inApp || error ? "primary-button install-continue" : "install-skip"}
+        to={destination ?? drivePath ?? "/"} state={{ home: true }}>
+        {t("installPage.skip")}
+      </Link>}
       {ready && !error && !external && !inApp && (!unknownDesktop || nativeButton || complete) && <p className="install-note">{t("installPage.firstOpen")}</p>}
       {showGuide && (!unknownDesktop || nativeButton) && <details className="install-fallback">
         <summary>{t(external ? "installPage.missingBrowser" : "installPage.trouble")}</summary>
