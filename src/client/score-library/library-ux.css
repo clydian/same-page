@@ -16,10 +16,10 @@
 .file-library .file-row__open { padding-right: .5rem; }
 .file-library .file-row { flex-wrap: nowrap; gap: .25rem; }
 .file-library .file-menu-button { position: static; flex: 0 0 44px; width: 44px; height: 44px; }
-.file-row__play { flex: 0 0 44px; display: grid; place-items: center; height: 44px; padding: 0; border: 0; border-radius: .5rem; background: none; color: var(--ink); cursor: pointer; }
+.file-row__play { flex: 0 0 44px; display: grid; place-items: center; height: 44px; padding: 0; border: 0; border-radius: .5rem; background: none; color: var(--muted); cursor: pointer; }
 .file-row__play:hover:enabled { background: var(--brand-soft); }
 .file-row__play:disabled { cursor: default; }
-.file-row__play:is([data-empty], :disabled) svg { opacity: .42; }
+.file-row__play:disabled svg { opacity: .42; }
 .file-row__offline { flex: 0 0 44px; }
 .library-empty-state { padding: 2.5rem 1rem; text-align: center; }
 .library-empty-state p { overflow-wrap: anywhere; }
@@ -76,8 +76,6 @@
 
 button.file-row__open { width: 100%; border: 0; background: transparent; text-align: start; cursor: pointer; }
 
-.file-row__practice { display: inline-flex; margin-left: .35rem; color: var(--muted); opacity: .65; vertical-align: -.1em; }
-.file-row__practice svg { flex-shrink: 0; align-self: center; }
 
 /* Drive scope, file controls, and personal actions have separate entry points. */
 .drive-header { display: grid; gap: .65rem; padding-block: .75rem; }

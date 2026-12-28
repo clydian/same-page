@@ -7,7 +7,7 @@ import { startStorageFixture } from './storage-fixture.mjs';
 import { musicXmlFixture } from './musicxml-fixture.mjs';
 import { practiceWave } from '../visual-report/practice-fixture.mjs';
 
-test(`generated practice marker, attachment counts and XML-only reader (chromium)`, { timeout: 180000 }, async t => {
+test(`attachment counts and XML-only reader (chromium)`, { timeout: 180000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
   let browser, page;
   t.after(async () => {
@@ -49,8 +49,7 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
     await route.fulfill({ response, json: body });
   });
   await page.goto(library);
-  await expect(page.getByRole('img', { name: '有自动生成练习版', exact: true })).toBeVisible();
-  await expect(page.getByText('自动练习版', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.file-row__play')).toHaveAccessibleName('播放乐谱');
   const preparation = page.getByRole('button', { name: '暂时不用，关闭排练准备', exact: true });
   if (await preparation.isVisible()) await preparation.click();
   await expect(page.locator('.attachment-count')).toHaveCount(0);
@@ -174,7 +173,6 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   await expect(page).toHaveURL(reader);
   await page.goto(library);
   await expect(page.getByRole('button', { name: /1 个附件/ })).toBeVisible();
-  await expect(page.getByRole('img', { name: '有自动生成练习版', exact: true })).toHaveCount(0);
   await expect(playEntry).toHaveAccessibleName('播放乐谱，暂无可播放谱面');
   await playEntry.click();
   await expect(popup.getByText(emptyMessage)).toBeVisible();
@@ -196,6 +194,22 @@ test(`generated practice marker, attachment counts and XML-only reader (chromium
   await expect(page.getByTestId('musicxml-player')).toBeVisible();
   await closePractice(page);
   await expect(page).toHaveURL(library);
+
+  // The same single version opens from a reference and returns to its expanded row.
+  const materials = `${library}/materials`;
+  const added = await context.request.post(`${fixture.origin}/api/choirs/${fixture.choirId}/materials/scores`, {
+    headers: { 'x-same-page-owner-user-id': fixture.accounts[0].id },
+    data: { parentId: null, references: [{ id: crypto.randomUUID(), scoreId: fixture.scoreId }] },
+  });
+  assert.ok(added.ok());
+  await page.goto(materials);
+  await attachments.click();
+  await page.locator('.offline-score-button').waitFor();
+  await playEntry.click();
+  await expect(page.getByTestId('musicxml-player')).toBeVisible();
+  await closePractice(page);
+  await expect(page).toHaveURL(materials);
+  await expect(page.getByRole('button', { name: '合成新版本.musicxml', exact: true })).toBeVisible();
 
   const viewer = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const account = fixture.accounts[1];

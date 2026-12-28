@@ -22,8 +22,6 @@
   "choirCloseUpperLimitPay": "Close to the upper limit, please pay attention to subsequent uploads.",
   "choirPdfFile": "PDF file",
   "choirFileSize": "File size {fileSize}",
-  "choirThereAutomaticallyGeneratedPractice": "Practice score available",
-  "choirExerciseVersionHasBeen": "A practice score is available in the score reader.",
   "choirMoreOperations": "More actions for {name}",
   "choirOperation": "Actions for {name}",
   "playScore": "Play score",
