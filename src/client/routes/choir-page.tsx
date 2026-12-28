@@ -27,7 +27,7 @@ import { IdentityNotice } from "../auth/local-entry";
 import { useLiveQuery } from "dexie-react-hooks";
 import { FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { FileRowMenu } from "../score-library/file-row-menu";
-import { ScorePlaybackIcon } from "../playback/score-playback";
+import { ScorePlaybackIcon } from "../playback/score-playback-icon";
 import { ScorePlaybackPicker } from "../playback/score-playback-picker";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
@@ -418,10 +418,9 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
           setExpandedScoreIds(current => { const next = new Set(current); if (expanding) next.add(score.id); else next.delete(score.id); return next; });
         }} />
       <button type="button" className="file-row__play" aria-label={playLabel} aria-description={name} title={playLabel}
-        data-empty={!playable || undefined}
         disabled={playbackAvailability === "unavailable" || score.choirId !== choirId}
         onClick={event => openPlayback(event.currentTarget)}>
-        <ScorePlaybackIcon size={21} aria-hidden="true" />
+        <ScorePlaybackIcon playable={playable} />
       </button>
       <div className="file-row__offline"><OfflineScoreControl experience={choir.isPreviewEntry === true} score={score} authenticatedUserId={userId ?? null} authenticatedSessionId={identity.authenticatedSessionId} disabled={session.isPending || localFilesOnly} onUnavailable={explainDownload} onOnlineOpen={() => {
         beforeScoreOpen(score);
