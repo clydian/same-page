@@ -77,3 +77,13 @@ it('stops scheduled work and ignores queued callbacks after interruption', async
   expect(context.close).toHaveBeenCalledTimes(1);
   expect(draw).not.toHaveBeenCalled();
 });
+
+it('ignores a future output timestamp but preserves output lag when timing an attack', () => {
+  vi.stubGlobal('performance', { now: () => 1000 });
+  const run = new RhythmAudioRun(vi.fn());
+  Object.assign(run.context, { currentTime: 1, getOutputTimestamp: () => ({ contextTime: 1, performanceTime: 4000 }) });
+  expect(run.clockOrigin(1.25)).toBe(1250);
+  run.context.getOutputTimestamp = () => ({ contextTime: .85, performanceTime: 1000 });
+  expect(run.clockOrigin(1.25)).toBe(1400);
+  run.close();
+});
