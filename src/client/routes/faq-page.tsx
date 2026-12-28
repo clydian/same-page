@@ -2,6 +2,7 @@ import { useMessages } from "../../i18n";
 import { TaskHeader } from "../components/task-header";
 
 export default function FaqPage() {
+  const common = useMessages("common");
   const t = useMessages("system");
   const practice = useMessages("practice");
   const intro = useMessages("public-intro");
@@ -32,6 +33,7 @@ export default function FaqPage() {
         <p>{practice("sight.microphoneAccessHint")} {intro("home.microphoneAnswer", { restart: practice("pitchMonitor.restart") })}</p>
         <p><a href="/help/mic">{practice("sight.microphoneHelp")}</a></p>
       </section>
+      <p><a href="/help">{common("help")}</a></p>
     </main>
   </div>;
 }

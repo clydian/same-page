@@ -263,7 +263,10 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await nav.getByRole("link", { name: "文件", exact: true }).click();
     await tab("资料").click();
     await expect(row("合成练习资料.pdf")).toBeVisible();
-    await expect.poll(() => page.evaluate(() => new Promise((resolve, reject) => {
+    // Online rows render before the directory write commits. Disconnecting
+    // earlier can cancel that write and leave the viewer with no offline row.
+    const viewerDirectory = JSON.stringify(["material-directory", `user:${viewer.id}`, fixture.choirId, null]);
+    await expect.poll(() => page.evaluate(directoryKey => new Promise((resolve, reject) => {
       const open = indexedDB.open("same-page");
       open.onerror = reject;
       open.onsuccess = () => {
@@ -272,13 +275,15 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
         const store = transaction.objectStore("system");
         const owner = store.get("local-workspace:active-owner");
         const session = store.get("auth:offline-session");
+        const directory = store.get(directoryKey);
         transaction.onerror = reject;
         transaction.oncomplete = () => {
           database.close();
-          resolve([owner.result?.value, JSON.parse(session.result?.value ?? "null")?.userId]);
+          const items = JSON.parse(directory.result?.value ?? "null")?.items ?? [];
+          resolve([owner.result?.value, JSON.parse(session.result?.value ?? "null")?.userId, items.map(item => item.name)]);
         };
       };
-    }))).toEqual([`user:${viewer.id}`, viewer.id]);
+    }), viewerDirectory)).toEqual([`user:${viewer.id}`, viewer.id, expect.arrayContaining(["合成练习资料.pdf"])]);
     await context.setOffline(true);
     await row("合成练习资料.pdf").click();
     await expect(dialog.getByText("此文件无法预览。")).toBeVisible();

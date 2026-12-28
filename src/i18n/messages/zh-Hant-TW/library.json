@@ -22,8 +22,6 @@
   "choirCloseUpperLimitPay": "接近上限，請留意後續上傳。",
   "choirPdfFile": "PDF 文件",
   "choirFileSize": "檔案大小 {fileSize}",
-  "choirThereAutomaticallyGeneratedPractice": "有自動生成練習版",
-  "choirExerciseVersionHasBeen": "已有自動產生練習版，可在閱讀器中開啟",
   "choirMoreOperations": "{name} 更多操作",
   "choirOperation": "{name} 操作",
   "playScore": "播放樂譜",

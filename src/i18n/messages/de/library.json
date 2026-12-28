@@ -22,8 +22,6 @@
   "choirCloseUpperLimitPay": "Nahe der Obergrenze, bitte achten Sie auf nachfolgende Uploads.",
   "choirPdfFile": "PDF-Datei",
   "choirFileSize": "Dateigröße {fileSize}",
-  "choirThereAutomaticallyGeneratedPractice": "Es gibt eine automatisch generierte Übungsversion",
-  "choirExerciseVersionHasBeen": "Eine Übungsversion wurde automatisch generiert und kann im Reader geöffnet werden",
   "choirMoreOperations": "{name} Weitere Operationen",
   "choirOperation": "{name} Betrieb",
   "playScore": "Partitur abspielen",

@@ -35,7 +35,7 @@ const time = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.flo
 export default function AudioPlayer({ source }: { source: PlaybackSource }) {
   const t = useMessages("practice");
   const location = useLocation(), navigate = useNavigate(), navigation = useAppNavigation();
-  const preview = location.pathname === `/choirs/${source.choirId}`;
+  const preview = location.pathname !== `/choirs/${source.choirId}/scores/${source.score.id}`;
   const showScore = () => navigation.afterEditing(() => {
     if (playbackStore.getSnapshot() === source) void navigate(readerHref({ choirId: source.choirId, scoreId: source.score.id, experience: source.experience === true || source.ownerKey.startsWith("experience:") }, location.search));
   });

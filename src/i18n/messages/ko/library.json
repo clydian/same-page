@@ -22,8 +22,6 @@
   "choirCloseUpperLimitPay": "상한이 거의 다가왔으니 이후 업로드에 주의 부탁드립니다.",
   "choirPdfFile": "PDF 파일",
   "choirFileSize": "파일 크기 {fileSize}",
-  "choirThereAutomaticallyGeneratedPractice": "자동생성된 연습버전이 있습니다",
-  "choirExerciseVersionHasBeen": "연습 버전이 자동으로 생성되었으며 리더에서 열 수 있습니다.",
   "choirMoreOperations": "{name} 추가 작업",
   "choirOperation": "{name} 작동",
   "playScore": "악보 재생",

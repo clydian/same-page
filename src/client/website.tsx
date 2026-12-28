@@ -14,7 +14,8 @@ import { useMessages } from "../i18n";
 import "./styles.css";
 import "./appearance/appearance.css";
 
-const WebsiteSupport = lazy(() => import("./website-support"));
+const loadSupport = () => import("./website-support");
+const WebsiteSupport = lazy(loadSupport);
 
 export function Website() {
   const common = useMessages("common");
@@ -38,11 +39,15 @@ window.addEventListener("hashchange", () => {
 
 const page = sitePages.find(item => item.path === location.pathname);
 const preferred = page && page.path !== "/" ? page.locale : getInitialLocale();
-void loadLocale(preferred).then(loaded => {
+void loadLocale(preferred).then(async loaded => {
   // A failed locale chunk must not overwrite a complete translated document.
   const root = document.getElementById("root")!;
   const prerendered = page && root.querySelector("[data-public-home]");
   if (!loaded && prerendered) return;
+  // Keep the readable manual in place while the interactive route downloads.
+  if (root.querySelector(".manual")) {
+    try { await loadSupport(); } catch { return; }
+  }
   const locale = loaded ? preferred : sourceLocale;
   const app = (
     <AppLocaleProvider initialLocale={locale} initialLoadFailed={!loaded}

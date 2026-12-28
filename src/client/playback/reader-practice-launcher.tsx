@@ -1,7 +1,8 @@
 import { useMessages } from '../../i18n';
 import { useEffect, useRef } from 'react';
 import { ReaderToolButton } from '../reader/reader-tool-button';
-import { hasPlayback, ScorePlaybackIcon } from './score-playback';
+import { hasPlayback } from './score-playback';
+import { ScorePlaybackIcon } from './score-playback-icon';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
 import { AttachmentModule } from '../score-library/attachments/attachment-module';
 import { LibraryTaskDialog } from '../score-library/library-task-dialog';
@@ -47,8 +48,8 @@ export function ReaderPracticeLauncher({ open, onOpenChange, ...picker }: Omit<S
   return <>
     <div className="reader-playback-entries">
       <ReaderToolButton placement="left" ref={trigger} className="reader-playback-entry" aria-label={playable ? library('playScore') : t('playScoreEmpty')}
-        data-empty={!playable || undefined} isDisabled={!available} aria-expanded={open} onPress={() => onOpenChange(!open)}>
-        <ScorePlaybackIcon size={21} aria-hidden="true" />
+        isDisabled={!available} aria-expanded={open} onPress={() => onOpenChange(!open)}>
+        <ScorePlaybackIcon playable={playable} />
       </ReaderToolButton>
     </div>
     <AttachmentModule load={loadPicker} props={{ ...picker, open, onClose }}

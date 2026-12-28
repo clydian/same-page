@@ -22,8 +22,6 @@
   "choirCloseUpperLimitPay": "上限に近いため、以降のアップロードにご注意ください。",
   "choirPdfFile": "PDFファイル",
   "choirFileSize": "ファイルサイズ {fileSize}",
-  "choirThereAutomaticallyGeneratedPractice": "自動生成された練習バージョンがあります",
-  "choirExerciseVersionHasBeen": "演習バージョンが自動的に生成され、リーダーで開くことができます",
   "choirMoreOperations": "{name} その他の操作",
   "choirOperation": "{name} の操作",
   "playScore": "楽譜を再生",

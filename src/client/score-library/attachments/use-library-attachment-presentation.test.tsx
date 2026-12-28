@@ -15,11 +15,11 @@ const collapsed = new Set<string>();
 beforeEach(async () => { vi.restoreAllMocks(); await localDatabase.open(); });
 
 it.each([
-  { name: 'generated only', items: [generated], count: 0, hasGeneratedXml: true },
-  { name: 'generated, user XML and audio', items: [generated, userXml, audio], count: 2, hasGeneratedXml: true },
-  { name: 'user XML only', items: [userXml], count: 1, hasGeneratedXml: false },
-  { name: 'empty directory', items: [], count: 0, hasGeneratedXml: false },
-])('restores collapsed legacy $name presentation offline without changing raw summaries or directories', async ({ items, count, hasGeneratedXml }) => {
+  { name: 'generated only', items: [generated], count: 0 },
+  { name: 'generated, user XML and audio', items: [generated, userXml, audio], count: 2 },
+  { name: 'user XML only', items: [userXml], count: 1 },
+  { name: 'empty directory', items: [], count: 0 },
+])('restores collapsed legacy $name presentation offline without changing raw summaries or directories', async ({ items, count }) => {
   const raw = { ...legacy, attachmentCount: items.length || 1 };
   const workspace = await resolveLocalWorkspace({ authenticatedUserId: 'user', choirId: 'drive', scoreId: 'score' });
   const save = await captureAttachmentDirectoryWrite(workspace);
@@ -27,26 +27,27 @@ it.each([
   const fetcher = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [raw], collapsed, false, 'offline', 'user:user'));
   await waitFor(() => expect(view.result.current.forScore(raw).status).toBe('ready'));
-  expect(view.result.current.forScore(raw)).toEqual({ status: 'ready', count, hasGeneratedXml, rows: items.filter(item => item.source !== 'generated') });
+  expect(view.result.current.forScore(raw)).toEqual({ status: 'ready', count, rows: items.filter(item => item.source !== 'generated') });
+  expect(view.result.current.canPlay(raw)).toBe(items.length > 0);
   expect(raw.attachmentCount).toBe(items.length || 1);
   expect(raw.hasGeneratedXml).toBeUndefined();
   expect(await readAttachmentDirectory(workspace, raw)).toEqual(items);
   expect(fetcher).not.toHaveBeenCalled();
 });
 
-it('does not infer generated availability from a directory for a different score revision', async () => {
+it('does not infer playback availability from a directory for a different score revision', async () => {
   const workspace = await resolveLocalWorkspace({ authenticatedUserId: 'user', choirId: 'drive', scoreId: 'score' });
   const save = await captureAttachmentDirectoryWrite(workspace);
   await save(legacy, [generated], new AbortController().signal);
   const newer = { ...legacy, updatedAt: 2 };
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [newer], collapsed, false, 'offline', 'user:user'));
-  await waitFor(() => expect(view.result.current.forScore(newer)).toEqual({ status: 'unavailable', rows: [], count: 1, hasGeneratedXml: false }));
+  await waitFor(() => expect(view.result.current.forScore(newer)).toEqual({ status: 'unavailable', rows: [], count: 1 }));
 });
 
 it('keeps modern collapsed summaries on demand without fetching their directories', async () => {
   const fetcher = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ attachments: [] }));
   const modern = { ...legacy, hasGeneratedXml: true, musicXmlCount: 1 };
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [modern], collapsed, true, 'online'));
-  expect(view.result.current.forScore(modern)).toMatchObject({ rows: [], count: 0, hasGeneratedXml: true });
+  expect(view.result.current.forScore(modern)).toMatchObject({ rows: [], count: 0 });
   expect(fetcher).not.toHaveBeenCalled();
 });

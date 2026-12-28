@@ -142,7 +142,7 @@ test("chromium: a fresh page restores read-only member names while management is
     } else {
       // The editor replaces the lazy fallback with the same delayed status.
       await expect(page.locator(".settings-feedback")).toBeAttached();
-      await expect(page.locator(".loading-status .pending-text")).toHaveCSS("opacity", "1");
+      await expect(page.getByRole("status").filter({ hasText: "正在读取设置…" })).toHaveCSS("opacity", "1");
       await expect(page.getByText("周宁", { exact: true })).toHaveCount(0);
     }
     assert.equal(restrictedReads, 0);

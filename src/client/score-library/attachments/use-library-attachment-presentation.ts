@@ -16,18 +16,11 @@ export function useLibraryAttachmentPresentation(choirId: string, scores: ScoreS
     forScore(score: ScoreSummary) {
       const status = metadata.statusFor(score.id);
       const rows: ScoreAttachment[] = [];
-      if (status !== 'ready') return { status, rows, count: visibleAttachmentCount(score), hasGeneratedXml: score.hasGeneratedXml ?? false };
-      let count = 0;
-      let hasGeneratedXml = false;
+      if (status !== 'ready') return { status, rows, count: visibleAttachmentCount(score) };
       for (const item of metadata.itemsFor(score.id)) {
-        if (item.source === 'generated') {
-          if (!item.trashExpiresAt) hasGeneratedXml = true;
-        } else {
-          rows.push(item);
-          if (!item.trashExpiresAt) count++;
-        }
+        if (item.source !== 'generated') rows.push(item);
       }
-      return { status, rows, count, hasGeneratedXml };
+      return { status, rows, count: rows.filter(item => !item.trashExpiresAt).length };
     },
   };
 }

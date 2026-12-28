@@ -1,7 +1,7 @@
 import {
   ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Pencil, Trash2, Upload,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, type ReactNode, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
 import { Link } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -42,9 +42,11 @@ type Task = { action: "choose" | "export" } | { action: "add"; kind: MaterialKin
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
 export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
-  onReorderingChange, onManualOrderSaved, writable, capabilities, scores }: {
+  onReorderingChange, onManualOrderSaved, writable, capabilities, scores, scoreActions, onDirectoryChange }: {
   choirId: string; folderId?: string; userId: string; sessionId: string | null; directories: Map<string | undefined, MaterialDirectory>; search: string;
   sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
+  scoreActions(score: ScoreSummary, content: ReactNode): { controls: ReactNode; rows: ReactNode; link: ReactNode };
+  onDirectoryChange(directory?: MaterialDirectory): void;
   writable: boolean; capabilities: DriveCapabilities; scores: ScoreSummary[];
 }) {
   const t = useMessages("library");
@@ -67,6 +69,10 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const scoresById = new Map(scores.map(score => [score.id, score]));
   const query = search.trim().toLocaleLowerCase();
   const displayed = directory ?? preview;
+  useLayoutEffect(() => {
+    onDirectoryChange(displayed);
+    return () => onDirectoryChange(undefined);
+  }, [displayed, onDirectoryChange]);
   const items = displayed?.items ?? [];
   const pdfs = items.filter(isMaterialPdf);
   const canReorder = !query && canEdit && items.length > 1;
@@ -372,15 +378,16 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             <MaterialOrderControls selected={order.selected === index} onSelect={order.select} name={name} index={index} count={shownItems.length}
               disabled={order.saving || order.conflict || (writable && !canEdit)} move={order.move} />
           </li>;
+          const actions = score && item.kind === "score" ? scoreActions(score, content) : null;
           // The local copy is read-only. No external URLs or mutations.
-          if (!directory) return <li className="file-row material-row" key={item.id}>
+          if (!directory && !actions) return <li className="file-row material-row" key={item.id}>
             {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
               : item.kind === "text" || item.kind === "file"
                 ? <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>
                 : <div className="file-row__open" aria-disabled="true">{content}</div>}
           </li>;
-          const hasActions = writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete;
-          return <li className="file-row material-row" key={item.id}>
+          const hasActions = directory && (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete);
+          const row = <>
             <FileRowMenu label={t("materials.actions", { name })} disabled={busy} onAction={action => {
               if (action === "edit" || action === "remove") show({ action, entry: item });
             }} items={hasActions && <>
@@ -388,14 +395,19 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
               {canEdit && item.kind !== "score" && <MenuItem id="edit"><Pencil aria-hidden="true" />{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
               {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{reader("delete")}</MenuItem>}
             </>}>
-              {openMenu => item.kind === "folder" ? <FileOpenLink className="file-row__open" to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
+              {openMenu => actions ? <>{actions.link}{actions.controls}</>
+                : item.kind === "folder" ? <FileOpenLink className="file-row__open" to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
                 : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
                 : linkUrl ? <a className="file-row__open" aria-label={`${name} ${detail}`} href={linkUrl} target="_blank" rel="noopener noreferrer">{content}</a>
                 : item.kind === "score" ? <div className="file-row__open">{content}</div>
                 : isMaterialPdf(item) ? <FileOpenButton className="file-row__open material-open" onLongPress={openMenu} onClick={() => show({ action: "view", entry: item })}>{content}</FileOpenButton>
                 : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
             </FileRowMenu>
-          </li>;
+          </>;
+          return actions ? <li className="score-file-group" key={item.id}>
+            <div className="file-row material-row">{row}</div>
+            {actions.rows}
+          </li> : <li className="file-row material-row" key={item.id}>{row}</li>;
         })}
       </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : "materials.empty")}</p>)}
     </main>
