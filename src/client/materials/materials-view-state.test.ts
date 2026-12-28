@@ -18,7 +18,7 @@ it("groups mixed materials by product type and sorts names numerically within ea
     "Z 文件夹", "A.pdf", "图 1.png", "图 2.webp", "图 10.JPG", "链接 2.png", "链接 10",
   ]);
   const manual = sortMaterials(items, { sort: "manual" }, item => item.name);
-  expect(manual).toEqual([items[3], ...items.filter((_, index) => index !== 3)]);
+  expect(manual).toEqual(items);
   expect(items.map(item => item.name)).toEqual(entries.map(item => item.name));
 });
 

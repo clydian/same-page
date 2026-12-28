@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Pencil, Trash2, Upload,
+  ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Pencil, Trash2, Upload,
 } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -26,6 +26,8 @@ import { materialCategory } from "./material-file-format";
 import { materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
 import { appendScoreReceipts, applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, renameMaterialAncestor } from "./materials-cache";
 import { sortMaterials, type MaterialsSortPreference } from "./materials-view-state";
+import { MaterialOrderControls } from "./material-order-controls";
+import { useMaterialOrder } from "./use-material-order";
 import "./materials.css";
 
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
@@ -212,7 +214,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     return { entry, created };
   }
 
-  async function mutate({ suffix, method, body, entryId, scoreIds, onSaved }: MaterialWrite) {
+  async function mutate({ suffix, method, body, entryId, scoreIds }: MaterialWrite) {
     const addingScores = task?.action === "add" && task.kind === "score";
     if (operation.current || !writable || (addingScores && !canAdd)) return;
     const controller = operation.current = new AbortController();
@@ -270,7 +272,6 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         }
         await forgetRemovedMaterial(userId, choirId, entry, controller.signal).catch(() => {});
       }
-      onSaved?.();
       setTask(null);
       setAttempt(value => value + 1);
     } catch (error) {
@@ -292,27 +293,23 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     onReorderingChange(active);
   }
 
-  function move(index: number, delta: number) {
-    const destination = index + delta;
-    if (destination < 0 || destination >= items.length) return;
-    const ordered = [...items];
-    [ordered[index], ordered[destination]] = [ordered[destination], ordered[index]];
-    void mutate({ suffix: "/order", method: "PUT", body: JSON.stringify({
-      parentId: folderId ?? null, previous: items.map(item => item.id), order: ordered.map(item => item.id),
-    }), onSaved: () => {
-      if (directory) {
-        const next = { ...directory, items: ordered };
-        directories.set(folderId, next);
-        setDirectory(next);
-      }
-      onManualOrderSaved();
-    } });
-  }
+  const order = useMaterialOrder({
+    userId, choirId, folderId, active: reordering, canEdit, change: changeReordering, onSaved: onManualOrderSaved,
+    publish(update) {
+      reading.current?.abort();
+      const current = directories.get(folderId);
+      if (!current) return;
+      const next = update(current);
+      directories.set(folderId, next);
+      setDirectory(next);
+    },
+    refresh: () => setAttempt(value => value + 1),
+  });
 
-  const currentFolder = directory?.ancestors.at(-1);
+  const currentFolder = displayed?.ancestors.at(-1);
   const filteredItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
   // Manual edits and export use the saved sequence, independently of display sorting.
-  const shownItems = reordering && canReorder ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById));
+  const shownItems = order.items ?? sortMaterials(filteredItems, sort, item => displayName(item, scoresById));
   const backgroundFailure = displayed && (loadIssue === 0 || (loadIssue !== null && loadIssue >= 500));
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
@@ -326,14 +323,18 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
           </span>)}
         </nav>
         {currentFolder && (reordering
-          ? <Button ref={folderControl} className="material-folder-done" isDisabled={busy} onPress={() => changeReordering(false)}>{reader("done")}</Button>
-          : (canReorder || pdfs.length > 0) && <MenuTrigger>
+          ? <div className="material-actions">
+            <Button className="material-folder-done" isDisabled={order.saving} onPress={order.cancel}>{t("cancel")}</Button>
+            {!order.conflict && <Button ref={folderControl} className="material-folder-done" isDisabled={order.saving}
+              onPress={() => void order.finish()}>{order.saving ? t("saving") : order.failed ? t("retry") : reader("done")}</Button>}
+          </div>
+          : directory && (canReorder || pdfs.length > 0) && <MenuTrigger>
             <Button ref={folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
               <MoreHorizontal size={20} aria-hidden="true" />
             </Button>
             <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
               <Menu aria-label={t("materials.folderActions")} onAction={action => {
-                if (action === "order") changeReordering(true);
+                if (action === "order") order.start(items);
                 if (action === "export") show({ action: "export" });
               }}>
                 {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
@@ -342,6 +343,10 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             </Popover>
           </MenuTrigger>)}
       </div>}
+      {reordering && displayed && <p className="material-order-status" role="status">
+        {order.conflict ? t("materials.orderConflict") : order.failed || !canEdit ? t("materials.saveFailed")
+          : order.dirty ? t("materials.unsavedDraft") : t("materials.orderHint")}
+      </p>}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
@@ -349,10 +354,9 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       </div>}
       {!task && message && <p role="alert">{message}</p>}
       {displayed && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
-        {shownItems.map(item => {
+        {shownItems.map((item, index) => {
           const name = displayName(item, scoresById);
           const score = item.scoreId ? scoresById.get(item.scoreId) : undefined;
-          const index = items.indexOf(item);
           const linkUrl = item.kind === "link" ? item.url : null;
           const detail = item.kind === "score" && !score ? t("materials.scoreMissing")
             : item.kind === "file" ? formatBytes(item.sizeBytes) : t(`materials.kind.${item.kind}`);
@@ -362,6 +366,11 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
               {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
             </small>
           </span></>;
+          if (order.items) return <li className="file-row material-row" key={item.id}>
+            <div className="file-row__open">{content}</div>
+            <MaterialOrderControls name={name} index={index} count={shownItems.length}
+              disabled={order.saving || order.conflict || (writable && !canEdit)} move={order.move} />
+          </li>;
           // The local copy is read-only. No external URLs or mutations.
           if (!directory) return <li className="file-row material-row" key={item.id}>
             {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
@@ -369,8 +378,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
                 ? <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>
                 : <div className="file-row__open" aria-disabled="true">{content}</div>}
           </li>;
-          const ordering = reordering && canReorder;
-          const hasActions = !ordering && (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete);
+          const hasActions = writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete;
           return <li className="file-row material-row" key={item.id}>
             <FileRowMenu label={t("materials.actions", { name })} disabled={busy} onAction={action => {
               if (action === "edit" || action === "remove") show({ action, entry: item });
@@ -386,15 +394,11 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
                 : isMaterialPdf(item) ? <FileOpenButton className="file-row__open material-open" onLongPress={openMenu} onClick={() => show({ action: "view", entry: item })}>{content}</FileOpenButton>
                 : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}
             </FileRowMenu>
-            {ordering && <div className="material-reorder">
-              <Button className="file-menu-button material-order-button" aria-label={t("materials.moveUp", { name })} isDisabled={busy || !index} onPress={() => move(index, -1)}><ArrowUp size={17} aria-hidden="true" /></Button>
-              <Button className="file-menu-button material-order-button" aria-label={t("materials.moveDown", { name })} isDisabled={busy || index === items.length - 1} onPress={() => move(index, 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
-            </div>}
           </li>;
         })}
       </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : "materials.empty")}</p>)}
     </main>
-    {canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
+    {!reordering && canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
     {task?.action === "choose" && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
       <div className="material-create-options">{kindOptions.map(({ kind, Icon }) => <Button key={kind} className="material-create-option" onPress={() => show({ action: "add", kind })}>
         <span className="file-type-icon" aria-hidden="true"><Icon size={19} /></span>

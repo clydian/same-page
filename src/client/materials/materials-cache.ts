@@ -1,3 +1,4 @@
+import { applyOrder } from "./material-order";
 import { materialDirectorySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import { networkFailure } from "../../shared/read-transport";
 import { readAvailableOfflineSession } from "../auth/offline-session";
@@ -315,4 +316,15 @@ export async function captureMaterialPdf(userId: string, choirId: string, entry:
       },
     });
   };
+}
+
+export async function captureOrderReceipt(userId: string, choirId: string, folderId: string | undefined, signal: AbortSignal) {
+  const cache = await captureAccess(userId, choirId, signal);
+  return (previous: string[], order: string[]) => cache.save(async () => {
+    const key = materialDirectoryKey(cache.owner, choirId, folderId ?? null);
+    const saved = parseDirectory((await localDatabase.system.get(key))?.value);
+    if (!saved) return;
+    const next = applyOrder(saved, previous, order);
+    if (next !== saved) await localDatabase.system.put({ key, value: JSON.stringify(next) });
+  });
 }

@@ -175,14 +175,26 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(folderAction("合并导出 PDF")).toBeVisible();
   await folderAction("调整顺序").press("Enter");
   await expect(button("完成")).toBeFocused();
-  // The list changes only after the server accepts the previous order.
+  await expect(sortTrigger).toHaveText("手动顺序");
+  const writes = [];
+  page.on("request", request => {
+    if (request.url() === api + "/materials/order" && request.method() === "PUT") writes.push(request.postDataJSON());
+  });
+  await button("上移 封面.pdf").click();
+  await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
+  const grip = page.locator(".material-grip").first();
+  await grip.press("End");
+  await expect(items()).toHaveText(["本地链路测试", "封面.pdf"]);
+  await page.keyboard.press("Home");
+  await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
+  assert.equal(writes.length, 0);
   const [moved] = await Promise.all([
     page.waitForResponse(response => response.url() === api + "/materials/order" && response.request().method() === "PUT"),
-    button("上移 封面.pdf").click(),
+    button("完成").press("Enter"),
   ]);
   assert.equal(moved.status(), 204);
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
-  await button("完成").press("Enter");
+  assert.equal(writes.length, 1);
   await expect(folderActions).toBeFocused();
   await expect(sortTrigger).toHaveText("手动顺序");
   await expect(button("上移 封面.pdf")).toHaveCount(0);

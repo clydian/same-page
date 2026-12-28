@@ -286,3 +286,22 @@
 .material-score-list label:has(:checked:enabled) { background: var(--brand-soft); }
 .material-score-list label:has(:disabled) { color: var(--muted); cursor: default; }
 .material-score-list input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--brand); }
+
+.material-grip {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+  scroll-margin-block: 6rem;
+}
+.material-row[data-dragging] {
+  position: relative;
+  z-index: 1;
+  background: var(--brand-soft);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 15%);
+  opacity: .88;
+}
+.material-row[data-dragging] .material-grip { cursor: grabbing; color: var(--brand); }
+.material-row[data-drop="before"] { box-shadow: inset 0 3px var(--brand); }
+.material-row[data-drop="after"] { box-shadow: inset 0 -3px var(--brand); }
+.material-order-status { margin: 0 .5rem; color: var(--muted); font-size: .875rem; }

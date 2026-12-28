@@ -8,7 +8,7 @@ import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 
 export type MaterialKind = MaterialEntry["kind"];
 
-export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; entryId?: string; scoreIds?: string[]; onSaved?(): void };
+export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; entryId?: string; scoreIds?: string[] };
 
 type Props = {
   kind: MaterialKind;

@@ -119,7 +119,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const materialScope = materialsBlocked ? "blocked" : presentationSessionId;
   const materialCache = useMemo(() => ({ scope: materialScope, directories: new Map<string | undefined, MaterialDirectory>() }), [materialScope]);
   const materialViewKey = JSON.stringify([folderId, materialScope]);
-  const materialVisitKey = JSON.stringify([location.key, materialViewKey]);
+  const materialVisitKey = JSON.stringify([location.state?.exitCheckpoint ?? location.key, materialViewKey]);
   const [materialReorderKey, setMaterialReorderKey] = useState<string | null>(null);
   const editingMaterialOrder = materialReorderKey === materialVisitKey;
   if (materialReorderKey !== null && !editingMaterialOrder) setMaterialReorderKey(null);
@@ -320,10 +320,10 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     (opened.isMember || (opened.local && opened.rememberedMembership)));
   const writable = Boolean(member && online && identity.authenticatedUserId && opened?.isMember && !opened.local);
   const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
-    showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
+    showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || editingMaterialOrder || Boolean(materials && !member)}
     section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? fromTop<string>(setMaterialSearch) : updateSearch}
     sortControl={materials
-      ? <MaterialsSortControl view={materialSort} disabled={loading || !member || editingMaterialOrder}
+      ? <MaterialsSortControl view={editingMaterialOrder ? { sort: "manual" } : materialSort} disabled={loading || !member || editingMaterialOrder}
           onSort={fromTop(updateMaterialsSort)} onDirection={fromTop(updateMaterialsDirection)} />
       : <ScoreSortControl view={snapshot.view} disabled={loading} onSort={fromTop(library.setSort)} onDirection={fromTop(library.setSortDirection)} />} />;
   const connectionHelp = <div className="drive-connection-help">

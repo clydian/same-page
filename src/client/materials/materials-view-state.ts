@@ -22,6 +22,7 @@ const categories = ["folder", "pdf", "image", "audio", "text", "link", "file"] a
 
 export function sortMaterials(items: MaterialEntry[], preference: MaterialsSortPreference, displayName: (entry: MaterialEntry) => string) {
   const { sort } = preference;
+  if (sort === "manual") return items.slice();
   const direction = librarySortDirection(preference) === "asc" ? 1 : -1;
   return items.map(item => {
     const category = materialCategory(item);
@@ -29,7 +30,7 @@ export function sortMaterials(items: MaterialEntry[], preference: MaterialsSortP
     return { item, name: displayName(item), category, extension };
   }).sort((a, b) => {
     const foldersFirst = Number(b.item.kind === "folder") - Number(a.item.kind === "folder");
-    if (foldersFirst || sort === "manual") return foldersFirst;
+    if (foldersFirst) return foldersFirst;
     if (sort === "format") {
       const format = categories.indexOf(a.category) - categories.indexOf(b.category) || compareLibraryNames(a.extension, b.extension);
       if (format) return format;
