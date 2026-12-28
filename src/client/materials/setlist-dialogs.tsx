@@ -54,7 +54,7 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
     originals: [...new Map(items.map(item => [item.scoreId, item])).values()],
   }));
   const count = snapshot.originals.length;
-  const [ready, setReady] = useState(0);
+  const [verified, setVerified] = useState<ScoreSummary[]>([]);
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState<string[]>();
   const [changed, setChanged] = useState(false);
@@ -68,7 +68,7 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
     const missing: string[] = [];
     setRunning(true);
     setFailed(undefined);
-    setReady(0);
+    setVerified([]);
     setChanged(false);
     try {
       for (const item of snapshot.originals) {
@@ -86,7 +86,7 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
               if (result.phase !== "ready") { missing.push(scoreDisplayName(score.fileName)); continue; }
             } finally { preparation.dispose(); }
           }
-          setReady(value => value + 1);
+          setVerified(previous => [...previous, score]);
         } catch { missing.push(scoreDisplayName(score.fileName)); }
       }
       const local = await readMaterialDirectory(userId, choirId, folderId, false, controller.signal);
@@ -99,17 +99,26 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
     }
   }
 
-  const stale = changed || !sameOrder(items, snapshot.order);
-  const done = !stale && failed?.length === 0;
+  // Replacing a PDF changes neither the reference IDs nor their order. A
+  // refresh can announce the replacement even after the last save finished.
+  const outdated = verified.filter(score => scores.get(score.id)?.currentVersion.id !== score.currentVersion.id);
+  const ready = verified.length - outdated.length;
+  const stale = changed || !sameOrder(items, snapshot.order) || verified.some(score => !scores.has(score.id));
+  const done = !stale && ready === count && failed?.length === 0;
+  const saveLabel = running ? t("saving") : failed?.length ? t("retry")
+    : outdated.length ? t("offlineScoreControlUpdateOfflineCopy") : t("save");
   return <LibraryTaskDialog title={t("materials.saveAll")} size="compact" onClose={onClose}>
     <p>{t("materials.offlineHint", { count })}</p>
     {(running || failed) && <p role="status">{t("materials.offlineReady", { ready, count })}</p>}
     {stale && <p role="alert">{t("materials.catalogChanged")}</p>}
+    {!stale && outdated.length > 0 && <div role="status">{reader("olderOfflineCopyAvailable")}
+      <ul>{outdated.map(score => <li key={score.id}>{scoreDisplayName(score.fileName)}</li>)}</ul>
+    </div>}
     {!!failed?.length && <div role="alert">{t("materials.saveFailed")}<ul>{failed.map((name, i) => <li key={i}>{name}</li>)}</ul></div>}
     <div className="material-actions">
       {!done && <Button className="secondary-button" onPress={onClose}>{t("cancel")}</Button>}
       <Button className="primary-button" isDisabled={!done && (running || !writable || stale)} onPress={() => done ? onClose() : void save()}>
-        {done ? reader("done") : t(running ? "saving" : failed ? "retry" : "save")}
+        {done ? reader("done") : saveLabel}
       </Button>
     </div>
   </LibraryTaskDialog>;

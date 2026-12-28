@@ -786,7 +786,7 @@
     "deleteSetlist": "删除「{name}」和其中的 {count} 条引用？原谱、笔记和附件都会保留。",
     "saveAll": "保存全部乐谱供离线使用",
     "offlineHint": "保存 {count} 份原谱，重复曲目只保存一次。附件和播放资源需另行准备。",
-    "offlineReady": "可离线打开的原谱：{ready} / {count}",
+    "offlineReady": "已保存当前版本的原谱：{ready} / {count}",
     "catalogChanged": "未能确认本机曲序，请重新打开曲目单后重试。",
     "emptySetlist": "还没有添加乐谱。"
   }

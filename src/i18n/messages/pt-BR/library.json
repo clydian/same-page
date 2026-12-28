@@ -786,7 +786,7 @@
     "deleteSetlist": "Excluir “{name}” e suas referências ({count})? Originais, notas e anexos serão mantidos.",
     "saveAll": "Salvar todas as partituras offline",
     "offlineHint": "Originais: {count}. Uma cópia por partitura. Prepare os anexos e a reprodução separadamente.",
-    "offlineReady": "Partituras offline: {ready} / {count}",
+    "offlineReady": "Versões atuais salvas offline: {ready} / {count}",
     "catalogChanged": "Não foi possível verificar a ordem local. Reabra o repertório e tente novamente.",
     "emptySetlist": "O repertório está vazio."
   }

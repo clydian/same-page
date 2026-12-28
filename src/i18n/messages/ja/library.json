@@ -786,7 +786,7 @@
     "deleteSetlist": "「{name}」と {count} 件の参照を削除しますか？元の楽譜、メモ、添付ファイルは残ります。",
     "saveAll": "すべての楽譜をオフライン保存",
     "offlineHint": "元の楽譜 {count} 件を保存します。重複は一度だけ保存します。添付と再生は別途準備が必要です。",
-    "offlineReady": "オフラインで開ける楽譜：{ready} / {count}",
+    "offlineReady": "オフライン保存済みの現行版：{ready} / {count}",
     "catalogChanged": "端末の曲順を確認できません。セットリストを開き直して再試行してください。",
     "emptySetlist": "楽譜がありません。"
   }

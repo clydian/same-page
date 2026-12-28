@@ -786,7 +786,7 @@
     "deleteSetlist": "Delete “{name}” and its references ({count})? Original scores, notes and attachments will stay.",
     "saveAll": "Save all scores offline",
     "offlineHint": "Original scores to save: {count}. Repeats share one copy. Attachments and playback require separate preparation.",
-    "offlineReady": "Scores available offline: {ready} / {count}",
+    "offlineReady": "Current score versions saved offline: {ready} / {count}",
     "catalogChanged": "Could not verify the local order. Reopen the setlist and retry.",
     "emptySetlist": "This setlist is empty."
   }

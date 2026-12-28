@@ -786,7 +786,7 @@
     "deleteSetlist": "Supprimer « {name} » et ses références ({count}) ? Les originaux, notes et pièces jointes seront conservés.",
     "saveAll": "Enregistrer toutes les partitions hors ligne",
     "offlineHint": "Originaux à enregistrer : {count}. Une seule copie par partition. Préparez séparément les pièces jointes et la lecture.",
-    "offlineReady": "Partitions hors ligne : {ready} / {count}",
+    "offlineReady": "Versions actuelles enregistrées hors ligne : {ready} / {count}",
     "catalogChanged": "Ordre local non vérifié. Rouvrez la setlist et réessayez.",
     "emptySetlist": "Cette setlist est vide."
   }

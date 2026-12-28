@@ -786,7 +786,7 @@
     "deleteSetlist": "„{name}“ und alle Verweise ({count}) löschen? Originale, Notizen und Anhänge bleiben erhalten.",
     "saveAll": "Alle Noten offline speichern",
     "offlineHint": "Originale: {count}. Wiederholungen teilen eine Kopie. Anhänge und Wiedergabe separat vorbereiten.",
-    "offlineReady": "Offline verfügbar: {ready} / {count}",
+    "offlineReady": "Aktuelle Notenversionen offline gespeichert: {ready} / {count}",
     "catalogChanged": "Lokale Reihenfolge nicht bestätigt. Setlist erneut öffnen und noch einmal versuchen.",
     "emptySetlist": "Diese Setlist ist leer."
   }
