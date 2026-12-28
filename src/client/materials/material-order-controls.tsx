@@ -1,17 +1,19 @@
-import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { useEffect, useRef, type PointerEvent } from "react";
-import { Button } from "react-aria-components";
 import { useMessages } from "../../i18n";
 
-export function MaterialOrderControls({ name, index, count, disabled, move }: {
+export function MaterialOrderControls({ name, index, count, selected, onSelect, disabled, move }: {
+  selected: boolean; onSelect(index: number): void;
   name: string; index: number; count: number; disabled: boolean; move(from: number, to: number): void;
 }) {
   const t = useMessages("library");
+  const dragged = useRef(false);
   const stop = useRef<(() => void) | null>(null);
   useEffect(() => () => stop.current?.(), [disabled, index]);
 
   function begin(event: PointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0 || stop.current) return;
+    dragged.current = false;
     const handle = event.currentTarget;
     const row = handle.closest("li")!;
     const rows = Array.from(row.parentElement!.children);
@@ -46,6 +48,7 @@ export function MaterialOrderControls({ name, index, count, disabled, move }: {
     }
     function lift() {
       dragging = true;
+      dragged.current = true;
       row.setAttribute("data-dragging", "");
       draw();
     }
@@ -94,12 +97,10 @@ export function MaterialOrderControls({ name, index, count, disabled, move }: {
     window.addEventListener("keydown", escape);
     window.addEventListener("blur", cleanup);
   }
-  return <div className="material-reorder">
-    <Button className="file-menu-button material-order-button" aria-label={t("materials.moveUp", { name })}
-      isDisabled={disabled || !index} onPress={() => move(index, index - 1)}><ArrowUp size={17} aria-hidden="true" /></Button>
-    <Button className="file-menu-button material-order-button" aria-label={t("materials.moveDown", { name })}
-      isDisabled={disabled || index === count - 1} onPress={() => move(index, index + 1)}><ArrowDown size={17} aria-hidden="true" /></Button>
-    <button type="button" className="file-menu-button material-grip" disabled={disabled}
+  return <button type="button" className="file-menu-button material-grip" disabled={disabled}
+      aria-pressed={selected} onClick={event => {
+        if (!dragged.current || event.detail === 0) onSelect(index);
+      }}
       aria-label={t("materials.dragOrder", { name, position: index + 1, count })}
       aria-keyshortcuts="ArrowUp ArrowDown Home End" onPointerDown={begin} onContextMenu={event => event.preventDefault()}
       onKeyDown={event => {
@@ -112,6 +113,5 @@ export function MaterialOrderControls({ name, index, count, disabled, move }: {
           handle.focus({ preventScroll: true });
           handle.scrollIntoView({ block: "nearest" });
         });
-      }}><GripVertical size={19} aria-hidden="true" /></button>
-  </div>;
+      }}><GripVertical size={19} aria-hidden="true" /></button>;
 }

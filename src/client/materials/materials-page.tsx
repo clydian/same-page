@@ -314,7 +314,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
     <main className="page-shell file-library materials-library" data-update-busy={reordering || task || busy ? "true" : undefined}>
-      {folderId && <div className="material-folder-header">
+      {reordering ? <header className="material-order-header">
+        <h2><span>{currentFolder?.name}</span>{t("materials.sortManual")}</h2>
+        <Button ref={folderControl} className="material-folder-done" isDisabled={order.saving}
+          onPress={() => order.conflict ? order.leave() : void order.finish()}>
+          {order.conflict ? t("materials.reloadLatest") : order.saving ? t("saving") : order.failed ? t("retry") : reader("done")}
+        </Button>
+      </header> : folderId && <div className="material-folder-header">
         <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
           <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
           {displayed?.ancestors.map(({ id, name }) => <span key={id}>
@@ -322,13 +328,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
           </span>)}
         </nav>
-        {currentFolder && (reordering
-          ? <div className="material-actions">
-            <Button className="material-folder-done" isDisabled={order.saving} onPress={order.cancel}>{t("cancel")}</Button>
-            {!order.conflict && <Button ref={folderControl} className="material-folder-done" isDisabled={order.saving}
-              onPress={() => void order.finish()}>{order.saving ? t("saving") : order.failed ? t("retry") : reader("done")}</Button>}
-          </div>
-          : directory && (canReorder || pdfs.length > 0) && <MenuTrigger>
+        {currentFolder && directory && (canReorder || pdfs.length > 0) && <MenuTrigger>
             <Button ref={folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
               <MoreHorizontal size={20} aria-hidden="true" />
             </Button>
@@ -341,13 +341,12 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
                 {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}
               </Menu>
             </Popover>
-          </MenuTrigger>)}
+          </MenuTrigger>}
       </div>}
-      {reordering && displayed && <p className="material-order-status" role="status">
+      {reordering && displayed && (order.failed || order.conflict || (writable && !canEdit)) && <p role="alert">
         {order.conflict ? t("materials.orderConflict")
           : order.failed === "denied" || (writable && !canEdit) ? t("settingsMutationOperationPermissionHasBeen")
-          : order.failed || !canEdit ? t("materials.saveFailed")
-          : order.dirty ? t("materials.unsavedDraft") : t("materials.orderHint")}
+          : t("materials.saveFailed")}
       </p>}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
@@ -364,13 +363,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             : item.kind === "file" ? formatBytes(item.sizeBytes) : t(`materials.kind.${item.kind}`);
           const content = <><MaterialIcon entry={item} /><span className="file-row__info">
             <span className="file-row__name">{name}</span>
-            <small className="file-row__size" data-link-kind={linkUrl ? detail : undefined}>
+            {!order.items && <small className="file-row__size" data-link-kind={linkUrl ? detail : undefined}>
               {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
-            </small>
+            </small>}
           </span></>;
-          if (order.items) return <li className="file-row material-row" key={item.id}>
-            <div className="file-row__open">{content}</div>
-            <MaterialOrderControls name={name} index={index} count={shownItems.length}
+          if (order.items) return <li className="file-row material-row material-order-row" key={item.id}>
+            {content}
+            <MaterialOrderControls selected={order.selected === index} onSelect={order.select} name={name} index={index} count={shownItems.length}
               disabled={order.saving || order.conflict || (writable && !canEdit)} move={order.move} />
           </li>;
           // The local copy is read-only. No external URLs or mutations.

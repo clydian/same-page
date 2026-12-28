@@ -320,10 +320,10 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     (opened.isMember || (opened.local && opened.rememberedMembership)));
   const writable = Boolean(member && online && identity.authenticatedUserId && opened?.isMember && !opened.local);
   const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
-    showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || editingMaterialOrder || Boolean(materials && !member)}
+    showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
     section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? fromTop<string>(setMaterialSearch) : updateSearch}
     sortControl={materials
-      ? <MaterialsSortControl view={editingMaterialOrder ? { sort: "manual" } : materialSort} disabled={loading || !member || editingMaterialOrder}
+      ? <MaterialsSortControl view={materialSort} disabled={loading || !member}
           onSort={fromTop(updateMaterialsSort)} onDirection={fromTop(updateMaterialsDirection)} />
       : <ScoreSortControl view={snapshot.view} disabled={loading} onSort={fromTop(library.setSort)} onDirection={fromTop(library.setSortDirection)} />} />;
   const connectionHelp = <div className="drive-connection-help">
@@ -338,7 +338,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       writable={writable} capabilities={opened.result.permissions.capabilities} scores={opened.result.scores} />
       : <main className="page-shell file-library">{loading ? <LoadingStatus page>{t("materials.loading")}</LoadingStatus>
         : <p role="status">{t(online ? "materials.membersOnly" : "materials.onlineOnly")}</p>}</main>);
-    return <><DrivePage choirId={choirId} insideFiles={Boolean(materials)} connectionHelp={connectionHelp} header={header}>
+    return <><DrivePage choirId={choirId} insideFiles={Boolean(materials)} connectionHelp={connectionHelp} header={editingMaterialOrder ? false : header}>
       {contents || undefined}
     </DrivePage>{!materials && attachmentDialog}</>;
   }

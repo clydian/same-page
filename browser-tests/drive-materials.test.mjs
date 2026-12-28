@@ -175,12 +175,13 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(folderAction("合并导出 PDF")).toBeVisible();
   await folderAction("调整顺序").press("Enter");
   await expect(button("完成")).toBeFocused();
-  await expect(sortTrigger).toHaveText("手动顺序");
+  await expect(page.locator(".material-order-header")).toContainText("手动顺序");
   const writes = [];
   page.on("request", request => {
     if (request.url() === api + "/materials/order" && request.method() === "PUT") writes.push(request.postDataJSON());
   });
-  await button("上移 封面.pdf").click();
+  await page.locator(".material-grip").last().click();
+  await page.locator(".material-grip").first().click();
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
   const grip = page.locator(".material-grip").first();
   await grip.press("End");

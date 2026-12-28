@@ -20,6 +20,7 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
 }) {
   const t = useMessages("library");
   const [draft, setDraft] = useState<Draft>();
+  const [selected, setSelected] = useState<number>();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<false | "denied" | "unknown">(false);
   const [conflict, setConflict] = useState(false);
@@ -34,6 +35,7 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
   }, [active, dirty]);
 
   function close() {
+    setSelected(undefined);
     setDraft(undefined);
     setFailed(false);
     setConflict(false);
@@ -43,13 +45,13 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
     onSaved();
     close();
   }
-  function cancel() {
+  function leave() {
     if (operation.current || (dirty && !window.confirm(t("materials.discardOrder")))) return "cancelled";
     if (draft?.attempted || conflict) refresh();
     close();
     return true;
   }
-  useExitLayer(active, "editing", cancel);
+  useExitLayer(active, "editing", leave);
 
   async function finish() {
     if (!draft || operation.current || conflict) return;
@@ -113,6 +115,7 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
   }
 
   function move(from: number, to: number) {
+    setSelected(undefined);
     if (!draft || saving || conflict || from === to || to < 0 || to >= draft.items.length) return;
     const items = [...draft.items];
     items.splice(to, 0, ...items.splice(from, 1));
@@ -123,6 +126,10 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
       setDraft({ items, previous: ids(items) });
       change(true);
     },
-    items: active ? draft?.items : undefined, move, finish, cancel, saving, failed, conflict, dirty,
+    select(index: number) {
+      if (selected === undefined) setSelected(index);
+      else move(selected, index);
+    },
+    items: active ? draft?.items : undefined, selected, move, finish, leave, saving, failed, conflict,
   };
 }
