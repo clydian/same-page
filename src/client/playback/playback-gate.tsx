@@ -1,6 +1,6 @@
 import { useMessages } from "../../i18n";
 import { Component, lazy, Suspense, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { Button } from 'react-aria-components';
 import { diagnosticCauseType, diagnosticErrorType, recordFailure } from '../diagnostics/diagnostics';
 import { useUpdateStatus } from '../updates/use-update-status';
@@ -19,16 +19,18 @@ export function PlaybackGate() {
   const { pathname } = useLocation();
   const previous = useRef(pathname);
   const base = source ? `/choirs/${source.choirId}` : '';
-  const allowed = source && (pathname === base || pathname === `${base}/scores/${source.score.id}`);
+  const materials = useMatch('/choirs/:choirId/materials/:folderId?');
+  const inLibrary = pathname === base || Boolean(materials && materials.params.choirId === source?.choirId);
+  const allowed = source && (inLibrary || pathname === `${base}/scores/${source.score.id}`);
   const closePlayer = useClosePlayback(source);
   // Reader-launched practice is an exit layer on the current PDF. Library
   // practice already has its own history entry, so Back leaves that route.
-  useExitLayer(Boolean(allowed && pathname !== base && source.attachment.kind === 'musicxml' && !source.fromLibrary),
+  useExitLayer(Boolean(allowed && !inLibrary && source.attachment.kind === 'musicxml' && !source.fromLibrary),
     'overlay', destination => { if (!destination) closePlayer(); return true; });
   useEffect(() => {
-    if (source && (!allowed || (previous.current.includes('/scores/') && pathname === base))) stopPlayback();
+    if (source && (!allowed || (previous.current.includes('/scores/') && inLibrary))) stopPlayback();
     previous.current = pathname;
-  }, [pathname, allowed, source, base]);
+  }, [pathname, allowed, source, inLibrary]);
   if (!allowed) return null;
   const opening = <aside className="playback-loading" aria-label={t("preparingPlayback")} style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 90, background: '#fcfdfb', color: '#31463a', padding: 8 }}>{t("openingPlayer")}<Button onPress={closePlayer}>{t("cancel")}</Button></aside>;
   return <PlaybackErrorBoundary key={playbackStore.getGeneration()} onClose={closePlayer}><Suspense fallback={opening}>

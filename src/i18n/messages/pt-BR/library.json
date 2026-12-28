@@ -22,8 +22,6 @@
   "choirCloseUpperLimitPay": "Perto do limite superior, preste atenção aos uploads subsequentes.",
   "choirPdfFile": "arquivo PDF",
   "choirFileSize": "Tamanho do arquivo {fileSize}",
-  "choirThereAutomaticallyGeneratedPractice": "Existe uma versão prática gerada automaticamente",
-  "choirExerciseVersionHasBeen": "Uma versão do exercício foi gerada automaticamente e pode ser aberta no leitor",
   "choirMoreOperations": "{name} Mais operações",
   "choirOperation": "Operação {name}",
   "playScore": "Reproduzir partitura",

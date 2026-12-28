@@ -76,8 +76,6 @@
 
 button.file-row__open { width: 100%; border: 0; background: transparent; text-align: start; cursor: pointer; }
 
-.file-row__practice { display: inline-flex; margin-left: .35rem; color: var(--muted); opacity: .65; vertical-align: -.1em; }
-.file-row__practice svg { flex-shrink: 0; align-self: center; }
 
 /* Drive scope, file controls, and personal actions have separate entry points. */
 .drive-header { display: grid; gap: .65rem; padding-block: .75rem; }
