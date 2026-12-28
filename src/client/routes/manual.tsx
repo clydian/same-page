@@ -4,15 +4,15 @@ import { FREE_TRIAL_DRIVE_LIMITS } from "../../shared/free-trial-drive";
 // Chapter ids are public bookmarks. Each topic uses either numbered steps or paragraphs.
 const steps = (count: number) => ({ count });
 const chapters = [
-  ["start", { walkthrough: steps(6), install: 2, try: 1 }],
+  ["start", { walkthrough: steps(7), install: 2, try: 1 }],
   ["files", { upload: 2, export: 2, trash: 2 }],
-  ["materials", { reference: steps(3), merge: steps(2) }],
+  ["materials", { reference: steps(8), use: 1, merge: steps(6) }],
   ["read", { navigation: 2, layers: 3 }],
-  ["notes", { edit: steps(3), tools: 3, sync: 2 }],
+  ["notes", { edit: steps(6), tools: 3, sync: 2 }],
   ["sharing", { newLayer: 1, share: 3, restore: 1 }],
-  ["offline", { prepare: steps(3), storage: 2 }],
-  ["practice", { open: steps(2), repetition: 2, views: 2, offline: steps(3) }],
-  ["tools", { exercise: steps(3), publish: steps(2), results: 2, music: 2 }],
+  ["offline", { prepare: steps(6), storage: 2 }],
+  ["practice", { open: steps(3), repetition: 2, loop: steps(5), views: 2, offline: steps(6) }],
+  ["tools", { exercise: 3, publish: steps(10), results: 2, music: 2 }],
   ["members", { create: 2, permissions: 2, retention: 2 }],
   ["account", { sync: 2, leave: 2, delete: 2 }],
   ["questions", { finding: 2, sync: 2, offline: 2 }],
@@ -60,15 +60,15 @@ export function Manual({ t, links: labels, bar, layer, query = "", search }: Pro
       <p>{section.intro}</p>
       {section.topics.map(topic => <div className="manual-topic" key={topic.id}>
         <h3 id={topic.id} tabIndex={-1}>{topic.title}</h3>
+        {topic.ordered ? <ol>{topic.lines.map((line, index) => <li key={index}>{line}</li>)}</ol>
+          : topic.lines.map(line => <p key={line}>{line}</p>)}
         {topic.id === "start-walkthrough" && <figure>
           <img src={bar} width="170" height="74" alt="" />
           <figcaption>{t("help.toolbar")}</figcaption>
         </figure>}
-        {topic.ordered ? <ol>{topic.lines.map(line => <li key={line}>{line}</li>)}</ol>
-          : topic.lines.map(line => <p key={line}>{line}</p>)}
         {topic.id === "start-install" && <p><a href="/app/install">{labels.install}</a> · <a href="/faq">{labels.faq}</a></p>}
         {topic.id === "start-try" && <p><a href="/sample">{t("home.preview")}</a></p>}
-        {topic.id === "materials-reference" && <p><a href="#files-upload">{t("help.files.upload.title")}</a></p>}
+        {topic.id === "materials-use" && <p><a href="#files-upload">{t("help.files.upload.title")}</a></p>}
         {topic.id === "notes-sync" && <p><a href="#questions-sync">{t("help.questions.sync.title")}</a></p>}
         {topic.id === "offline-prepare" && <p><a href="#practice-offline">{t("help.practice.offline.title")}</a></p>}
         {topic.id === "sharing-share" && layer && <img className="manual-layer" src={layer} width="428" height="267" loading="lazy" alt={t("help.layerImage")} />}

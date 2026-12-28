@@ -303,13 +303,14 @@
       "title": "Rejoindre un espace",
       "intro": "Utilisez une carte d'invitation ou un code d'invitation · Numérisation / Identifier à partir de l'album photo",
       "walkthrough": {
-        "title": "Suivre les étapes",
-        "step1": "Ouvrez l’invitation, connectez-vous, vérifiez l’espace et indiquez un nom reconnaissable. Pour changer d’espace, touchez son nom à l’accueil.",
-        "step2": "Fichiers → Partitions · Recherchez la partition par nom de fichier et ouvrez-la. Sinon, vérifiez l’espace à l’accueil.",
-        "step3": "Touchez le centre de la partition pour afficher les outils. Ouvrez « Calques d’annotations » et sélectionnez les calques partagés et personnels que vous souhaitez voir pendant la répétition.",
-        "step4": "Cliquez sur le crayon pour passer en mode édition. Sélectionnez « Mes notes », ajoutez une annotation et cliquez sur la coche pour terminer.",
-        "step5": "Plus → Synchronisation des notes → synchroniser · Synchronisez manuellement en ligne pour récupérer les notes des autres. L’état de l’envoi concerne uniquement vos modifications.",
-        "step6": "Dans « Plus → Utilisation hors connexion », enregistrez une copie et attendez l’indication « Disponible hors connexion ». Avant la répétition, coupez la connexion et rouvrez chaque partition nécessaire. Vérifiez que la partition et les notes sont visibles."
+        "title": "Ouvrir une partition",
+        "step1": "Ouvrez l’invitation. Connectez-vous si nécessaire.",
+        "step2": "Vérifiez le nom de l’espace.",
+        "step3": "Saisissez un nom que les autres membres reconnaîtront.",
+        "step4": "Sélectionnez “Rejoindre et ouvrir”.",
+        "step5": "Ouvrez “Fichiers → Partitions”.",
+        "step6": "Saisissez le nom du fichier.",
+        "step7": "Sélectionnez la partition."
       },
       "try": {
         "title": "Essayer avant de rejoindre un espace",
@@ -340,13 +341,14 @@
       "title": "Lire un MusicXML",
       "intro": "Les partitions de répétition sont remises en page et lues à partir d’un fichier MusicXML. Le PDF original reste la référence pour vérifier la partition.",
       "open": {
-        "title": "Ouvrir une partition de répétition",
-        "step1": "Lire la partition · Touchez le centre de la page ou l’icône de lecture dans la liste. Choisissez une version si nécessaire.",
-        "step2": "Vérifiez les versions générées avec le PDF. Le trombone avec le nombre de pièces jointes donne aussi accès au MusicXML importé."
+        "title": "Lire une partition",
+        "step1": "Touchez l’icône de lecture dans la liste des partitions.",
+        "step2": "Si plusieurs versions existent, choisissez celle à travailler.",
+        "step3": "Sélectionnez “Lecture”."
       },
       "repetition": {
-        "title": "Écouter les pupitres et travailler en boucle",
-        "paragraph1": "Lancez la lecture et réglez la vitesse dans la barre inférieure. Les « Réglages de répétition » permettent de cibler un pupitre, de régler les volumes, de couper une voix, de l’écouter en solo ou de jouer un passage en boucle. La « Boucle de passage » démarre sur la plage actuelle. Lorsque vous faites glisser A ou B, la lecture se met en pause pour prévisualiser le passage et le panneau s’atténue. Quand vous relâchez, la plage est mise à jour et l’état de lecture précédent est rétabli. Vous pouvez aussi régler le début ou la fin mesure par mesure. Désactivez la boucle pour l’arrêter. Tant qu’elle est active, la barre de progression, les sauts de mesure et les clics sur la partition restent dans la plage sélectionnée.",
+        "title": "Écouter un pupitre",
+        "paragraph1": "Ouvrez “Réglages de répétition”. Pour écouter un seul pupitre, activez son solo.",
         "paragraph2": "Le son est synthétisé à partir du fichier MusicXML sélectionné et peut différer de la partition originale. La synthèse ne chante pas les paroles. Les pièces jointes audio utilisent les enregistrements ajoutés dans la bibliothèque. Depuis une pièce jointe audio, choisissez « Écouter en suivant la partition » pour ouvrir le PDF original."
       },
       "views": {
@@ -355,20 +357,34 @@
         "paragraph2": "La lecture continue lorsque les commandes sont réduites. Touchez × pour quitter."
       },
       "offline": {
-        "title": "Préparer la lecture hors connexion",
-        "step1": "Enregistrez la partition principale puis ouvrez chaque version en ligne.",
-        "step2": "Réglages de répétition → Réglages avancés · Dans « Réglages de répétition », attendez le message « Cette partition peut être ouverte et jouée hors connexion ». Si la préparation échoue, sélectionnez « Relancer la préparation hors connexion ». La partition principale et les partitions de répétition sont préparées séparément.",
-        "step3": "Avant la répétition, coupez la connexion. Rouvrez la partition principale, choisissez la bonne version dans « Partitions de répétition » et lancez un essai. Répétez la préparation sur chaque appareil et navigateur utilisé. Les pièces jointes audio nécessitent une connexion."
+        "title": "Préparer la lecture hors ligne",
+        "step1": "Enregistrez la partition principale hors ligne.",
+        "step2": "Ouvrez la version voulue en ligne.",
+        "step3": "Sélectionnez “Réglages de répétition → Réglages avancés”.",
+        "step4": "Attendez la confirmation. En cas d’échec, sélectionnez “Relancer la préparation hors connexion”.",
+        "step5": "Rouvrez la partition principale sans connexion.",
+        "step6": "Testez chaque version avec “Lire la partition”. Les fichiers audio nécessitent une connexion."
+      },
+      "loop": {
+        "title": "Répéter un passage",
+        "step1": "Réduisez le tempo dans la barre du bas.",
+        "step2": "Activez “Réglages de répétition → Boucle de passage”.",
+        "step3": "Faites glisser A jusqu’à la première mesure.",
+        "step4": "Faites glisser B jusqu’à la dernière mesure. La boucle inclut cette mesure.",
+        "step5": "Pour arrêter la boucle, désactivez “Boucle de passage”."
       }
     },
     "notes": {
       "title": "Écrire et synchroniser",
       "intro": "Avant d’écrire, vérifiez le calque que vous modifiez.",
       "edit": {
-        "title": "Commencer et terminer une modification",
-        "step1": "Cliquez sur le crayon, puis sélectionnez votre calque personnel ou un calque partagé que vous avez le droit de modifier. Seul le calque actif est modifiable. Les autres calques affichés sont atténués et servent de repère.",
-        "step2": "Utilisez un doigt ou un stylet pour annoter, et deux doigts pour déplacer ou agrandir la page. En mode page par page, balayez horizontalement à deux doigts pour changer de page. En défilement continu, vous pouvez modifier chaque page visible et faire défiler à deux doigts. Chaque trait appartient à la page où il a commencé.",
-        "step3": "Cliquez sur la coche pour terminer. Sélectionnez les calques à afficher en mode lecture, puis reprenez la consultation."
+        "title": "Écrire une note",
+        "step1": "Touchez le centre de la page.",
+        "step2": "Touchez le crayon.",
+        "step3": "Sélectionnez “mes notes” pour une note personnelle.",
+        "step4": "Choisissez le pinceau.",
+        "step5": "Écrivez avec le stylet ou le doigt. Utilisez deux doigts pour déplacer la page.",
+        "step6": "Touchez la coche."
       },
       "tools": {
         "title": "Choisir le bon outil",
@@ -404,10 +420,13 @@
       "title": "Copies hors ligne",
       "intro": "L’installation de Same Page, l’enregistrement d’une copie hors connexion et l’exportation d’un PDF se font séparément.",
       "prepare": {
-        "title": "Préparer les partitions sur cet appareil",
-        "step1": "Ouvrez la partition en ligne. Dans « Plus → Utilisation hors connexion », choisissez « Enregistrer pour une utilisation hors connexion ». Si une nouvelle version existe, choisissez « Mettre à jour la copie hors connexion ».",
-        "step2": "Attendez la fin du téléchargement et de la vérification. « Disponible hors connexion » indique que la version en cours est prête. « Ancienne version disponible hors connexion » indique que la nouvelle version est encore en attente.",
-        "step3": "Vérifiez chaque partition nécessaire à la répétition. Coupez la connexion et rouvrez-les pour confirmer. Répétez la préparation si vous changez de téléphone, de tablette ou de navigateur."
+        "title": "Vérifier une copie hors ligne",
+        "step1": "Ouvrez la partition en ligne.",
+        "step2": "Sélectionnez “Plus → Utiliser hors ligne”.",
+        "step3": "Si nécessaire, sélectionnez “Enregistrer pour une utilisation hors ligne”. Pour une nouvelle version, sélectionnez “Mettre à jour la copie hors ligne”.",
+        "step4": "Attendez la mention “Disponible hors ligne”.",
+        "step5": "Rouvrez la partition sans connexion.",
+        "step6": "Vérifiez les pages et les notes sur chaque appareil."
       },
       "storage": {
         "title": "Libérer de la place sur l’appareil",
@@ -505,15 +524,28 @@
       "title": "Documents et références",
       "intro": "Les membres connectés peuvent réunir l’annonce, le lien vers la salle et les partitions dans un dossier.",
       "reference": {
-        "title": "Préparer un programme",
-        "step1": "Fichiers → Ressources → Ajouter une ressource → Nouveau dossier · Avec le droit d’importer, créez un dossier et ouvrez-le.",
-        "step2": "Ajouter une ressource → Ajouter une référence à une partition · Cherchez les partitions, sélectionnez-les et confirmez.",
-        "step3": "La référence ouvre l’original. Sa suppression conserve la partition."
+        "title": "Créer un programme",
+        "step1": "Si vous pouvez importer des fichiers, ouvrez “Fichiers → Ressources”.",
+        "step2": "Sélectionnez “Ajouter une ressource → Nouveau dossier”.",
+        "step3": "Saisissez le nom du concert.",
+        "step4": "Sélectionnez “Enregistrer”.",
+        "step5": "Ouvrez le dossier.",
+        "step6": "Sélectionnez “Ajouter une ressource → Ajouter une référence à une partition”.",
+        "step7": "Cochez les partitions du concert.",
+        "step8": "Confirmez l’ajout."
       },
       "merge": {
-        "title": "Fusionner et exporter le PDF",
-        "step1": "Actions du dossier → Fusionner et exporter le PDF",
-        "step2": "Vérifiez l’ordre et les calques puis générez le PDF. Relisez vos notes personnelles dans le fichier téléchargé avant de le partager."
+        "title": "Exporter le programme",
+        "step1": "Ouvrez le dossier des partitions.",
+        "step2": "Sélectionnez “Actions du dossier → Fusionner et exporter le PDF”.",
+        "step3": "Vérifiez l’ordre des partitions.",
+        "step4": "Choisissez les calques à inclure.",
+        "step5": "Sélectionnez “Générer le PDF”.",
+        "step6": "Avant le partage, vérifiez les notes personnelles dans le PDF."
+      },
+      "use": {
+        "title": "Ouvrir une référence",
+        "paragraph1": "Sélectionnez la référence pour ouvrir la partition. Si vous supprimez la référence, la partition reste dans la bibliothèque. Vous pouvez aussi ajouter un avis ou un lien au dossier."
       }
     },
     "tools": {
@@ -521,14 +553,22 @@
       "intro": "Connectez-vous et ouvrez les outils de l’espace qui a publié l’exercice.",
       "exercise": {
         "title": "Faire un exercice",
-        "step1": "Outils → Exercice de chant à vue · Choisissez le morceau, la question et le pupitre. Mettez un casque, autorisez le micro et chantez après le décompte.",
-        "step2": "Outils → Exercice rythmique · Pour le rythme, tapez en mesure sur l’écran. Vérifiez le score avant de revoir votre essai.",
-        "step3": "Partager l’exercice · Ouvrez la question publiée et partagez-la. Les membres peuvent coller le lien dans l’application. Outils → Coller le lien → Ouvrir l’exercice"
+        "paragraph1": "Outils → Exercice de chant à vue · Choisissez le morceau, la question et le pupitre. Mettez un casque, autorisez le micro et chantez après le décompte.",
+        "paragraph2": "Outils → Exercice rythmique · Pour le rythme, tapez en mesure sur l’écran. Vérifiez le score avant de revoir votre essai.",
+        "paragraph3": "Partager l’exercice · Ouvrez la question publiée et partagez-la. Les membres peuvent coller le lien dans l’application. Outils → Coller le lien → Ouvrir l’exercice"
       },
       "publish": {
-        "title": "Publier et partager",
-        "step1": "Nouvel exercice · Si vous pouvez créer une question, choisissez le MusicXML et les mesures. Vérifiez le titre et les pupitres avant de publier.",
-        "step2": "Publier sur le disque → Partager l’exercice · Les membres du disque ont accès aux exercices publiés."
+        "title": "Publier et partager une question",
+        "step1": "Sélectionnez “Nouvel exercice”.",
+        "step2": "Choisissez une partition MusicXML.",
+        "step3": "Réglez les mesures de début et de fin.",
+        "step4": "Sélectionnez “Suivant”.",
+        "step5": "Vérifiez les noms du morceau et de la question.",
+        "step6": "Sélectionnez “Suivant”.",
+        "step7": "Choisissez les pupitres.",
+        "step8": "Sélectionnez “Publier sur le disque”.",
+        "step9": "Ouvrez la question publiée.",
+        "step10": "Sélectionnez “Partager l’exercice”. Le lien est réservé aux membres."
       },
       "music": {
         "title": "Outils musicaux",

@@ -303,13 +303,14 @@
       "title": "Únete a una unidad",
       "intro": "Usar tarjeta de invitación o código de invitación · Escanear / Identificar del álbum de fotos",
       "walkthrough": {
-        "title": "Prueba de principio a fin",
-        "step1": "Abre la invitación, inicia sesión, verifica la unidad y escribe un nombre reconocible. Para cambiar de unidad toca su nombre en Inicio.",
-        "step2": "Archivos → Partitura · Busca la partitura por nombre de archivo y ábrela. Si falta, verifica la unidad en Inicio.",
-        "step3": "Toca el centro de la partitura para mostrar las herramientas. Abre «Capas de anotaciones» y selecciona las capas compartidas y personales que necesites para el ensayo.",
-        "step4": "Toca el lápiz para editar, selecciona «Mis anotaciones», agrega una marca y toca la palomita para terminar.",
-        "step5": "Más → Sincronización de notas → sincronizar · Sincroniza manualmente con conexión para recibir los cambios de los demás. El estado de carga solo refleja los tuyos.",
-        "step6": "En «Más → Uso sin conexión», guarda una copia y espera a que indique que está lista. Antes del ensayo, abre la partitura sin conexión y comprueba que puedes ver tanto la partitura como las anotaciones."
+        "title": "Abrir una partitura",
+        "step1": "Abre la invitación. Si es necesario, inicia sesión.",
+        "step2": "Verifica el nombre de la unidad.",
+        "step3": "Escribe un nombre que los demás reconozcan.",
+        "step4": "Selecciona “Unirse y abrir”.",
+        "step5": "Abre “Archivos → Partitura”.",
+        "step6": "Escribe el nombre del archivo.",
+        "step7": "Selecciona la partitura."
       },
       "try": {
         "title": "Prueba antes de unirte",
@@ -340,13 +341,14 @@
       "title": "Reproduce MusicXML",
       "intro": "La partitura de práctica se adapta y reproduce a partir de MusicXML. Consulta el PDF original para verificarla.",
       "open": {
-        "title": "Abrir la partitura de práctica",
-        "step1": "Reproducir partitura · Toca el centro de la página o el ícono de reproducción de la lista. Elige una versión si hay varias.",
-        "step2": "Compara las versiones generadas con el PDF. El clip y la cantidad de adjuntos también permiten abrir los MusicXML cargados."
+        "title": "Iniciar la reproducción",
+        "step1": "Toca el ícono de reproducción junto a la partitura en la lista.",
+        "step2": "Si hay varias versiones, elige una.",
+        "step3": "Selecciona “Reproducir”."
       },
       "repetition": {
-        "title": "Escuchar voces y repetir un pasaje",
-        "paragraph1": "Inicia la reproducción y cambia el tempo en la barra inferior. En «Ajustes de práctica», selecciona voces, ajusta el volumen, silencia o aísla voces y repite pasajes. La repetición empieza en el intervalo actual. Al arrastrar A o B, la reproducción se pausa, se muestra el compás y el panel se atenúa. Al soltar, se actualiza el intervalo y se restaura el estado anterior. Puedes ajustar cada extremo por compás. Mientras se repite, las búsquedas y los controles de compás quedan limitados al intervalo. Desactiva el interruptor para terminar.",
+        "title": "Escuchar una voz",
+        "paragraph1": "Abre “Configuración de práctica”. Activa el solo para la voz que quieres escuchar.",
         "paragraph2": "El audio sintetizado viene del MusicXML elegido y puede diferir del original. No canta la letra. Los adjuntos de la biblioteca reproducen grabaciones cargadas. Usa «Escuchar con la partitura» para abrir el PDF original."
       },
       "views": {
@@ -355,20 +357,34 @@
         "paragraph2": "La reproducción sigue al contraer los controles. Toca × para salir."
       },
       "offline": {
-        "title": "Prepara la práctica sin conexión",
-        "step1": "Guarda la partitura principal y abre cada versión con conexión.",
-        "step2": "Configuración de práctica → Configuración avanzada · En los ajustes, espera a que se confirme la reproducción sin conexión. Si todavía no está lista, reintenta la preparación. La disponibilidad de la partitura principal no asegura la de la versión de práctica.",
-        "step3": "Antes del ensayo, abre la partitura principal sin conexión y prueba a reproducir la versión de práctica. Repite la preparación si cambias de dispositivo o navegador. Los adjuntos de audio requieren conexión."
+        "title": "Preparar la reproducción sin conexión",
+        "step1": "Guarda la partitura principal para usarla sin conexión.",
+        "step2": "Con conexión a internet, abre la versión que necesitas.",
+        "step3": "Selecciona “Configuración de práctica → Configuración avanzada”.",
+        "step4": "Espera la confirmación. Si hay un error, selecciona “Reintentar preparación sin conexión”.",
+        "step5": "Vuelve a abrir la partitura principal sin conexión.",
+        "step6": "Prueba cada versión con “Reproducir partitura”. Los archivos de audio adjuntos requieren internet."
+      },
+      "loop": {
+        "title": "Repetir un pasaje",
+        "step1": "Reduce el tempo en la barra inferior.",
+        "step2": "Activa “Configuración de práctica → Repetir fragmento”.",
+        "step3": "Arrastra A al primer compás.",
+        "step4": "Arrastra B al último compás. La repetición incluye este compás.",
+        "step5": "Para terminar, desactiva “Repetir fragmento”."
       }
     },
     "notes": {
       "title": "Escribe y sincroniza",
       "intro": "Comprueba qué capa está activa antes de escribir.",
       "edit": {
-        "title": "Empezar y terminar la edición",
-        "step1": "Toca el lápiz y selecciona tu capa personal o una capa compartida que puedas editar. Solo se modifica la capa activa. Las demás capas visibles quedan atenuadas como referencia.",
-        "step2": "Usa un dedo o un lápiz para la herramienta activa y dos dedos para mover o ampliar. En el modo de páginas, desliza con dos dedos para pasar de página. En desplazamiento continuo, puedes editar las páginas visibles. Cada trazo pertenece a la página donde empieza.",
-        "step3": "Toca la palomita para terminar. Vuelve a la selección de capas del modo de lectura y continúa pasando páginas."
+        "title": "Escribir una nota",
+        "step1": "Toca el centro de la página.",
+        "step2": "Toca el lápiz.",
+        "step3": "Para una nota personal, selecciona “mis notas”.",
+        "step4": "Selecciona el pincel.",
+        "step5": "Escribe con el dedo o un lápiz digital. Usa dos dedos para mover la página.",
+        "step6": "Toca la marca de verificación."
       },
       "tools": {
         "title": "Elegir la herramienta adecuada",
@@ -404,10 +420,13 @@
       "title": "Copias sin conexión",
       "intro": "Instalar la aplicación, guardar una copia sin conexión y exportar un PDF son acciones distintas.",
       "prepare": {
-        "title": "Guardar partituras en este dispositivo",
-        "step1": "Con conexión, abre la partitura y elige «Más → Uso sin conexión → Guardar sin conexión». Si hay una versión nueva, actualiza la copia.",
-        "step2": "Espera a que se descargue y verifique la copia. «Disponible sin conexión» indica que está lista. Si aparece «Versión anterior disponible sin conexión», la nueva versión aún no está lista.",
-        "step3": "Comprueba cada partitura del ensayo abriéndola sin conexión. Si cambias de dispositivo o navegador, vuelve a prepararla."
+        "title": "Verificar la copia sin conexión",
+        "step1": "Abre la partitura con conexión a internet.",
+        "step2": "Selecciona “Más → Usar sin conexión”.",
+        "step3": "Selecciona “Guardar para uso sin conexión”. Para actualizar la copia, selecciona “Actualizar copia sin conexión”.",
+        "step4": "Espera hasta que veas “Disponible sin conexión”.",
+        "step5": "Vuelve a abrir la partitura sin conexión.",
+        "step6": "Verifica las páginas y las notas en cada dispositivo."
       },
       "storage": {
         "title": "Liberar espacio en el dispositivo",
@@ -505,15 +524,28 @@
       "title": "Materiales y referencias",
       "intro": "Los miembros que iniciaron sesión pueden reunir avisos, el enlace al lugar y partituras en una carpeta.",
       "reference": {
-        "title": "Arma el programa",
-        "step1": "Archivos → Materiales → Agregar material → Nueva carpeta · Con permiso para subir archivos, crea y abre una carpeta.",
-        "step2": "Agregar material → Agregar referencia a partitura · Busca y selecciona las partituras y confirma.",
-        "step3": "La referencia abre el original. Si la quitas, la partitura se conserva."
+        "title": "Crear un programa",
+        "step1": "Si tienes permiso para subir archivos, abre “Archivos → Materiales”.",
+        "step2": "Selecciona “Agregar material → Nueva carpeta”.",
+        "step3": "Escribe el nombre del concierto.",
+        "step4": "Selecciona “Guardar”.",
+        "step5": "Abre la carpeta nueva.",
+        "step6": "Selecciona “Agregar material → Agregar referencia a partitura”.",
+        "step7": "Marca las partituras del concierto.",
+        "step8": "Confirma la selección."
       },
       "merge": {
-        "title": "Combinar y exportar PDF",
-        "step1": "Acciones de carpeta → Combinar y exportar PDF",
-        "step2": "Revisa el orden y las capas y genera el PDF. Verifica las anotaciones personales en la descarga antes de compartirla."
+        "title": "Exportar el programa",
+        "step1": "Abre la carpeta de partituras.",
+        "step2": "Selecciona “Acciones de carpeta → Combinar y exportar PDF”.",
+        "step3": "Verifica el orden de las partituras.",
+        "step4": "Elige las capas que quieres incluir.",
+        "step5": "Selecciona “Generar PDF”.",
+        "step6": "Antes de compartir el PDF, comprueba si contiene notas privadas."
+      },
+      "use": {
+        "title": "Abrir una referencia",
+        "paragraph1": "Selecciona la referencia para abrir la partitura. Si eliminas la referencia, la partitura sigue en la biblioteca. Puedes agregar avisos y enlaces a la carpeta."
       }
     },
     "tools": {
@@ -521,14 +553,22 @@
       "intro": "Inicia sesión y abre las herramientas de la unidad que publicó el ejercicio.",
       "exercise": {
         "title": "Haz un ejercicio",
-        "step1": "Herramientas → Práctica de lectura cantada · Elige obra, pregunta y voz. Usa audífonos, permite el micrófono y canta después del conteo.",
-        "step2": "Herramientas → Práctica de ritmo · Para practicar ritmo toca la pantalla al compás. Verifica el puntaje antes de revisar el intento.",
-        "step3": "Compartir ejercicio · Abre la pregunta publicada y compártela. Los miembros pueden pegar el enlace en la aplicación. Herramientas → Pegar enlace → Abrir ejercicio"
+        "paragraph1": "Herramientas → Práctica de lectura cantada · Elige obra, pregunta y voz. Usa audífonos, permite el micrófono y canta después del conteo.",
+        "paragraph2": "Herramientas → Práctica de ritmo · Para practicar ritmo toca la pantalla al compás. Verifica el puntaje antes de revisar el intento.",
+        "paragraph3": "Compartir ejercicio · Abre la pregunta publicada y compártela. Los miembros pueden pegar el enlace en la aplicación. Herramientas → Pegar enlace → Abrir ejercicio"
       },
       "publish": {
-        "title": "Publica y comparte",
-        "step1": "Nuevo ejercicio · Si puedes crear preguntas, elige el MusicXML y los compases. Revisa el nombre y las voces antes de publicar.",
-        "step2": "Publicar en el disco → Compartir ejercicio · Los miembros del disco pueden practicar los ejercicios publicados."
+        "title": "Publicar y compartir un ejercicio",
+        "step1": "Selecciona “Nuevo ejercicio”.",
+        "step2": "Elige una partitura MusicXML.",
+        "step3": "Define el primer y el último compás.",
+        "step4": "Selecciona “Siguiente”.",
+        "step5": "Verifica los nombres de la obra y del ejercicio.",
+        "step6": "Selecciona “Siguiente”.",
+        "step7": "Elige las voces.",
+        "step8": "Selecciona “Publicar en el disco”.",
+        "step9": "Abre el ejercicio publicado.",
+        "step10": "Selecciona “Compartir ejercicio”. El enlace es para los miembros de la unidad."
       },
       "music": {
         "title": "Herramientas musicales",

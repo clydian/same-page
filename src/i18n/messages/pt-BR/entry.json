@@ -303,13 +303,14 @@
       "title": "Entre em um drive",
       "intro": "Use cartão de convite ou código de convite · Digitalizar / Identificar no álbum de fotos",
       "walkthrough": {
-        "title": "Experimente do início ao fim",
-        "step1": "Abra o convite, faça login, confira o drive e informe um nome reconhecível. Para trocar de drive, toque no nome na página inicial.",
-        "step2": "Arquivos → Partituras · Busque a partitura pelo nome do arquivo e abra-a. Se faltar, confira o drive na página inicial.",
-        "step3": "Toque no centro da partitura para mostrar as ferramentas. Abra «Camadas de anotações» e selecione as camadas compartilhadas e pessoais de que precisa para o ensaio.",
-        "step4": "Toque no lápis para editar, selecione «Minhas anotações», faça uma marca e toque no ícone de confirmação para concluir.",
-        "step5": "Mais → Sincronização de notas → sincronizar · Sincronize manualmente online para receber as mudanças dos outros. O estado do envio só mostra as suas.",
-        "step6": "Em «Mais → Uso offline», salve uma cópia e aguarde a confirmação de que ela está pronta. Antes do ensaio, abra a partitura sem conexão e confira se a partitura e as anotações aparecem."
+        "title": "Abrir uma partitura",
+        "step1": "Abra o convite. Se necessário, faça login.",
+        "step2": "Confira o nome do drive.",
+        "step3": "Digite um nome que os membros reconheçam.",
+        "step4": "Selecione “Entrar e abrir”.",
+        "step5": "Abra “Arquivos → Partituras”.",
+        "step6": "Digite o nome do arquivo.",
+        "step7": "Selecione a partitura."
       },
       "try": {
         "title": "Experimente antes de participar",
@@ -340,13 +341,14 @@
       "title": "Reproduza MusicXML",
       "intro": "A partitura de prática é reformatada e reproduzida a partir de MusicXML. Use o PDF original para conferir.",
       "open": {
-        "title": "Abrir a partitura de prática",
-        "step1": "Reproduzir partitura · Toque no centro da página ou no ícone de reprodução na lista. Se houver várias versões, escolha uma.",
-        "step2": "Compare as versões geradas com o PDF. O clipe com o número de anexos também abre os MusicXML enviados."
+        "title": "Iniciar a reprodução",
+        "step1": "Toque no ícone de reprodução ao lado da partitura na lista.",
+        "step2": "Se houver várias versões, escolha uma.",
+        "step3": "Selecione “Reproduzir”."
       },
       "repetition": {
-        "title": "Ouvir vozes e repetir um trecho",
-        "paragraph1": "Inicie a reprodução e altere o andamento na barra inferior. Em «Ajustes de prática», selecione vozes, ajuste o volume, silencie ou isole vozes e repita trechos. A repetição começa no intervalo atual. Ao arrastar A ou B, a reprodução pausa, o compasso aparece e o painel se torna transparente. Ao soltar, o intervalo é atualizado e o estado anterior volta. Ajuste cada ponto por compasso, se necessário. Durante a repetição, a navegação na barra e na partitura fica limitada ao intervalo. Desative a opção para encerrar.",
+        "title": "Ouvir uma voz",
+        "paragraph1": "Abra “Configurações de ensaio”. Ative o solo para a voz desejada.",
         "paragraph2": "O áudio sintetizado vem do MusicXML selecionado e pode diferir do original. A letra não é cantada. Os anexos da biblioteca reproduzem gravações enviadas. Use «Ouvir com a partitura» para abrir o PDF original."
       },
       "views": {
@@ -355,20 +357,34 @@
         "paragraph2": "A reprodução continua com os controles recolhidos. Toque em × para sair."
       },
       "offline": {
-        "title": "Prepare a prática offline",
-        "step1": "Salve a partitura principal e abra cada versão online.",
-        "step2": "Configurações de ensaio → Configurações avançadas · Nos ajustes, aguarde a confirmação de reprodução offline. Se ainda não estiver pronta, tente preparar novamente. A disponibilidade da partitura principal não garante a da versão de prática.",
-        "step3": "Antes do ensaio, abra a partitura principal sem conexão e teste a reprodução da versão de prática. Repita a preparação se trocar de dispositivo ou navegador. Os anexos de áudio exigem conexão."
+        "title": "Preparar a reprodução offline",
+        "step1": "Salve a partitura principal para uso offline.",
+        "step2": "Com conexão à internet, abra a versão desejada.",
+        "step3": "Selecione “Configurações de ensaio → Configurações avançadas”.",
+        "step4": "Aguarde a confirmação. Em caso de erro, selecione “Tentar a preparação offline de novo”.",
+        "step5": "Abra a partitura principal novamente sem conexão.",
+        "step6": "Teste cada versão com “Reproduzir partitura”. Os anexos de áudio exigem conexão à internet."
+      },
+      "loop": {
+        "title": "Repetir um trecho",
+        "step1": "Reduza o andamento na barra inferior.",
+        "step2": "Ative “Configurações de ensaio → Repetir trecho”.",
+        "step3": "Arraste A até o primeiro compasso.",
+        "step4": "Arraste B até o último compasso. A repetição inclui esse compasso.",
+        "step5": "Para terminar, desative “Repetir trecho”."
       }
     },
     "notes": {
       "title": "Escreva e sincronize",
       "intro": "Confira qual camada está ativa antes de escrever.",
       "edit": {
-        "title": "Começar e concluir a edição",
-        "step1": "Toque no lápis e selecione sua camada pessoal ou uma compartilhada com permissão de edição. Só a camada ativa pode ser alterada. As demais ficam esmaecidas como referência.",
-        "step2": "Use um dedo ou uma caneta para a ferramenta ativa e dois dedos para mover ou ampliar. No modo de páginas, deslize com dois dedos para virar a página. Na rolagem contínua, é possível editar as páginas visíveis. Cada traço pertence à página onde começou.",
-        "step3": "Toque no ícone de confirmação para concluir. Volte à seleção de camadas do modo de leitura e continue virando as páginas."
+        "title": "Escrever uma nota",
+        "step1": "Toque no centro da página.",
+        "step2": "Toque no lápis.",
+        "step3": "Para uma nota pessoal, selecione “minhas anotações”.",
+        "step4": "Selecione o pincel.",
+        "step5": "Escreva com o dedo ou a caneta digital. Use dois dedos para mover a página.",
+        "step6": "Toque na marca de seleção."
       },
       "tools": {
         "title": "Escolher a ferramenta certa",
@@ -404,10 +420,13 @@
       "title": "Cópias offline",
       "intro": "Instalar o aplicativo, salvar uma cópia offline e exportar um PDF são ações diferentes.",
       "prepare": {
-        "title": "Preparar partituras neste dispositivo",
-        "step1": "Com conexão, abra a partitura e selecione «Mais → Uso offline → Salvar para uso offline». Se houver uma nova versão, atualize a cópia.",
-        "step2": "Aguarde o download e a verificação da cópia. «Disponível offline» indica que ela está pronta. Se aparecer «Versão anterior disponível offline», a nova versão ainda não está pronta.",
-        "step3": "Confira cada partitura do ensaio abrindo-a sem conexão. Se mudar de dispositivo ou navegador, prepare a cópia novamente."
+        "title": "Verificar a cópia offline",
+        "step1": "Abra a partitura com conexão à internet.",
+        "step2": "Selecione “Mais → Usar off-line”.",
+        "step3": "Selecione “Salvar para uso off-line”. Para atualizar a cópia, selecione “Atualizar cópia off-line”.",
+        "step4": "Aguarde a indicação “Disponível off-line”.",
+        "step5": "Abra a partitura novamente sem conexão.",
+        "step6": "Confira as páginas e as notas em cada dispositivo."
       },
       "storage": {
         "title": "Liberar espaço no dispositivo",
@@ -505,15 +524,28 @@
       "title": "Materiais e referências",
       "intro": "Membros conectados podem reunir avisos, o link do local e partituras em uma pasta.",
       "reference": {
-        "title": "Monte o repertório",
-        "step1": "Arquivos → Materiais → Adicionar material → Nova pasta · Com permissão de envio, crie e abra uma pasta.",
-        "step2": "Adicionar material → Adicionar referência à partitura · Busque e selecione as partituras e confirme.",
-        "step3": "A referência abre o original. Removê-la mantém a partitura."
+        "title": "Criar um programa",
+        "step1": "Se você tiver permissão para enviar arquivos, abra “Arquivos → Materiais”.",
+        "step2": "Selecione “Adicionar material → Nova pasta”.",
+        "step3": "Digite o nome do concerto.",
+        "step4": "Selecione “Salvar”.",
+        "step5": "Abra a nova pasta.",
+        "step6": "Selecione “Adicionar material → Adicionar referência à partitura”.",
+        "step7": "Marque as partituras do concerto.",
+        "step8": "Confirme a seleção."
       },
       "merge": {
-        "title": "Mesclar e exportar PDF",
-        "step1": "Ações da pasta → Mesclar e exportar PDF",
-        "step2": "Confira a ordem e as camadas e gere o PDF. Verifique as anotações pessoais no arquivo baixado antes de compartilhar."
+        "title": "Exportar o programa",
+        "step1": "Abra a pasta de partituras.",
+        "step2": "Selecione “Ações da pasta → Mesclar e exportar PDF”.",
+        "step3": "Confira a ordem das partituras.",
+        "step4": "Escolha as camadas que deseja incluir.",
+        "step5": "Selecione “Gerar PDF”.",
+        "step6": "Antes de compartilhar o PDF, verifique se ele contém notas pessoais."
+      },
+      "use": {
+        "title": "Abrir uma referência",
+        "paragraph1": "Selecione a referência para abrir a partitura. Se você excluir a referência, a partitura ficará na biblioteca. Você pode adicionar avisos e links à pasta."
       }
     },
     "tools": {
@@ -521,14 +553,22 @@
       "intro": "Faça login e abra as ferramentas do drive que publicou o exercício.",
       "exercise": {
         "title": "Faça um exercício",
-        "step1": "Ferramentas → Prática de solfejo · Escolha a peça, a questão e a voz. Use fones, permita o microfone e cante após a contagem.",
-        "step2": "Ferramentas → Prática rítmica · Para praticar ritmo, toque na tela no compasso. Confira a pontuação antes de rever a tentativa.",
-        "step3": "Compartilhar exercício · Abra a questão publicada e compartilhe. Os membros podem colar o link no aplicativo. Ferramentas → Colar link → Abrir exercício"
+        "paragraph1": "Ferramentas → Prática de solfejo · Escolha a peça, a questão e a voz. Use fones, permita o microfone e cante após a contagem.",
+        "paragraph2": "Ferramentas → Prática rítmica · Para praticar ritmo, toque na tela no compasso. Confira a pontuação antes de rever a tentativa.",
+        "paragraph3": "Compartilhar exercício · Abra a questão publicada e compartilhe. Os membros podem colar o link no aplicativo. Ferramentas → Colar link → Abrir exercício"
       },
       "publish": {
-        "title": "Publique e compartilhe",
-        "step1": "Novo exercício · Se puder criar questões, escolha o MusicXML e os compassos. Confira nome e vozes antes de publicar.",
-        "step2": "Publicar no drive → Compartilhar exercício · Membros deste drive podem praticar exercícios publicados."
+        "title": "Publicar e compartilhar um exercício",
+        "step1": "Selecione “Novo exercício”.",
+        "step2": "Escolha uma partitura MusicXML.",
+        "step3": "Defina o primeiro e o último compasso.",
+        "step4": "Selecione “Avançar”.",
+        "step5": "Confira os nomes da peça e do exercício.",
+        "step6": "Selecione “Avançar”.",
+        "step7": "Escolha as vozes.",
+        "step8": "Selecione “Publicar no drive”.",
+        "step9": "Abra o exercício publicado.",
+        "step10": "Selecione “Compartilhar exercício”. O link é para os membros do drive."
       },
       "music": {
         "title": "Ferramentas musicais",

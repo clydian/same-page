@@ -303,13 +303,14 @@
       "title": "Einer Ablage beitreten",
       "intro": "Einladungskarte oder Einladungscode verwenden · Scannen / Aus Fotoalbum identifizieren",
       "walkthrough": {
-        "title": "Schritt für Schritt",
-        "step1": "Öffne die Einladung, melde dich an, prüfe die Ablage und gib einen erkennbaren Anzeigenamen ein. Auf der Startseite wechselst du über den Namen die Ablage.",
-        "step2": "Dateien → Noten · Suche die Partitur nach dem Dateinamen und öffne sie. Prüfe gegebenenfalls die Ablage auf der Startseite.",
-        "step3": "Tippe in die Mitte der Partitur, um die Werkzeuge einzublenden. Öffne die Notizebenen und wähle die gemeinsamen und persönlichen Ebenen, die du für die Probe brauchst.",
-        "step4": "Tippe zum Bearbeiten auf den Stift und wähle „Meine Notizen“. Füge eine Markierung hinzu und tippe zum Abschließen auf das Häkchen.",
-        "step5": "Mehr → Notizsynchronisierung → synchronisieren · Synchronisiere online von Hand, um Änderungen anderer zu laden. Der Uploadstatus betrifft nur eigene Änderungen.",
-        "step6": "Speichere unter „Mehr → Offline verwenden“ eine Kopie. Warte, bis sie offline verfügbar ist. Öffne die benötigten Partituren vor der Probe einmal ohne Internet und prüfe, ob du Partituren und Notizen sehen kannst."
+        "title": "Eine Partitur öffnen",
+        "step1": "Öffne die Einladung. Melde dich bei Bedarf an.",
+        "step2": "Prüfe den Namen der Ablage.",
+        "step3": "Gib einen erkennbaren Anzeigenamen ein.",
+        "step4": "Wähle “Beitreten und öffnen”.",
+        "step5": "Öffne “Dateien → Noten”.",
+        "step6": "Gib den Dateinamen ein.",
+        "step7": "Wähle die Partitur."
       },
       "try": {
         "title": "Vor dem Beitritt ausprobieren",
@@ -340,13 +341,14 @@
       "title": "MusicXML abspielen",
       "intro": "Die Übungspartitur verwendet MusicXML für Darstellung und Wiedergabe. Zum Abgleichen dient weiterhin das Original-PDF.",
       "open": {
-        "title": "Die Übungspartitur öffnen",
-        "step1": "Partitur abspielen · Tippe in die Seitenmitte oder auf das Wiedergabesymbol in der Liste. Wähle bei Bedarf eine Version.",
-        "step2": "Vergleiche erzeugte Versionen mit der PDF. Über die Büroklammer mit Anzahl öffnest du auch hochgeladene MusicXML-Dateien."
+        "title": "Wiedergabe starten",
+        "step1": "Tippe in der Liste auf das Wiedergabesymbol neben der Partitur.",
+        "step2": "Wähle bei mehreren Versionen die gewünschte aus.",
+        "step3": "Wähle “Abspielen”."
       },
       "repetition": {
-        "title": "Stimmen anhören und einen Abschnitt wiederholen",
-        "paragraph1": "Starte die Wiedergabe und ändere das Tempo in der unteren Leiste. In den Übungseinstellungen kannst du Stimmen auswählen, ihre Lautstärke anpassen, sie stumm- oder soloschalten und einen Wiederholungsbereich festlegen. Die Wiederholung startet sofort im aktuellen Abschnitt. Beim Ziehen von A oder B pausiert die Wiedergabe, der Takt wird angezeigt und das Bedienfeld ausgeblendet. Beim Loslassen wird der Bereich aktualisiert und der vorherige Wiedergabestatus wiederhergestellt. Du kannst beide Endpunkte taktweise anpassen. Fortschrittsleiste, Taktwechsel und Antippen der Noten sind während der Wiederholung auf den Bereich begrenzt. Mit dem Schalter beendest du die Wiederholung.",
+        "title": "Eine Stimme anhören",
+        "paragraph1": "Öffne “Übungseinstellungen”. Aktiviere Solo für die gewünschte Stimme.",
         "paragraph2": "Die Wiedergabe stammt aus der gewählten MusicXML-Datei und kann von der Originalpartitur abweichen. Der synthetische Klang singt keinen Text. Audioanhänge in der Bibliothek spielen hochgeladene Aufnahmen. Über „Mit Partitur anhören“ öffnest du das Original-PDF."
       },
       "views": {
@@ -355,20 +357,34 @@
         "paragraph2": "Die Wiedergabe läuft bei eingeklappten Bedienelementen weiter. Mit × beendest du sie."
       },
       "offline": {
-        "title": "Die Wiedergabe offline vorbereiten",
-        "step1": "Speichere die Hauptpartitur und öffne jede benötigte Version online.",
-        "step2": "Übungseinstellungen → Erweiterte Einstellungen · Prüfe in den Übungseinstellungen, ob die Übungspartitur offline geöffnet und abgespielt werden kann. Wiederhole bei Bedarf die Offline-Vorbereitung. Die Offline-Verfügbarkeit der Hauptpartitur bestätigt noch nicht die der Übung.",
-        "step3": "Öffne vor der Probe die Hauptpartitur ohne Internet und spiele die passende Übung an. Wiederhole die Vorbereitung bei einem Geräte- oder Browserwechsel. Audioanhänge benötigen weiterhin eine Internetverbindung."
+        "title": "Offlinewiedergabe vorbereiten",
+        "step1": "Speichere die Hauptpartitur offline.",
+        "step2": "Öffne die gewünschte Version online.",
+        "step3": "Wähle “Übungseinstellungen → Erweiterte Einstellungen”.",
+        "step4": "Warte auf die Bestätigung. Bei einem Fehler wähle “Offline-Vorbereitung erneut versuchen”.",
+        "step5": "Öffne die Hauptpartitur erneut ohne Internetverbindung.",
+        "step6": "Teste jede Version mit “Partitur abspielen”. Audioanhänge benötigen Internetzugang."
+      },
+      "loop": {
+        "title": "Eine Passage wiederholen",
+        "step1": "Verringere das Tempo in der unteren Leiste.",
+        "step2": "Aktiviere “Übungseinstellungen → Abschnitt wiederholen”.",
+        "step3": "Ziehe A zum ersten Takt.",
+        "step4": "Ziehe B zum letzten Takt. Dieser Takt gehört zur Schleife.",
+        "step5": "Zum Beenden deaktiviere “Abschnitt wiederholen”."
       }
     },
     "notes": {
       "title": "Notizen und Synchronisation",
       "intro": "Prüfe vor dem Schreiben, welche Ebene gerade aktiv ist.",
       "edit": {
-        "title": "Bearbeitung beginnen und abschließen",
-        "step1": "Tippe auf den Stift und wähle eine persönliche oder eine gemeinsame Ebene, die du bearbeiten darfst. Nur die aktive Ebene lässt sich ändern. Andere sichtbare Ebenen bleiben zur Orientierung blass eingeblendet.",
-        "step2": "Nutze für das aktive Werkzeug einen Finger oder einen Stift. Mit zwei Fingern verschiebst oder zoomst du die Seite. Im Seitenmodus blätterst du mit zwei Fingern horizontal. Im fortlaufenden Modus kannst du sichtbare Seiten einzeln bearbeiten und mit zwei Fingern scrollen. Jeder Strich gehört zu der Seite, auf der er begonnen wurde.",
-        "step3": "Schließe die Bearbeitung über das Häkchen ab. Die im Lesemodus gewählten Ebenen erscheinen wieder und du kannst weiterblättern."
+        "title": "Eine Notiz schreiben",
+        "step1": "Tippe in die Seitenmitte.",
+        "step2": "Tippe auf den Stift.",
+        "step3": "Wähle für eine persönliche Notiz “meine Notizen”.",
+        "step4": "Wähle den Pinsel.",
+        "step5": "Schreibe mit dem Finger oder Stift. Mit zwei Fingern verschiebst du die Seite.",
+        "step6": "Tippe auf das Häkchen."
       },
       "tools": {
         "title": "Das passende Werkzeug wählen",
@@ -404,10 +420,13 @@
       "title": "Offlinekopien speichern",
       "intro": "Die App installieren, eine Offline-Kopie speichern und ein PDF exportieren sind drei verschiedene Vorgänge.",
       "prepare": {
-        "title": "Partituren auf diesem Gerät speichern",
-        "step1": "Öffne die Partitur online und wähle „Mehr → Offline verwenden → Für offline speichern“. Wenn es eine neuere Version gibt, aktualisiere die Kopie.",
-        "step2": "Warte, bis Download und Prüfung abgeschlossen sind. „Offline verfügbar“ bedeutet, dass die aktuelle Kopie bereit ist. „Ältere Version offline verfügbar“ bedeutet, dass die neue Kopie noch nicht bereit ist.",
-        "step3": "Prüfe alle für die Probe benötigten Partituren, indem du sie offline öffnest. Bei einem Wechsel von Gerät oder Browser musst du sie erneut vorbereiten."
+        "title": "Offlinekopie prüfen",
+        "step1": "Öffne die Partitur online.",
+        "step2": "Wähle “Mehr → Offline verwenden”.",
+        "step3": "Wähle bei Bedarf “Für die Offline-Nutzung speichern”. Für eine neue Version wähle “Offline-Kopie aktualisieren”.",
+        "step4": "Warte auf “Offline verfügbar”.",
+        "step5": "Öffne die Partitur erneut ohne Internetverbindung.",
+        "step6": "Prüfe Seiten und Notizen auf jedem Gerät."
       },
       "storage": {
         "title": "Speicherplatz auf dem Gerät freigeben",
@@ -505,15 +524,28 @@
       "title": "Materialien und Verweise",
       "intro": "Angemeldete Mitglieder können Konzertinfos, den Link zum Saal und Partituren in einem Ordner sammeln.",
       "reference": {
-        "title": "Konzertprogramm zusammenstellen",
-        "step1": "Dateien → Materialien → Material hinzufügen → Neuer Ordner · Erstelle mit Uploadrecht einen Ordner und öffne ihn.",
-        "step2": "Material hinzufügen → Notenverweis hinzufügen · Suche die Partituren, wähle sie aus und bestätige die Auswahl.",
-        "step3": "Der Verweis öffnet das Original. Beim Entfernen bleibt die Partitur erhalten."
+        "title": "Konzertprogramm erstellen",
+        "step1": "Öffne mit Uploadrecht “Dateien → Materialien”.",
+        "step2": "Wähle “Material hinzufügen → Neuer Ordner”.",
+        "step3": "Gib den Konzertnamen ein.",
+        "step4": "Wähle “Speichern”.",
+        "step5": "Öffne den neuen Ordner.",
+        "step6": "Wähle “Material hinzufügen → Notenverweis hinzufügen”.",
+        "step7": "Markiere die gewünschten Partituren.",
+        "step8": "Bestätige die Auswahl."
       },
       "merge": {
-        "title": "PDF zusammenführen und exportieren",
-        "step1": "Ordneraktionen → PDF zusammenführen und exportieren",
-        "step2": "Prüfe Reihenfolge und Ebenen und erstelle die PDF. Kontrolliere vor dem Teilen die persönlichen Notizen im Download."
+        "title": "Programm als PDF exportieren",
+        "step1": "Öffne den Ordner mit den Partituren.",
+        "step2": "Wähle “Ordneraktionen → PDF zusammenführen und exportieren”.",
+        "step3": "Prüfe die Reihenfolge.",
+        "step4": "Wähle die Notizebenen aus.",
+        "step5": "Wähle “PDF erstellen”.",
+        "step6": "Prüfe vor dem Teilen die persönlichen Notizen in der PDF."
+      },
+      "use": {
+        "title": "Einen Verweis öffnen",
+        "paragraph1": "Wähle den Verweis, um das Original zu öffnen. Beim Entfernen des Verweises bleibt die Partitur erhalten. Du kannst dem Ordner auch Hinweise und Links hinzufügen."
       }
     },
     "tools": {
@@ -521,14 +553,22 @@
       "intro": "Melde dich an und öffne die Werkzeuge in der Ablage mit der Aufgabe.",
       "exercise": {
         "title": "Eine Aufgabe üben",
-        "step1": "Werkzeuge → Blattsingübung · Wähle Stück, Aufgabe und Stimme. Setze Kopfhörer auf, erlaube den Mikrofonzugriff und singe nach dem Einzählen.",
-        "step2": "Werkzeuge → Rhythmusübung · Tippe beim Rhythmus im Takt auf den Bildschirm. Prüfe vor der Auswertung deine Punktzahl.",
-        "step3": "Übung teilen · Öffne die veröffentlichte Aufgabe und teile sie. Mitglieder können den Link in der App einfügen. Werkzeuge → Link einfügen → Übung öffnen"
+        "paragraph1": "Werkzeuge → Blattsingübung · Wähle Stück, Aufgabe und Stimme. Setze Kopfhörer auf, erlaube den Mikrofonzugriff und singe nach dem Einzählen.",
+        "paragraph2": "Werkzeuge → Rhythmusübung · Tippe beim Rhythmus im Takt auf den Bildschirm. Prüfe vor der Auswertung deine Punktzahl.",
+        "paragraph3": "Übung teilen · Öffne die veröffentlichte Aufgabe und teile sie. Mitglieder können den Link in der App einfügen. Werkzeuge → Link einfügen → Übung öffnen"
       },
       "publish": {
-        "title": "Eine Aufgabe veröffentlichen und teilen",
-        "step1": "Neue Aufgabe · Wenn du Aufgaben erstellen darfst, wähle MusicXML und Takte. Prüfe Titel und Stimmen vor der Veröffentlichung.",
-        "step2": "Im Laufwerk veröffentlichen → Übung teilen · Mitglieder dieses Laufwerks können veröffentlichte Aufgaben üben."
+        "title": "Aufgabe veröffentlichen und teilen",
+        "step1": "Wähle “Neue Aufgabe”.",
+        "step2": "Wähle eine MusicXML-Partitur.",
+        "step3": "Lege den ersten und letzten Takt fest.",
+        "step4": "Wähle “Weiter”.",
+        "step5": "Prüfe die Namen von Stück und Aufgabe.",
+        "step6": "Wähle “Weiter”.",
+        "step7": "Wähle die Stimmen.",
+        "step8": "Wähle “Im Laufwerk veröffentlichen”.",
+        "step9": "Öffne die veröffentlichte Aufgabe.",
+        "step10": "Wähle “Übung teilen”. Der Link ist für Mitglieder der Ablage."
       },
       "music": {
         "title": "Musikwerkzeuge",
