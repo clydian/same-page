@@ -169,7 +169,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await button("关闭").click();
   await expect(button("调整顺序")).toHaveCount(0);
   await expect(button("合并导出 PDF")).toHaveCount(0);
-  await expect(button("上移 封面.pdf")).toHaveCount(0);
+  await expect(page.locator(".material-grip")).toHaveCount(0);
   await folderActions.focus();
   await page.keyboard.press("Enter");
   await expect(folderAction("合并导出 PDF")).toBeVisible();
@@ -200,7 +200,7 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
   assert.equal(writes.length, 1);
   await expect(sortTrigger).toHaveText("手动顺序");
-  await expect(button("上移 封面.pdf")).toHaveCount(0);
+  await expect(page.locator(".material-grip")).toHaveCount(0);
 
   await chooseAdd("新建文字");
   await page.getByLabel("名称", { exact: true }).fill("排练通知");

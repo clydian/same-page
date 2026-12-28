@@ -321,11 +321,16 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   return <>
     <main className="page-shell file-library materials-library" data-update-busy={reordering || task || busy ? "true" : undefined}>
       {reordering ? <header className="material-order-header">
-        <h2><span>{currentFolder?.name}</span>{t("materials.sortManual")}</h2>
+        <h1><span>{currentFolder?.name}</span>{t("materials.sortManual")}</h1>
         <Button ref={folderControl} className="material-folder-done" isDisabled={order.saving}
           onPress={() => order.conflict ? order.leave() : void order.finish()}>
           {order.conflict ? t("materials.reloadLatest") : order.saving ? t("saving") : order.failed ? t("retry") : reader("done")}
         </Button>
+        {displayed && (order.failed || order.conflict || (writable && !canEdit)) && <p role="alert">
+          {order.conflict ? t("materials.orderConflict")
+            : order.failed === "denied" || (writable && !canEdit) ? t("settingsMutationOperationPermissionHasBeen")
+            : t("materials.saveFailed")}
+        </p>}
       </header> : folderId && <div className="material-folder-header">
         <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
           <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
@@ -335,25 +340,20 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
           </span>)}
         </nav>
         {currentFolder && directory && (canReorder || pdfs.length > 0) && <MenuTrigger>
-            <Button ref={folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
-              <MoreHorizontal size={20} aria-hidden="true" />
-            </Button>
-            <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
-              <Menu aria-label={t("materials.folderActions")} onAction={action => {
-                if (action === "order") order.start(items);
-                if (action === "export") show({ action: "export" });
-              }}>
-                {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
-                {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}
-              </Menu>
-            </Popover>
-          </MenuTrigger>}
+          <Button ref={folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
+            <MoreHorizontal size={20} aria-hidden="true" />
+          </Button>
+          <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
+            <Menu aria-label={t("materials.folderActions")} onAction={action => {
+              if (action === "order") order.start(items);
+              if (action === "export") show({ action: "export" });
+            }}>
+              {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
+              {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}
+            </Menu>
+          </Popover>
+        </MenuTrigger>}
       </div>}
-      {reordering && displayed && (order.failed || order.conflict || (writable && !canEdit)) && <p role="alert">
-        {order.conflict ? t("materials.orderConflict")
-          : order.failed === "denied" || (writable && !canEdit) ? t("settingsMutationOperationPermissionHasBeen")
-          : t("materials.saveFailed")}
-      </p>}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
