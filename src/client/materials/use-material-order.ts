@@ -21,7 +21,7 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
   const t = useMessages("library");
   const [draft, setDraft] = useState<Draft>();
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<false | "denied" | "unknown">(false);
   const [conflict, setConflict] = useState(false);
   const operation = useRef<AbortController | null>(null);
   const dirty = draft && (!!draft.attempted || !sameOrder(draft.items, draft.previous));
@@ -54,7 +54,7 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
   async function finish() {
     if (!draft || operation.current || conflict) return;
     if (!dirty) return complete();
-    if (!canEdit) return setFailed(true);
+    if (!canEdit) return setFailed("unknown");
     const controller = operation.current = new AbortController();
     const { signal } = controller;
     const current = captureNavigationIdentity();
@@ -93,7 +93,7 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
         const items = await latest();
         if (sameOrder(items, order)) return complete();
         if (!sameOrder(items, previous)) return setConflict(true);
-        return setFailed(true);
+        return setFailed("unknown");
       }
       if (!current() || signal.aborted) throw new Error("order_unverified");
       publish(directory => applyOrder(directory, previous, order));
@@ -103,7 +103,7 @@ export function useMaterialOrder({ userId, choirId, folderId, canEdit, active, c
     } catch (error) {
       if (signal.aborted) return;
       if (error instanceof MaterialRequestError && error.code === "material_conflict") setConflict(true);
-      else setFailed(true);
+      else setFailed(error instanceof MaterialRequestError && error.status === 403 && error.confirmedDenial ? "denied" : "unknown");
       if (error instanceof MaterialRequestError && [401, 403, 404, 409].includes(error.status)) refresh();
     } finally {
       release();

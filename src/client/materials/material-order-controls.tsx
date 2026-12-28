@@ -25,20 +25,21 @@ export function MaterialOrderControls({ name, index, count, disabled, move }: {
     let target = index;
     let frame = 0;
     let dragging = false;
+    let lastFrame = 0;
     // Keep the DOM stable until drop so pointer capture survives in WebKit.
     function draw() {
-      const edge = 88;
-      const speed = Math.max(-16, Math.min(16, (y < edge ? y - edge : Math.max(0, y - innerHeight + edge)) / 4));
-      if (speed) window.scrollBy(0, speed);
+      const edge = 96;
+      const speed = Math.max(-1, Math.min(1, (y < edge ? y - edge : Math.max(0, y - innerHeight + edge)) / 60));
+      const now = performance.now();
+      if (speed) window.scrollBy(0, speed * Math.min(64, now - lastFrame));
+      lastFrame = now;
       const desired = y - offset + window.scrollY - initialScroll;
       const top = Math.max(boxes[0].top, Math.min(desired, boxes[count - 1].bottom - boxes[index].height));
       const center = top + boxes[index].height / 2;
       rows[target].removeAttribute("data-drop");
-      target = index;
-      for (const [i, box] of boxes.entries()) {
-        if (i < index && center < box.top + box.height / 2) { target = i; break; }
-        if (i > index && center > box.top + box.height / 2) target = i;
-      }
+      // The first/last center is reachable exactly at the clamped boundary.
+      target = boxes.findIndex(box => center <= box.bottom);
+      if (target < 0) target = count - 1;
       if (target !== index) rows[target].setAttribute("data-drop", target < index ? "before" : "after");
       row.style.transform = "translateY(" + (top - boxes[index].top) + "px)";
       frame = speed ? requestAnimationFrame(draw) : 0;

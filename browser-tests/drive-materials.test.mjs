@@ -185,17 +185,19 @@ test("drive materials persist, share references, and merge the ordered folder wi
   const grip = page.locator(".material-grip").first();
   await grip.press("End");
   await expect(items()).toHaveText(["本地链路测试", "封面.pdf"]);
-  await page.keyboard.press("Home");
+  await expect(page.locator(".material-grip").last()).toBeFocused();
+  await page.locator(".material-grip").last().dragTo(grip);
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
   assert.equal(writes.length, 0);
-  const [moved] = await Promise.all([
-    page.waitForResponse(response => response.url() === api + "/materials/order" && response.request().method() === "PUT"),
-    button("完成").press("Enter"),
-  ]);
-  assert.equal(moved.status(), 204);
+  // Drop the response after commit. The editor must verify the exact order without resending.
+  await page.route(api + "/materials/order", async route => {
+    assert.equal((await route.fetch()).status(), 204);
+    await route.abort();
+  }, { times: 1 });
+  await button("完成").press("Enter");
+  await expect(folderActions).toBeFocused();
   await expect(items()).toHaveText(["封面.pdf", "本地链路测试"]);
   assert.equal(writes.length, 1);
-  await expect(folderActions).toBeFocused();
   await expect(sortTrigger).toHaveText("手动顺序");
   await expect(button("上移 封面.pdf")).toHaveCount(0);
 

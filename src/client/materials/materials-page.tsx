@@ -344,7 +344,9 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
           </MenuTrigger>)}
       </div>}
       {reordering && displayed && <p className="material-order-status" role="status">
-        {order.conflict ? t("materials.orderConflict") : order.failed || !canEdit ? t("materials.saveFailed")
+        {order.conflict ? t("materials.orderConflict")
+          : order.failed === "denied" || (writable && !canEdit) ? t("settingsMutationOperationPermissionHasBeen")
+          : order.failed || !canEdit ? t("materials.saveFailed")
           : order.dirty ? t("materials.unsavedDraft") : t("materials.orderHint")}
       </p>}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
