@@ -531,8 +531,7 @@
         "step4": "Wähle “Speichern”.",
         "step5": "Noten hinzufügen",
         "step6": "Noten in Konzertreihenfolge auswählen und hinzufügen. Für eine Zugabe „Erneut hinzufügen“ wählen.",
-        "step7": "Mit Bearbeitungsrecht „Umordnen“ wählen. Einen Griff ziehen oder zwei Griffe antippen und bestätigen.",
-        "step8": "Vor dem Konzert im Menü alle Noten offline speichern. Anhänge und Wiedergabe separat vorbereiten."
+        "step7": "Mit Bearbeitungsrecht „Umordnen“ wählen. Einen Griff ziehen oder zwei Griffe antippen und bestätigen."
       },
       "merge": {
         "title": "Programm als PDF exportieren",
@@ -544,8 +543,15 @@
         "step6": "Prüfe vor dem Teilen die persönlichen Notizen in der PDF."
       },
       "use": {
-        "title": "Einen Verweis öffnen",
-        "paragraph1": "Wähle den Verweis, um das Original zu öffnen. Beim Entfernen des Verweises bleibt die Partitur erhalten. Du kannst dem Ordner auch Hinweise und Links hinzufügen."
+        "title": "Notenverweise in einem normalen Ordner anlegen",
+        "paragraph1": "Öffne mit Uploadrecht unter „Dateien → Materialien“ einen normalen Ordner oder erstelle einen über „Material hinzufügen → Neuer Ordner“. Wähle „Material hinzufügen → Notenverweis hinzufügen“, markiere die Noten und tippe auf „Hinzufügen“.",
+        "paragraph2": "Wähle den Verweis, um das Original zu öffnen. Beim Entfernen des Verweises bleibt die Partitur erhalten. Du kannst dem Ordner auch Hinweise und Links hinzufügen."
+      },
+      "offline": {
+        "title": "Eine Setlist offline nutzen",
+        "step1": "Öffne online die gemeinsame Setlist unter „Dateien → Materialien“. Du brauchst dafür keine Upload- oder Bearbeitungsrechte.",
+        "step2": "Wähle „Ordneraktionen → Alle Noten offline speichern“ und tippe auf „Speichern“. Wiederholte Stücke werden nur einmal gespeichert.",
+        "step3": "Prüfe, ob alle Originalnoten offline verfügbar sind. Bereite Anhänge und Wiedergabe separat vor."
       }
     },
     "tools": {
