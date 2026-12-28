@@ -526,17 +526,17 @@
       "reference": {
         "title": "Criar um programa",
         "step1": "Se você tiver permissão para enviar arquivos, abra “Arquivos → Materiais”.",
-        "step2": "Selecione “Adicionar material → Nova pasta”.",
+        "step2": "Adicionar material → Novo repertório",
         "step3": "Digite o nome do concerto.",
         "step4": "Selecione “Salvar”.",
-        "step5": "Abra a nova pasta.",
-        "step6": "Selecione “Adicionar material → Adicionar referência à partitura”.",
-        "step7": "Marque as partituras do concerto.",
-        "step8": "Confirme a seleção."
+        "step5": "Adicionar partituras",
+        "step6": "Adicione as partituras na ordem de apresentação. Para o bis, escolha Adicionar novamente.",
+        "step7": "Com permissão para editar, escolha Reordenar. Arraste uma alça ou toque em duas e confirme.",
+        "step8": "Antes da apresentação, salve todas as partituras offline pelo menu. Prepare os anexos e a reprodução separadamente."
       },
       "merge": {
         "title": "Exportar o programa",
-        "step1": "Abra a pasta de partituras.",
+        "step1": "Abra um repertório ou uma pasta com PDFs ou referências a partituras.",
         "step2": "Selecione “Ações da pasta → Mesclar e exportar PDF”.",
         "step3": "Confira a ordem das partituras.",
         "step4": "Escolha as camadas que deseja incluir.",

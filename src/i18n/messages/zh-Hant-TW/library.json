@@ -707,7 +707,8 @@
       "folder": "新增資料夾",
       "text": "新增文字",
       "link": "新增連結",
-      "score": "新增樂譜參照"
+      "score": "新增樂譜參照",
+      "setlist": "新增曲目單"
     },
     "kind": {
       "file": "檔案",
@@ -749,8 +750,9 @@
     "noMatch": "找不到符合的資料。",
     "scoreMissing": "原樂譜已無法使用",
     "order": "調整順序",
-    "moveUp": "上移 {name}",
-    "moveDown": "下移 {name}",
+    "dragOrder": "拖曳或用方向鍵移動 {name}，第 {position} 項，共 {count} 項",
+    "discardOrder": "放棄目前的順序草稿？",
+    "orderConflict": "曲目單已變更，目前順序尚未儲存。請載入最新內容後重新調整。",
     "folderActions": "資料夾操作",
     "actions": "{name} 的操作",
     "edit": "編輯",
@@ -767,6 +769,25 @@
     "progress": "正在合併 PDF，已處理 {done} / {count} 份…",
     "exportFileMissing": "本機缺少「{name}」的這個版本。請連上網路後再試。",
     "exportFileFailed": "無法匯出「{name}」。請確認仍可開啟後再匯出。",
-    "exportFailed": "合併未完成，請核對資料夾內容和筆記層後再試。"
+    "exportFailed": "合併未完成，請核對資料夾內容和筆記層後再試。",
+    "moveUp": "上移 {name}",
+    "moveDown": "下移 {name}",
+    "setlist": "曲目單",
+    "setlistCount": "曲目單 · {count} 首",
+    "setlistHint": "依排練或演出順序編排現有樂譜",
+    "folderHint": "收納檔案、文字、連結和樂譜",
+    "addMusic": "加入樂譜",
+    "arrange": "調整曲序",
+    "repeat": "再加入一次",
+    "removeMusic": "從曲目單移除",
+    "tapTarget": "已選第 {position} 首，點目標把手移動",
+    "appendHint": "依勾選順序加入曲目單末尾",
+    "exportAll": "依曲序匯出全部 {count} 首",
+    "deleteSetlist": "刪除「{name}」和其中的 {count} 個參照？原譜、筆記和附件都會保留。",
+    "saveAll": "儲存所有樂譜供離線使用",
+    "offlineHint": "儲存 {count} 份原譜，重複曲目只儲存一次。附件和播放資源需另行準備。",
+    "offlineReady": "可離線開啟的原譜：{ready} / {count}",
+    "catalogChanged": "無法確認本機曲序，請重新開啟曲目單再試一次。",
+    "emptySetlist": "還沒有加入樂譜。"
   }
 }

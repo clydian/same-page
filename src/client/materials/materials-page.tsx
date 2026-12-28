@@ -1,9 +1,9 @@
 import {
-  ArrowDown, ArrowUp, ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, MoreHorizontal, Pencil, Trash2, Upload,
+  ArrowDown, ArrowUp, ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, ListMusic, Plus, MoreHorizontal, Pencil, Trash2, Upload,
 } from "lucide-react";
 import { lazy, Suspense, type ReactNode, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { isMaterialPdf, materialEntrySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import type { DriveCapabilities } from "../../shared/drive-permissions";
@@ -26,28 +26,34 @@ import { materialCategory } from "./material-file-format";
 import { materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
 import { appendScoreReceipts, applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, renameMaterialAncestor } from "./materials-cache";
 import { sortMaterials, type MaterialsSortPreference } from "./materials-view-state";
+import { MaterialOrderControls } from "./material-order-controls";
+import { useMaterialOrder } from "./use-material-order";
+import { SetlistOfflineDialog, DeleteSetlistDialog } from "./setlist-dialogs";
 import "./materials.css";
 
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
 const kindOptions = [
   { kind: "file", Icon: Upload },
   { kind: "folder", Icon: FolderPlus },
+  { kind: "setlist", Icon: ListMusic },
   { kind: "text", Icon: FileText },
   { kind: "link", Icon: Link2 },
   { kind: "score", Icon: FileStack },
 ] as const;
-type Task = { action: "choose" | "export" } | { action: "add"; kind: MaterialKind } |
+type Task = { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
 export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
   onReorderingChange, onManualOrderSaved, writable, capabilities, scores, scoreActions, onDirectoryChange }: {
   choirId: string; folderId?: string; userId: string; sessionId: string | null; directories: Map<string | undefined, MaterialDirectory>; search: string;
   sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
-  scoreActions(score: ScoreSummary, content: ReactNode): { controls: ReactNode; rows: ReactNode; link: ReactNode };
+  scoreActions(score: ScoreSummary, content: ReactNode, rowId: string): { controls: ReactNode; rows: ReactNode; link: ReactNode };
   onDirectoryChange(directory?: MaterialDirectory): void;
   writable: boolean; capabilities: DriveCapabilities; scores: ScoreSummary[];
 }) {
   const t = useMessages("library");
+  const navigate = useNavigate();
+  const repeats = useRef(new Map<string, string>());
   const reader = useMessages("reader");
   const [directory, setDirectory] = useState(() => directories.get(folderId));
   const [preview, setPreview] = useState<MaterialDirectory>();
@@ -71,6 +77,8 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     onDirectoryChange(displayed);
     return () => onDirectoryChange(undefined);
   }, [displayed, onDirectoryChange]);
+  const currentFolder = displayed?.ancestors.at(-1);
+  const setlist = currentFolder?.isSetlist;
   const items = displayed?.items ?? [];
   const pdfs = items.filter(isMaterialPdf);
   const canReorder = !query && canEdit && items.length > 1;
@@ -196,13 +204,15 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   }
 
   function confirmEntry(id: string, value: unknown) {
-    if (task?.action !== "edit" && task?.action !== "add") return;
+    if (task && task.action !== "edit" && task.action !== "add") return;
     const parsed = materialEntrySchema.safeParse(value);
     if (!parsed.success) return;
     const entry = parsed.data;
     if (entry.id !== id || entry.parentId !== (folderId ?? null)) return;
-    const created = task.action === "add";
-    if (created ? task.kind !== entry.kind : task.entry.kind !== entry.kind || task.entry.updatedAt >= entry.updatedAt) return;
+    const created = task?.action !== "edit";
+    if (task?.action === "edit") {
+      if (task.entry.kind !== entry.kind || task.entry.updatedAt >= entry.updatedAt) return;
+    } else if ((task?.action === "add" ? task.kind : "score") !== entry.kind) return;
     const current = directories.get(folderId);
     if (!current) return;
     const next = applyMaterialReceipt(current, entry, created);
@@ -276,6 +286,9 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         }
         await forgetRemovedMaterial(userId, choirId, entry, controller.signal).catch(() => {});
       }
+      if (task?.action === "add" && task.isSetlist && entryId && receipt?.id === entryId) {
+        void navigate(materialsPath(choirId, entryId));
+      }
       onSaved?.();
       setTask(null);
       setAttempt(value => value + 1);
@@ -315,15 +328,51 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     } });
   }
 
-  const currentFolder = directory?.ancestors.at(-1);
+  const order = useMaterialOrder({
+    userId, choirId, folderId, active: reordering && !!setlist, canEdit, change: changeReordering,
+    publish(update) {
+      reading.current?.abort();
+      const current = directories.get(folderId);
+      if (!current) return;
+      const next = update(current);
+      directories.set(folderId, next);
+      setDirectory(next);
+    },
+    refresh: () => setAttempt(value => value + 1),
+  });
+
+
+  function repeat(entry: MaterialEntry) {
+    const id = repeats.current.get(entry.id) ?? crypto.randomUUID();
+    repeats.current.set(entry.id, id);
+    void mutate({ method: "POST", suffix: "", entryId: id,
+      body: JSON.stringify({ id, parentId: folderId, kind: "score", scoreId: entry.scoreId }),
+      onSaved: () => repeats.current.delete(entry.id) });
+  }
+
   const filteredItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
   // Manual edits and export use the saved sequence, independently of display sorting.
-  const shownItems = reordering && canReorder ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById));
+  const shownItems = order.items ?? (setlist || (reordering && canReorder)
+    ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById)));
   const backgroundFailure = displayed && (loadIssue === 0 || (loadIssue !== null && loadIssue >= 500));
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
     <main className="page-shell file-library materials-library" data-update-busy={reordering || task || busy ? "true" : undefined}>
-      {folderId && <div className="material-folder-header">
+      {order.items ? <header className="material-order-header">
+        <Button className="material-folder-done" isDisabled={order.saving} onPress={() => order.leave()}>{t("cancel")}</Button>
+        <h1><span>{currentFolder?.name}</span></h1>
+        <Button ref={folderControl} className="material-folder-done" isDisabled={order.saving}
+          onPress={() => order.conflict ? order.leave() : void order.finish()}>
+          {order.conflict ? t("materials.reloadLatest") : order.saving ? t("saving") : order.failed ? t("retry") : reader("done")}
+        </Button>
+        {displayed && (order.failed || order.conflict || (writable && !canEdit)) && <p role="alert">
+          {order.conflict ? t("materials.orderConflict")
+            : order.failed === "denied" || (writable && !canEdit) ? t("settingsMutationOperationPermissionHasBeen")
+            : t("materials.saveFailed")}
+        </p>}
+        <span className="visually-hidden" role="status">{order.moved && t("materials.dragOrder", order.moved)}</span>
+        {order.selected !== undefined && <small role="status">{t("materials.tapTarget", { position: order.selected + 1 })}</small>}
+      </header> : folderId && <div className="material-folder-header">
         <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
           <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
           {displayed?.ancestors.map(({ id, name }) => <span key={id}>
@@ -331,22 +380,31 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
           </span>)}
         </nav>
-        {currentFolder && (reordering
+        {currentFolder && directory && (reordering
           ? <Button ref={folderControl} className="material-folder-done" isDisabled={busy} onPress={() => changeReordering(false)}>{reader("done")}</Button>
           : (canReorder || pdfs.length > 0) && <MenuTrigger>
-            <Button ref={folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
+            <Button ref={setlist ? undefined : folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
               <MoreHorizontal size={20} aria-hidden="true" />
             </Button>
             <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
               <Menu aria-label={t("materials.folderActions")} onAction={action => {
                 if (action === "order") changeReordering(true);
+                if (action === "offline") show({ action: "offline" });
                 if (action === "export") show({ action: "export" });
               }}>
-                {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
+                {setlist && writable && items.length > 0 && <MenuItem id="offline"><Download size={17} aria-hidden="true" />{t("materials.saveAll")}</MenuItem>}
+                {!setlist && canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
                 {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}
               </Menu>
             </Popover>
           </MenuTrigger>)}
+      </div>}
+      {setlist && !order.items && <div className="setlist-tools">
+        <small>{t("materials.setlistCount", { count: items.length })}</small>
+        {directory && canAdd && <Button className="material-folder-done" isDisabled={busy} onPress={() => show({ action: "add", kind: "score" })}>
+          <Plus size={17} aria-hidden="true" />{t("materials.addMusic")}</Button>}
+        {directory && canReorder && <Button className="material-folder-done" ref={folderControl} isDisabled={busy}
+          onPress={() => order.start(items)}>{t("materials.arrange")}</Button>}
       </div>}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
@@ -355,21 +413,27 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       </div>}
       {!task && message && <p role="alert">{message}</p>}
       {displayed && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
-        {shownItems.map(item => {
+        {shownItems.map((item, position) => {
           const name = displayName(item, scoresById);
           const score = item.scoreId ? scoresById.get(item.scoreId) : undefined;
-          const index = items.indexOf(item);
+          const index = order.items || (setlist && !query) ? position : items.indexOf(item);
           const linkUrl = item.kind === "link" ? item.url : null;
           const detail = item.kind === "score" && !score ? t("materials.scoreMissing")
-            : item.kind === "file" ? formatBytes(item.sizeBytes) : t(`materials.kind.${item.kind}`);
-          const content = <><MaterialIcon entry={item} /><span className="file-row__info">
+            : item.isSetlist ? t("materials.setlist") : item.kind === "file" ? formatBytes(item.sizeBytes) : t(`materials.kind.${item.kind}`);
+          const content = <>{setlist ? <span className="setlist-number">{index + 1}</span> : <MaterialIcon entry={item} />}<span className="file-row__info">
             <span className="file-row__name">{name}</span>
-            <small className="file-row__size" data-link-kind={linkUrl ? detail : undefined}>
+            {(!setlist || !score) && <small className="file-row__size" data-link-kind={linkUrl ? detail : undefined}>
               {linkUrl ? <span className="material-link-url">{linkUrl}</span> : detail}
-            </small>
+            </small>}
           </span></>;
+          if (order.items) return <li className="file-row material-row material-order-row" key={item.id}>
+            {content}
+            <MaterialOrderControls selected={order.selected === index} onSelect={to => order.select(to, displayName(shownItems[order.selected ?? to], scoresById))} name={name} index={index} count={shownItems.length}
+              disabled={order.saving || order.conflict || (writable && !canEdit)} move={(from, to) => order.move(from, to, name)} />
+          </li>;
+
           const ordering = reordering && canReorder;
-          const actions = score && item.kind === "score" && !ordering ? scoreActions(score, content) : null;
+          const actions = score && item.kind === "score" && !ordering ? scoreActions(score, content, item.id) : null;
           // The local copy is read-only. No external URLs or mutations.
           if (!directory && !actions) return <li className="file-row material-row" key={item.id}>
             {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
@@ -377,14 +441,17 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
                 ? <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>
                 : <div className="file-row__open" aria-disabled="true">{content}</div>}
           </li>;
-          const hasActions = directory && !ordering && (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete);
+          const canRepeat = setlist && canAdd && !!score;
+          const hasActions = directory && !ordering && (writable && item.kind === "file" || canEdit && item.kind !== "score" || canDelete || canRepeat);
           const row = <>
             <FileRowMenu label={t("materials.actions", { name })} disabled={busy} onAction={action => {
+              if (action === "repeat") repeat(item);
               if (action === "edit" || action === "remove") show({ action, entry: item });
             }} items={hasActions && <>
               {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}><Download aria-hidden="true" />{t("attachmentListDownload")}</MenuItem>}
               {canEdit && item.kind !== "score" && <MenuItem id="edit"><Pencil aria-hidden="true" />{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
-              {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{reader("delete")}</MenuItem>}
+              {canRepeat && <MenuItem id="repeat"><Plus aria-hidden="true" />{t("materials.repeat")}</MenuItem>}
+              {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{setlist ? t("materials.removeMusic") : reader("delete")}</MenuItem>}
             </>}>
               {openMenu => actions ? <>{actions.link}{actions.controls}</>
                 : item.kind === "folder" ? <FileOpenLink className="file-row__open" to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
@@ -404,21 +471,23 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             {actions.rows}
           </li> : <li className="file-row material-row" key={item.id}>{row}</li>;
         })}
-      </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : "materials.empty")}</p>)}
+      </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : setlist ? "materials.emptySetlist" : "materials.empty")}</p>)}
     </main>
-    {canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
+    {!setlist && canAdd && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show({ action: "choose" })} />}
     {task?.action === "choose" && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
-      <div className="material-create-options">{kindOptions.map(({ kind, Icon }) => <Button key={kind} className="material-create-option" onPress={() => show({ action: "add", kind })}>
+      <div className="material-create-options">{kindOptions.map(({ kind, Icon }) => <Button key={kind} className="material-create-option" aria-label={t(`materials.add.${kind}`)} onPress={() => show(kind === "setlist" ? { action: "add", kind: "folder", isSetlist: true } : { action: "add", kind })}>
         <span className="file-type-icon" aria-hidden="true"><Icon size={19} /></span>
-        <span>{t(`materials.add.${kind}`)}</span>
+        <span>{t(`materials.add.${kind}`)}
+          {kind === "setlist" && <small>{t("materials.setlistHint")}</small>}
+          {kind === "folder" && <small>{t("materials.folderHint")}</small>}</span>
         <ChevronRight size={16} aria-hidden="true" />
       </Button>)}</div>
     </LibraryTaskDialog>}
-    {task?.action === "add" && task.kind === "score" && <MaterialScorePicker scores={scores} items={items}
+    {task?.action === "add" && task.kind === "score" && <MaterialScorePicker setlist={setlist} scores={scores} items={items}
       folderId={folderId} busy={busy} writable={canAdd && available && !!directory}
       error={errors?.status === 403 ? t("apiCurrentlyThereNoOperation") :
         errors?.code === "material_scores_incomplete" ? t("materials.incompleteScores") : message} onSave={mutate} onClose={() => show(null)} />}
-    {task?.action === "add" && task.kind !== "score" && <MaterialEditor kind={task.kind} folderId={folderId} busy={busy}
+    {task?.action === "add" && task.kind !== "score" && <MaterialEditor setlist={task.isSetlist} kind={task.kind} folderId={folderId} busy={busy}
       writable={canAdd} error={message} onSave={mutate} onClose={() => show(null)} />}
     {task?.action === "edit" && <MaterialEditor kind={task.entry.kind} edit={task.entry} folderId={folderId}
       busy={busy} writable={canEdit} error={message} onSave={mutate} onReload={editConflict ? reloadEdit : undefined}
@@ -426,12 +495,16 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         if (editConflict) setAttempt(value => value + 1);
         show(null);
       }} />}
-    {task?.action === "remove" && <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={() => show(null)}>
+    {task?.action === "offline" && directory && folderId && <SetlistOfflineDialog userId={userId} choirId={choirId} folderId={folderId}
+      items={items} scores={scoresById} writable={writable} onClose={() => show(null)} />}
+    {task?.action === "remove" && task.entry.isSetlist && <DeleteSetlistDialog userId={userId} choirId={choirId} entry={task.entry}
+      busy={busy} writable={canDelete} error={message} onClose={() => show(null)} onSave={mutate} />}
+    {task?.action === "remove" && !task.entry.isSetlist && <LibraryTaskDialog title={setlist ? t("materials.removeMusic") : reader("delete")} busy={busy} onClose={() => show(null)}>
       <p>{t(task.entry.kind === "folder" ? "materials.deleteFolder" : task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
       {message && <p role="alert">{message}</p>}
       <div className="material-actions">
         <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
-        <Button className="primary-button" isDisabled={busy || !writable} onPress={() => void mutate({ suffix: `/${task.entry.id}`, method: "DELETE" })}>{reader("delete")}</Button>
+        <Button className="primary-button" isDisabled={busy || !writable} onPress={() => void mutate({ suffix: `/${task.entry.id}`, method: "DELETE" })}>{setlist ? t("materials.removeMusic") : reader("delete")}</Button>
       </div>
     </LibraryTaskDialog>}
     {task?.action === "view" && (task.entry.kind === "file"
@@ -444,7 +517,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         </>}
       </LibraryTaskDialog>)}
     {task?.action === "export" && currentFolder && <Suspense fallback={<LibraryTaskLoading title={t("materials.export")} onClose={() => show(null)} />}>
-      <FolderExportDialog choirId={choirId} online={writable} name={currentFolder.name} entries={pdfs}
+      <FolderExportDialog setlist={setlist} choirId={choirId} online={writable} name={currentFolder.name} entries={pdfs}
         scores={scoresById} userId={userId} onClose={() => show(null)} />
     </Suspense>}
   </>;
@@ -458,7 +531,7 @@ function displayName(entry: MaterialEntry, scores: Map<string, ScoreSummary>) {
 function MaterialIcon({ entry }: { entry: MaterialEntry }) {
   const category = materialCategory(entry);
   if (category === "pdf") return <PdfFileIcon />;
-  const Icon = category === "folder" ? Folder : category === "link" ? Link2 : category === "text" ? FileText :
+  const Icon = entry.isSetlist ? ListMusic : category === "folder" ? Folder : category === "link" ? Link2 : category === "text" ? FileText :
     category === "image" ? Image : category === "audio" ? FileAudio : File;
   const style = entry.kind === "folder" ? "file-type-icon--folder"
     : entry.kind === "file" || entry.kind === "text" ? "file-type-icon--document" : "";

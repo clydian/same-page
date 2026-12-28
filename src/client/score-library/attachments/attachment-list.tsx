@@ -17,10 +17,10 @@ import { LoadingStatus } from "../../components/loading-status";
 
 export type AttachmentSelection = { score: ScoreSummary; action: "add" | "upload" | "link" | "markdown" | "open" | "rename" | "trash"; attachment?: ScoreAttachment };
 
-export function AttachmentCount({ score, count, expanded, disabled, onToggle }: { score: ScoreSummary; count: number; expanded: boolean; disabled: boolean; onToggle: () => void }) {
+export function AttachmentCount({ score, rowId = score.id, count, expanded, disabled, onToggle }: { rowId?: string; score: ScoreSummary; count: number; expanded: boolean; disabled: boolean; onToggle: () => void }) {
   const t = useMessages("library");
   return count ? <Button className="attachment-count" aria-label={t("attachmentListAttachments", { name: String(scoreDisplayName(score.fileName)), count: String(count) })}
-    aria-expanded={expanded} aria-controls={`score-attachments-${score.id}`} isDisabled={disabled} onPress={onToggle}
+    aria-expanded={expanded} aria-controls={`score-attachments-${rowId}`} isDisabled={disabled} onPress={onToggle}
     aria-description={expanded ? t("attachmentListCloseAttachmentsSheetMusic") : t("attachmentListExpandAttachmentSheetMusic")}><Paperclip size={13} aria-hidden="true" /><span>{count}</span></Button> : null;
 }
 

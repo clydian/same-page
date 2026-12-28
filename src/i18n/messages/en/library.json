@@ -707,7 +707,8 @@
       "folder": "New folder",
       "text": "New text",
       "link": "Add link",
-      "score": "Add score reference"
+      "score": "Add score reference",
+      "setlist": "New setlist"
     },
     "kind": {
       "file": "File",
@@ -749,8 +750,9 @@
     "noMatch": "No matching materials.",
     "scoreMissing": "Original score unavailable",
     "order": "Reorder",
-    "moveUp": "Move {name} up",
-    "moveDown": "Move {name} down",
+    "dragOrder": "Drag or use arrow keys to move {name}, {position} of {count}",
+    "discardOrder": "Discard this draft order?",
+    "orderConflict": "The setlist changed. Your order wasn’t saved. Reload before reordering.",
     "folderActions": "Folder actions",
     "actions": "Actions for {name}",
     "edit": "Edit",
@@ -767,6 +769,25 @@
     "progress": "Merging PDFs, {done} of {count} processed…",
     "exportFileMissing": "This version of “{name}” is missing on this device. Connect to the internet and try again.",
     "exportFileFailed": "Could not export “{name}”. Check that it can still be opened and try again.",
-    "exportFailed": "Merge failed. Check the folder contents and note layers, then try again."
+    "exportFailed": "Merge failed. Check the folder contents and note layers, then try again.",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "setlist": "Setlist",
+    "setlistCount": "Setlist · {count}",
+    "setlistHint": "Arrange scores for rehearsal or performance",
+    "folderHint": "Organize files, text, links and scores",
+    "addMusic": "Add scores",
+    "arrange": "Reorder",
+    "repeat": "Add again",
+    "removeMusic": "Remove from setlist",
+    "tapTarget": "Selected no. {position}. Tap the destination handle to move it.",
+    "appendHint": "Scores are appended in selection order.",
+    "exportAll": "Export all in setlist order ({count})",
+    "deleteSetlist": "Delete “{name}” and its references ({count})? Original scores, notes and attachments will stay.",
+    "saveAll": "Save all scores offline",
+    "offlineHint": "Original scores to save: {count}. Repeats share one copy. Attachments and playback require separate preparation.",
+    "offlineReady": "Scores available offline: {ready} / {count}",
+    "catalogChanged": "Could not verify the local order. Reopen the setlist and retry.",
+    "emptySetlist": "This setlist is empty."
   }
 }
