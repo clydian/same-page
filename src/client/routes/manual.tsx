@@ -68,6 +68,9 @@ export function Manual({ t, links: labels, bar, layer, query = "", search }: Pro
           : topic.lines.map(line => <p key={line}>{line}</p>)}
         {topic.id === "start-install" && <p><a href="/app/install">{labels.install}</a> · <a href="/faq">{labels.faq}</a></p>}
         {topic.id === "start-try" && <p><a href="/sample">{t("home.preview")}</a></p>}
+        {topic.id === "materials-reference" && <p><a href="#files-upload">{t("help.files.upload.title")}</a></p>}
+        {topic.id === "notes-sync" && <p><a href="#questions-sync">{t("help.questions.sync.title")}</a></p>}
+        {topic.id === "offline-prepare" && <p><a href="#practice-offline">{t("help.practice.offline.title")}</a></p>}
         {topic.id === "sharing-share" && layer && <img className="manual-layer" src={layer} width="428" height="267" loading="lazy" alt={t("help.layerImage")} />}
         {topic.id === "tools-exercise" && <p><a href="/help/mic">{labels.mic}</a></p>}
       </div>)}
