@@ -2877,12 +2877,31 @@ h1 {
 
 .invite-rotation > button { width: 100%; min-height: 44px; }
 
-.manual-contents { border-block: 1px solid var(--line); padding-block: 1rem; scroll-margin-top: 5rem; }
-.manual-contents summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; font-weight: 600; }
-.manual-contents a, .manual-back { display: inline-flex; min-height: 44px; align-items: center; }
-.manual-contents ol { padding-left: 1.5rem; }
 .privacy-document h2 { scroll-margin-top: 5rem; }
-.manual-back { font-size: .875rem; }
+.manual-static { display: flex; align-items: center; gap: 1rem; padding-inline: 1rem; }
+.manual-static h1 { font-size: 1.25rem; }
+.manual { padding-top: clamp(2rem, 5vw, 4rem); overflow-wrap: anywhere; }
+.manual :is(header, h2, h3) { scroll-margin-top: 1.5rem; }
+.manual [tabindex="-1"]:focus-visible { outline: 2px solid var(--brand); outline-offset: .3rem; border-radius: .15rem; }
+.manual header h2 { font-size: clamp(1.8rem, 5vw, 2.6rem); }
+.manual header .eyebrow { margin: 0 0 .5rem; }
+.manual-search { display: flex; align-items: center; gap: .75rem; padding-inline: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: .8rem; }
+.manual-search:focus-within { outline: 2px solid var(--brand); }
+.manual-search:focus-within input:focus { outline: none; }
+.manual :is(p, li) { color: var(--ink); }
+.manual-search input { width: 100%; min-width: 0; min-height: 3rem; font-size: 1rem; background: transparent; border: 0; color: var(--ink); }
+.manual nav ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); column-gap: 2rem; padding: 0; list-style: none; }
+.manual nav li { margin: 0; border-bottom: 1px solid var(--line); }
+.manual nav a, .manual-back { display: flex; min-height: 44px; align-items: center; line-height: 1.45; padding-block: .4rem; }
+.manual nav a { text-decoration: none; font-weight: 600; }
+.manual nav a:hover { text-decoration: underline; }
+.manual section + section { border-top: 1px solid var(--line); }
+.manual section { padding-bottom: 1.25rem; }
+.manual-back { width: fit-content; margin-top: 1rem; font-size: .875rem; }
+.manual figure { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin: 1rem 0; }
+.manual figcaption { flex: 1 1 14rem; line-height: 1.6; }
+.manual img { max-width: 100%; height: auto; border-radius: .75rem; }
+.manual-layer { margin-top: 1rem; border: 1px solid var(--line); }
 .manual-topic { margin-top: 1.75rem; }
 .manual-topic h3 { margin: 0 0 .75rem; font-size: 1.05rem; color: var(--ink); }
 .manual-topic p { margin: .75rem 0 0; }

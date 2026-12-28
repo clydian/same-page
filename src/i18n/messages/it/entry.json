@@ -300,29 +300,35 @@
   },
   "help": {
     "start": {
-      "title": "Primo utilizzo: prepara una prova",
-      "intro": "Prova a trovare uno spartito e ad aprirlo offline. Poi consulta gli altri capitoli in base alle tue esigenze.",
+      "title": "Entra in un drive",
+      "intro": "Utilizza il biglietto d'invito o il codice invito · Scansiona / Identificare dall'album fotografico",
       "walkthrough": {
-        "title": "Procedura guidata",
-        "step1": "Accedi con l’e-mail o con Google e usa l’invito ricevuto per entrare in un drive. Tocca il nome del drive corrente per cambiare drive, unirti a un altro o crearne uno. Puoi crearne uno anche nella schermata di scelta dei drive. Imposta un nome che gli altri membri possano riconoscere nel drive.",
-        "step2": "Apri il drive, cerca lo spartito per nome del file e aprilo. Se non ci sono spartiti, chiedi a un membro con il permesso di caricare file di aggiungere un PDF.",
-        "step3": "Tocca il centro dello spartito per aprire la barra degli strumenti. Apri «Livelli di annotazione» e seleziona i livelli condivisi e personali che vuoi vedere durante la prova.",
-        "step4": "Seleziona la matita per iniziare a modificare, scegli «Le mie annotazioni» e inserisci un segno. Seleziona il segno di spunta per terminare.",
-        "step5": "Controlla lo stato in «Di più → Salvataggio e sincronizzazione delle annotazioni». Se ci sono modifiche in attesa o se la sincronizzazione non è riuscita, collegati a Internet e segui le istruzioni.",
-        "step6": "In «Di più → Utilizza offline», salva una copia e attendi che appaia «Disponibile offline». Prima della prova, disconnettiti e riapri gli spartiti necessari per verificare che spartiti e annotazioni siano visibili."
+        "title": "Apri uno spartito",
+        "step1": "Apri l’invito. Se necessario, accedi.",
+        "step2": "Verifica il nome del drive.",
+        "step3": "Inserisci un nome riconoscibile.",
+        "step4": "Seleziona “Unisciti e apri”.",
+        "step5": "Apri “File → Spartiti”.",
+        "step6": "Inserisci il nome del file.",
+        "step7": "Seleziona lo spartito."
       },
       "try": {
         "title": "Prova prima di unirti a un drive",
         "paragraph1": "I visitatori di un drive normale possono leggere gli spartiti e le annotazioni condivise a cui hanno accesso. Per creare e sincronizzare le tue annotazioni, accedi o registrati e unisciti al drive. Nella demo pubblica del drive di esempio puoi provare a scrivere in questo browser. Le annotazioni di prova restano sul dispositivo, senza modificare i contenuti condivisi. Accedendo, restano separate dalle annotazioni personali. Per avere le tue annotazioni su più dispositivi durante le prove, accedi e unisciti al drive."
+      },
+      "install": {
+        "title": "Come installo Same Page?",
+        "paragraph1": "Apri la pagina di installazione e segui le istruzioni del dispositivo per aggiungere l’app alla schermata Home. Apri la nuova icona prima di salvare le copie offline.",
+        "paragraph2": "Un vecchio collegamento o uno creato dalla pagina iniziale può aprire quella pagina. Aggiungi di nuovo l’app alla schermata Home dalla pagina di installazione e usa la nuova icona."
       }
     },
     "read": {
-      "title": "Trova lo spartito e scegli come leggerlo",
+      "title": "Leggi un PDF",
       "intro": "Usa la modalità lettura per consultare lo spartito e la modalità modifica per aggiornare le annotazioni della pagina corrente.",
       "navigation": {
         "title": "Trova uno spartito e cambia pagina",
         "paragraph1": "Cerca nel drive per nome del file e seleziona lo spartito per aprirlo. Tocca il centro dello spartito per mostrare la barra degli strumenti. Con la tastiera, premi Tab fino a «Mostra gli strumenti di lettura», quindi premi Invio o Spazio. Nella vista a pagine, tocca un lato o scorri orizzontalmente per cambiare pagina. Usa l’anteprima delle pagine per andare al punto desiderato.",
-        "paragraph2": "In «Di più → Impaginazione e zoom», scegli «A pagine» o «Scorrimento continuo». Puoi ingrandire, ridurre o scegliere «Adatta alla pagina». Sui dispositivi compatibili puoi anche leggere a schermo intero."
+        "paragraph2": "In «Di più → stile di lettura», scegli «A pagine» o «Scorrimento continuo». Puoi ingrandire, ridurre o scegliere «Adatta alla pagina». Sui dispositivi compatibili puoi anche leggere a schermo intero."
       },
       "layers": {
         "title": "Scegli i livelli di annotazione",
@@ -332,38 +338,53 @@
       }
     },
     "practice": {
-      "title": "Ascolta le singole voci e prova i passaggi",
+      "title": "Riproduci MusicXML",
       "intro": "La versione di prova si può impaginare e riprodurre grazie a MusicXML. Usa il PDF originale per verificare lo spartito.",
       "open": {
-        "title": "Apri una versione di prova",
-        "step1": "Apri uno spartito e tocca il centro per mostrare gli strumenti. Seleziona «Versione di prova» in basso a destra, poi scegli una versione. Questa opzione appare quando è disponibile un file MusicXML.",
-        "step2": "Le versioni con l’etichetta «Generata automaticamente · Beta» possono contenere errori di riconoscimento. Confrontale con il PDF originale. Le versioni caricate dagli utenti mantengono il nome del file. Puoi aprire un MusicXML caricato anche dall’elenco degli allegati nella libreria."
+        "title": "Avvia la riproduzione",
+        "step1": "Tocca l’icona di riproduzione accanto allo spartito nell’elenco.",
+        "step2": "Se ci sono più versioni, scegline una.",
+        "step3": "Seleziona “Riproduci”."
       },
       "repetition": {
-        "title": "Ascolta le voci e prova un passaggio in loop",
-        "paragraph1": "Avvia la riproduzione e regola la velocità nella barra inferiore. In «Impostazioni di prova» puoi scegliere una voce, regolare i volumi, silenziare o ascoltare una voce da sola e impostare un loop. Quando attivi il loop, parte subito l’intervallo selezionato. Trascinando A o B, la riproduzione si mette in pausa, appare l’anteprima della battuta e il pannello si attenua. Quando rilasci, l’intervallo si aggiorna e la riproduzione torna allo stato precedente. Seleziona l’inizio o la fine per spostarti di una battuta alla volta. Per interrompere il loop, disattivalo. Con il loop attivo, la barra di avanzamento, i comandi di battuta e i tocchi sullo spartito si limitano al passaggio scelto.",
+        "title": "Ascolta una voce",
+        "paragraph1": "Apri “Impostazioni di prova”. Attiva Solo per la voce desiderata.",
         "paragraph2": "L’audio viene generato dal MusicXML selezionato e può differire dallo spartito originale. I suoni sintetizzati non cantano il testo. Gli allegati audio usano le registrazioni caricate. Aprili dalla libreria e scegli «Ascolta e leggi lo spartito» per visualizzare il PDF originale."
       },
       "views": {
         "title": "Cambia vista e termina la prova",
         "paragraph1": "La versione di prova si apre nella vista reimpaginata. Nel menu in alto puoi passare da «PDF originale» a «Spartito reimpaginato» o «Confronto» senza interrompere la riproduzione. La vista reimpaginata può seguire la riproduzione e riprenderla dopo che ti sei spostato manualmente. Il PDF originale si sfoglia a mano e non scorre insieme alla vista reimpaginata.",
-        "paragraph2": "Puoi comprimere la barra inferiore e continuare ad avviare, mettere in pausa o regolare la prova. Per terminare, seleziona «Termina prova» nella parte superiore (su schermi stretti, «Termina»). Uscendo dallo spartito interrompi la riproduzione. Alla prossima apertura, la versione di prova riparte dall’inizio."
+        "paragraph2": "La riproduzione continua con i controlli ridotti. Tocca × per uscire."
       },
       "offline": {
         "title": "Prepara la riproduzione offline",
-        "step1": "Prima salva una copia offline dello spartito seguendo il capitolo «Prepara la prova offline e installa Same Page». Poi, mentre sei online, apri ogni versione di prova che ti occorre.",
-        "step2": "In «Impostazioni di prova», attendi che la versione risulti disponibile per l’apertura e la riproduzione offline. Se la preparazione non è terminata, scegli «Riprova a preparare per l’uso offline». La disponibilità offline dello spartito principale e della versione di prova si verifica separatamente.",
-        "step3": "Prima della prova, disconnettiti e riapri lo spartito principale. Scegli la versione che ti serve e prova a riprodurla. Ripeti la preparazione se cambi dispositivo o browser. Gli allegati audio richiedono una connessione."
+        "step1": "Salva lo spartito principale offline.",
+        "step2": "Apri la versione desiderata online.",
+        "step3": "Seleziona “Impostazioni di prova → Impostazioni avanzate”.",
+        "step4": "Attendi la conferma. In caso di errore seleziona “Riprova la preparazione offline”.",
+        "step5": "Riapri lo spartito principale senza connessione.",
+        "step6": "Prova ogni versione con “Riproduci partitura”. Gli allegati audio richiedono una connessione."
+      },
+      "loop": {
+        "title": "Ripeti un passaggio",
+        "step1": "Riduci il tempo nella barra in basso.",
+        "step2": "Attiva “Impostazioni di prova → Ripeti sezione”.",
+        "step3": "Trascina A sulla prima battuta.",
+        "step4": "Trascina B sull’ultima battuta. La ripetizione include questa battuta.",
+        "step5": "Per terminare disattiva “Ripeti sezione”."
       }
     },
     "notes": {
-      "title": "Scrivi e modifica annotazioni",
+      "title": "Scrivi e sincronizza",
       "intro": "Controlla su quale livello stai scrivendo prima di iniziare.",
       "edit": {
-        "title": "Avvia e termina la modifica",
-        "step1": "Seleziona la matita e scegli un tuo livello personale oppure un livello condiviso che puoi modificare. Puoi scrivere sul livello corrente. Gli altri livelli visibili appaiono attenuati come riferimento.",
-        "step2": "Usa un dito o una penna per lo strumento corrente e due dita per spostare o ingrandire la pagina. Con due dita puoi scorrere orizzontalmente nella vista a pagine. Nello scorrimento continuo puoi annotare le pagine visibili e scorrere con due dita. Ogni tratto appartiene alla pagina su cui inizi a disegnarlo.",
-        "step3": "Seleziona il segno di spunta per terminare. Nella modalità lettura puoi scegliere di nuovo i livelli visibili e continuare a sfogliare."
+        "title": "Scrivi un’annotazione",
+        "step1": "Tocca il centro della pagina.",
+        "step2": "Tocca la matita.",
+        "step3": "Per una nota personale seleziona “Le mie annotazioni”.",
+        "step4": "Seleziona il pennello.",
+        "step5": "Scrivi con il dito o lo stilo. Usa due dita per spostare la pagina.",
+        "step6": "Tocca il segno di spunta."
       },
       "tools": {
         "title": "Scegli lo strumento",
@@ -373,16 +394,16 @@
       },
       "sync": {
         "title": "Salvataggio locale e sincronizzazione nel cloud",
-        "paragraph1": "Quando termini una modifica, l’annotazione viene prima salvata sul dispositivo. Viene inviata al cloud quando sei online e hai le autorizzazioni necessarie. Controlla eventuali modifiche in attesa, errori o conflitti in «Di più → Salvataggio e sincronizzazione delle annotazioni».",
-        "paragraph2": "Lo stato del cloud si aggiorna quando apri uno spartito, invii una modifica o avvii la sincronizzazione. Durante la lettura, sincronizza manualmente per controllare gli ultimi aggiornamenti. Quando ti ricolleghi, riprende l’invio delle bozze in attesa."
+        "paragraph1": "Di più → Sincronizzazione delle annotazioni · Le annotazioni si salvano localmente e si caricano online con i permessi necessari. Controlla modifiche in attesa, errori e conflitti.",
+        "paragraph2": "Sincronizza manualmente online per ricevere le modifiche altrui. Lo stato di caricamento riguarda solo le tue."
       }
     },
     "sharing": {
-      "title": "Gestisci e condividi le annotazioni personali",
+      "title": "Condividi annotazioni",
       "intro": "Ogni livello personale è modificabile da chi lo ha creato. I membri possono leggere i livelli condivisi con loro.",
       "newLayer": {
         "title": "Crea livelli per scopi diversi",
-        "paragraph1": "In «Livelli di annotazione», scegli «Crea livello personale». Puoi tenere separate le annotazioni per prove, esibizioni e altri scopi. Usa «Gestisci livelli personali» per quelli già creati. Il nome identifica il livello, mentre autore e diritti di accesso si gestiscono separatamente."
+        "paragraph1": "Livelli di annotazione → livello personale → Crea un nuovo livello personale · In «Livelli di annotazione», scegli «Crea livello personale»."
       },
       "share": {
         "title": "Condividi un livello e consulta quelli condivisi",
@@ -392,31 +413,29 @@
       },
       "restore": {
         "title": "Elimina e ripristina livelli personali",
-        "paragraph1": "L’eliminazione interrompe la condivisione. Puoi recuperare il livello entro 30 giorni in «Gestisci livelli personali → Livelli personali eliminati». Puoi condividerlo di nuovo dopo averlo ripristinato. Se ci sono modifiche non sincronizzate, segui le istruzioni prima di eliminarlo."
+        "paragraph1": "L’eliminazione interrompe la condivisione. Puoi recuperare il livello entro 30 giorni in «livello personale → Livelli personali eliminati». Puoi condividerlo di nuovo dopo averlo ripristinato. Se ci sono modifiche non sincronizzate, segui le istruzioni prima di eliminarlo."
       }
     },
     "offline": {
-      "title": "Prepara la prova offline e installa Same Page",
+      "title": "Copie offline",
       "intro": "Puoi installare l’app, salvare copie offline ed esportare PDF come operazioni separate.",
       "prepare": {
-        "title": "Prepara gli spartiti su questo dispositivo",
-        "step1": "Apri lo spartito mentre sei online. In «Di più → Utilizza offline», scegli «Salva per l’utilizzo offline». Se esiste una nuova versione, scegli «Aggiorna la copia offline».",
-        "step2": "Attendi che il download e la verifica finiscano. «Disponibile offline» indica che la copia corrente è pronta. Se è disponibile offline soltanto una versione precedente, la nuova copia è ancora da preparare.",
-        "step3": "Controlla ogni spartito necessario per la prova. Disconnettiti e riaprilo per verificare che funzioni. Ripeti la preparazione se cambi telefono, tablet o browser."
-      },
-      "install": {
-        "title": "Aggiungi l’app alla schermata Home",
-        "paragraph1": "Nel promemoria di preparazione del drive o nell’elenco dei drive, scegli «Aggiungi alla schermata Home» e segui le istruzioni del browser. Una volta installata, puoi aprire l’app dal desktop o dalla schermata Home. Prepara separatamente la copia offline di ogni spartito.",
-        "paragraph2": "Se usi il browser di WeChat, il messaggio di installazione ti indirizza a un browser esterno. Le opzioni dipendono da dispositivo e browser. Puoi sempre usare Same Page direttamente dal browser."
+        "title": "Verifica la copia offline",
+        "step1": "Apri lo spartito online.",
+        "step2": "Seleziona “Di più → Utilizza offline”.",
+        "step3": "Se necessario, seleziona “Salva per l'utilizzo offline”. Per una nuova versione seleziona “Aggiorna la copia offline”.",
+        "step4": "Attendi la conferma “Disponibile offline”.",
+        "step5": "Riapri lo spartito senza connessione.",
+        "step6": "Verifica pagine e annotazioni su ogni dispositivo."
       },
       "storage": {
         "title": "Libera spazio sul dispositivo",
-        "paragraph1": "In «Archiviazione locale» del drive puoi controllare e rimuovere i file degli spartiti su questo dispositivo. Gli spartiti nel cloud, le bozze personali, le modifiche in attesa e i conflitti vengono conservati. Per aprire offline uno spartito rimosso, scaricalo di nuovo.",
+        "paragraph1": "Io → Archiviazione locale · In «Archiviazione locale» del drive puoi controllare e rimuovere i file degli spartiti su questo dispositivo. Gli spartiti nel cloud, le bozze personali, le modifiche in attesa e i conflitti vengono conservati. Per aprire offline uno spartito rimosso, scaricalo di nuovo.",
         "paragraph2": "Usa «Archiviazione locale» per liberare spazio. Cancellando i dati del sito dal browser potresti perdere le bozze non sincronizzate e le annotazioni di prova."
       }
     },
     "files": {
-      "title": "Carica, sostituisci ed esporta spartiti",
+      "title": "Spartiti e allegati",
       "intro": "Lo spartito nel drive, le sue versioni PDF e i file esportati si gestiscono separatamente.",
       "upload": {
         "title": "Carica e sostituisci PDF",
@@ -425,7 +444,7 @@
       },
       "export": {
         "title": "Esporta un PDF con le annotazioni",
-        "paragraph1": "Dall’elenco degli spartiti o dal lettore, apri l’esportazione e scegli i livelli da includere. Il PDF esportato unisce lo spartito originale con le annotazioni che puoi vedere. Le preferenze di visualizzazione e le copie offline si gestiscono separatamente.",
+        "paragraph1": "Di più → Condividi PDF · Dall’elenco degli spartiti o dal lettore, apri l’esportazione e scegli i livelli da includere. Il PDF esportato unisce lo spartito originale con le annotazioni che puoi vedere. Le preferenze di visualizzazione e le copie offline si gestiscono separatamente.",
         "paragraph2": "Il file esportato è una copia di quel momento. Controlla che le annotazioni personali incluse siano adatte alla condivisione prima di inviarlo. Per includere modifiche successive, esporta di nuovo."
       },
       "trash": {
@@ -435,7 +454,7 @@
       }
     },
     "members": {
-      "title": "Crea un drive, invita e gestisci i membri",
+      "title": "Crea un drive e invita",
       "intro": "Ogni membro riceve i permessi necessari per le sue attività. Il proprietario gestisce la proprietà e l’assegnazione dei permessi.",
       "create": {
         "title": "Crea e invita",
@@ -444,7 +463,7 @@
       },
       "permissions": {
         "title": "Trova chi può intervenire",
-        "paragraph1": "Seleziona l’ingranaggio in alto nel drive. In «Impostazioni del drive → Membri e permessi», consulta le autorizzazioni per membro o per tipo. Chi ha il permesso di eseguire un’azione può eseguirla; chi può assegnarlo può modificarlo per i membri ordinari.",
+        "paragraph1": "Home → Seleziona l’ingranaggio in alto nel drive. In «Impostazioni del drive → Membri e permessi», consulta le autorizzazioni per membro o per tipo. Chi ha il permesso di eseguire un’azione può eseguirla; chi può assegnarlo può modificarlo per i membri ordinari.",
         "paragraph2": "Il caricamento, la modifica e l’eliminazione dei file, la gestione dei membri e la modifica dei livelli condivisi hanno permessi distinti. Il proprietario può delegare la gestione dei permessi ai membri che sceglie, entro l’ambito assegnato. I livelli personali restano privati anche rispetto al proprietario, finché il membro non li condivide."
       },
       "retention": {
@@ -454,11 +473,12 @@
       }
     },
     "account": {
-      "title": "Esci, cambia dispositivo o elimina l’account",
+      "title": "Cambia dispositivo e recupera l’account",
       "intro": "Tornare all’elenco, lasciare un drive e uscire dall’account producono effetti differenti.",
       "sync": {
         "title": "Verifica la sincronizzazione prima di cambiare dispositivo",
-        "paragraph1": "Controlla lo stato delle annotazioni sul primo dispositivo, poi accedi con lo stesso account sul nuovo. Le bozze in attesa restano sul dispositivo di origine. Prepara di nuovo le copie offline sul nuovo dispositivo."
+        "paragraph1": "Controlla lo stato delle annotazioni sul primo dispositivo, poi accedi con lo stesso account sul nuovo. Le bozze in attesa restano sul dispositivo di origine. Prepara di nuovo le copie offline sul nuovo dispositivo.",
+        "paragraph2": "Password dimenticata? Seleziona il ripristino all’accesso via email e digita il codice ricevuto."
       },
       "leave": {
         "title": "Scegli come uscire",
@@ -472,7 +492,7 @@
       }
     },
     "questions": {
-      "title": "Risolvi un problema",
+      "title": "Risolvi problemi",
       "intro": "Controlla il drive, l’account e la connessione, quindi segui le indicazioni per il tuo caso.",
       "finding": {
         "title": "Spartito mancante o modifica non disponibile",
@@ -490,13 +510,77 @@
         "paragraph2": "Se il problema persiste, usa «Segnala un problema» qui sotto per inviare agli amministratori del servizio una descrizione e i dati diagnostici. Descrivi come riprodurlo e cosa succede. Mantieni riservati password, codici di verifica, codici di invito e spartiti privati."
       }
     },
-    "updated": "Ultimo aggiornamento: <date>2026-10-21</date>",
     "contentsLabel": "Indice della guida",
     "lead": "Prepara spartiti e annotazioni per la prossima prova. Se è la prima volta, segui il primo capitolo. Per trovare risposte a domande specifiche, usa l’indice.",
     "contents": "Indice",
     "back": "Torna all’indice",
     "feedbackHint": "Puoi inviare una descrizione del problema e i dati diagnostici agli amministratori di Same Page per aiutarli a individuare la causa.",
-    "sendFeedback": "Segnala un problema"
+    "sendFeedback": "Segnala un problema",
+    "search": "Cerca nella guida…",
+    "empty": "Nessun risultato. Prova una parola più breve o cancella la ricerca per vedere l’indice.",
+    "toolbar": "Tocca il centro della pagina. In alto a destra trovi, da sinistra, modifica, livelli e altre opzioni.",
+    "layerImage": "Il livello personale è visibile e la condivisione disattivata.",
+    "materials": {
+      "title": "Materiali e riferimenti",
+      "intro": "I membri connessi possono riunire avviso, link alla sala e spartiti in una cartella.",
+      "reference": {
+        "title": "Prepara la scaletta",
+        "step1": "Se puoi caricare file, apri “File → Materiali”.",
+        "step2": "Seleziona “Aggiungi materiale → Nuova cartella”.",
+        "step3": "Inserisci il nome del concerto.",
+        "step4": "Seleziona “Salva”.",
+        "step5": "Apri la nuova cartella.",
+        "step6": "Seleziona “Aggiungi materiale → Aggiungi riferimento alla partitura”.",
+        "step7": "Spunta gli spartiti del concerto.",
+        "step8": "Conferma la selezione."
+      },
+      "merge": {
+        "title": "Esporta la scaletta",
+        "step1": "Apri la cartella con gli spartiti.",
+        "step2": "Seleziona “Azioni della cartella → Unisci ed esporta PDF”.",
+        "step3": "Verifica l’ordine degli spartiti.",
+        "step4": "Scegli i livelli da includere.",
+        "step5": "Seleziona “Genera PDF”.",
+        "step6": "Prima della condivisione verifica le annotazioni personali nel PDF."
+      },
+      "use": {
+        "title": "Apri un riferimento",
+        "paragraph1": "Seleziona il riferimento per aprire lo spartito. Se rimuovi il riferimento, lo spartito resta in biblioteca. Puoi aggiungere avvisi e link alla cartella."
+      }
+    },
+    "tools": {
+      "title": "Canto, ritmo e strumenti",
+      "intro": "Accedi e apri gli strumenti del drive che ha pubblicato l’esercizio.",
+      "exercise": {
+        "title": "Fai un esercizio",
+        "paragraph1": "Strumenti → Esercizio di canto a prima vista · Scegli brano, esercizio e voce. Indossa le cuffie, consenti il microfono e canta dopo il conteggio.",
+        "paragraph2": "Strumenti → Esercizio ritmico · Per il ritmo tocca lo schermo a tempo. Controlla il punteggio prima di rivedere la prova.",
+        "paragraph3": "Condividi esercizio · Apri l’esercizio pubblicato e condividilo. I membri possono incollare il link nell’app. Strumenti → Incolla link → Apri esercizio"
+      },
+      "publish": {
+        "title": "Pubblica e condividi un esercizio",
+        "step1": "Seleziona “Nuovo esercizio”.",
+        "step2": "Scegli uno spartito MusicXML.",
+        "step3": "Imposta la prima e l’ultima battuta.",
+        "step4": "Seleziona “Avanti”.",
+        "step5": "Verifica i nomi del brano e dell’esercizio.",
+        "step6": "Seleziona “Avanti”.",
+        "step7": "Scegli le voci.",
+        "step8": "Seleziona “Pubblica nel drive”.",
+        "step9": "Apri l’esercizio pubblicato.",
+        "step10": "Seleziona “Condividi esercizio”. Il link è per i membri del drive."
+      },
+      "music": {
+        "title": "Strumenti musicali",
+        "paragraph1": "Suona la nota iniziale sul piano. Consenti l’uso del microfono e tieni una nota per vedere la curva dell’intonazione.",
+        "paragraph2": "Avvia il metronomo a tempo lento. Cerca le abbreviazioni nel glossario musicale."
+      },
+      "results": {
+        "title": "Punteggi migliori",
+        "paragraph1": "Controlla il punteggio prima di confermare. I risultati in sospeso vengono inviati alla riconnessione.",
+        "paragraph2": "Nella classifica apri il menu accanto al tuo punteggio, scegli di ritirarlo e conferma."
+      }
+    }
   },
   "privacy": {
     "updated": "Ultimo aggiornamento: 2026-12-23",

@@ -53,7 +53,12 @@ test(`webkit: drive switch, independent views, settings hierarchy and compact so
   await expect(page.getByRole("button", { name: "按名称排序，降序" })).toBeFocused();
   await expect(page.locator(".file-row__name").last()).toHaveText(first);
   await page.getByRole("searchbox").fill("秋日");
-  await page.evaluate(() => scrollTo(0, 350));
+  // Search resets the list on the next frame. Scroll after that reset and
+  // let the browser dispatch the scroll event before leaving the library.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
+    scrollTo(0, 350);
+    requestAnimationFrame(resolve);
+  })));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(350);
   await tab(page, "首页").click();
   const picker = page.getByRole("dialog", { name: "切换云盘", exact: true });
