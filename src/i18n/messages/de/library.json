@@ -707,7 +707,8 @@
       "folder": "Neuer Ordner",
       "text": "Neuer Text",
       "link": "Link hinzufügen",
-      "score": "Notenverweis hinzufügen"
+      "score": "Notenverweis hinzufügen",
+      "setlist": "Neue Setlist"
     },
     "kind": {
       "file": "Datei",
@@ -749,8 +750,9 @@
     "noMatch": "Keine passenden Materialien.",
     "scoreMissing": "Originalnoten nicht verfügbar",
     "order": "Reihenfolge ändern",
-    "moveUp": "{name} nach oben verschieben",
-    "moveDown": "{name} nach unten verschieben",
+    "dragOrder": "{name} ziehen oder mit Pfeiltasten verschieben, {position} von {count}",
+    "discardOrder": "Entwurf der Reihenfolge verwerfen?",
+    "orderConflict": "Die Setlist wurde geändert. Die Reihenfolge wurde nicht gespeichert. Bitte neu laden.",
     "folderActions": "Ordneraktionen",
     "actions": "Aktionen für {name}",
     "edit": "Bearbeiten",
@@ -767,6 +769,25 @@
     "progress": "PDF-Zusammenführung: {done} von {count} verarbeitet…",
     "exportFileMissing": "Diese Version von „{name}“ fehlt auf diesem Gerät. Stelle eine Internetverbindung her und versuche es erneut.",
     "exportFileFailed": "„{name}“ konnte nicht exportiert werden. Prüfe, ob es sich öffnen lässt, und versuche es erneut.",
-    "exportFailed": "Zusammenführen fehlgeschlagen. Prüfe Ordnerinhalt und Notizebenen und versuche es erneut."
+    "exportFailed": "Zusammenführen fehlgeschlagen. Prüfe Ordnerinhalt und Notizebenen und versuche es erneut.",
+    "moveUp": "{name} nach oben verschieben",
+    "moveDown": "{name} nach unten verschieben",
+    "setlist": "Setlist",
+    "setlistCount": "Setlist · {count}",
+    "setlistHint": "Noten für Probe oder Auftritt anordnen",
+    "folderHint": "Dateien, Texte, Links und Noten ordnen",
+    "addMusic": "Noten hinzufügen",
+    "arrange": "Umordnen",
+    "repeat": "Erneut hinzufügen",
+    "removeMusic": "Aus Setlist entfernen",
+    "tapTarget": "Nr. {position} ausgewählt. Zum Verschieben auf den Zielgriff tippen.",
+    "appendHint": "Die Auswahl wird der Reihe nach angehängt.",
+    "exportAll": "Alle in Reihenfolge exportieren ({count})",
+    "deleteSetlist": "„{name}“ und alle Verweise ({count}) löschen? Originale, Notizen und Anhänge bleiben erhalten.",
+    "saveAll": "Alle Noten offline speichern",
+    "offlineHint": "Originale: {count}. Wiederholungen teilen eine Kopie. Anhänge und Wiedergabe separat vorbereiten.",
+    "offlineReady": "Offline verfügbar: {ready} / {count}",
+    "catalogChanged": "Lokale Reihenfolge nicht bestätigt. Setlist erneut öffnen und noch einmal versuchen.",
+    "emptySetlist": "Diese Setlist ist leer."
   }
 }

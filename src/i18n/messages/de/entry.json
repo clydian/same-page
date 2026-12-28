@@ -526,17 +526,17 @@
       "reference": {
         "title": "Konzertprogramm erstellen",
         "step1": "Öffne mit Uploadrecht “Dateien → Materialien”.",
-        "step2": "Wähle “Material hinzufügen → Neuer Ordner”.",
+        "step2": "Material hinzufügen → Neue Setlist",
         "step3": "Gib den Konzertnamen ein.",
         "step4": "Wähle “Speichern”.",
-        "step5": "Öffne den neuen Ordner.",
-        "step6": "Wähle “Material hinzufügen → Notenverweis hinzufügen”.",
-        "step7": "Markiere die gewünschten Partituren.",
-        "step8": "Bestätige die Auswahl."
+        "step5": "Noten hinzufügen",
+        "step6": "Noten in Konzertreihenfolge auswählen und hinzufügen. Für eine Zugabe „Erneut hinzufügen“ wählen.",
+        "step7": "Mit Bearbeitungsrecht „Umordnen“ wählen. Einen Griff ziehen oder zwei Griffe antippen und bestätigen.",
+        "step8": "Vor dem Konzert im Menü alle Noten offline speichern. Anhänge und Wiedergabe separat vorbereiten."
       },
       "merge": {
         "title": "Programm als PDF exportieren",
-        "step1": "Öffne den Ordner mit den Partituren.",
+        "step1": "Eine Setlist oder einen Ordner mit PDFs oder Notenverweisen öffnen.",
         "step2": "Wähle “Ordneraktionen → PDF zusammenführen und exportieren”.",
         "step3": "Prüfe die Reihenfolge.",
         "step4": "Wähle die Notizebenen aus.",

@@ -526,17 +526,17 @@
       "reference": {
         "title": "Créer un programme",
         "step1": "Si vous pouvez importer des fichiers, ouvrez “Fichiers → Ressources”.",
-        "step2": "Sélectionnez “Ajouter une ressource → Nouveau dossier”.",
+        "step2": "Ajouter une ressource → Nouvelle setlist",
         "step3": "Saisissez le nom du concert.",
         "step4": "Sélectionnez “Enregistrer”.",
-        "step5": "Ouvrez le dossier.",
-        "step6": "Sélectionnez “Ajouter une ressource → Ajouter une référence à une partition”.",
-        "step7": "Cochez les partitions du concert.",
-        "step8": "Confirmez l’ajout."
+        "step5": "Ajouter des partitions",
+        "step6": "Ajoutez les partitions dans l’ordre du concert. Pour un rappel, choisissez Ajouter à nouveau.",
+        "step7": "Avec le droit de modification, choisissez Réordonner. Faites glisser une poignée ou touchez deux poignées, puis validez.",
+        "step8": "Avant le concert, enregistrez toutes les partitions hors ligne via le menu. Préparez séparément les pièces jointes et la lecture."
       },
       "merge": {
         "title": "Exporter le programme",
-        "step1": "Ouvrez le dossier des partitions.",
+        "step1": "Ouvrez une setlist ou un dossier contenant des PDF ou des références de partitions.",
         "step2": "Sélectionnez “Actions du dossier → Fusionner et exporter le PDF”.",
         "step3": "Vérifiez l’ordre des partitions.",
         "step4": "Choisissez les calques à inclure.",

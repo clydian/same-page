@@ -526,17 +526,17 @@
       "reference": {
         "title": "Crear un programa",
         "step1": "Si tienes permiso para subir archivos, abre “Archivos → Materiales”.",
-        "step2": "Selecciona “Agregar material → Nueva carpeta”.",
+        "step2": "Agregar material → Nueva lista de repertorio",
         "step3": "Escribe el nombre del concierto.",
         "step4": "Selecciona “Guardar”.",
-        "step5": "Abre la carpeta nueva.",
-        "step6": "Selecciona “Agregar material → Agregar referencia a partitura”.",
-        "step7": "Marca las partituras del concierto.",
-        "step8": "Confirma la selección."
+        "step5": "Agregar partituras",
+        "step6": "Agrega las partituras en orden de concierto. Para repetir una pieza, elige Agregar de nuevo.",
+        "step7": "Si puedes editar, elige Reordenar. Arrastra un control o toca dos y confirma.",
+        "step8": "Antes del concierto, guarda todas las partituras sin conexión desde el menú. Prepara los adjuntos y la reproducción por separado."
       },
       "merge": {
         "title": "Exportar el programa",
-        "step1": "Abre la carpeta de partituras.",
+        "step1": "Abre un repertorio o una carpeta con archivos PDF o referencias a partituras.",
         "step2": "Selecciona “Acciones de carpeta → Combinar y exportar PDF”.",
         "step3": "Verifica el orden de las partituras.",
         "step4": "Elige las capas que quieres incluir.",

@@ -526,17 +526,17 @@
       "reference": {
         "title": "Make a concert set list",
         "step1": "If you have upload permission, open Files → Materials.",
-        "step2": "Select Add material → New folder.",
+        "step2": "Add material → New setlist",
         "step3": "Enter the concert name.",
         "step4": "Select Save.",
-        "step5": "Open the new folder.",
-        "step6": "Select Add material → Add score reference.",
-        "step7": "Select the scores for the concert. You can search by file name.",
-        "step8": "Select the Add button. The number shows how many scores you selected."
+        "step5": "Add scores",
+        "step6": "Select scores in concert order and tap Add. For an encore, choose Add again from the score menu.",
+        "step7": "With edit permission, tap Reorder. Drag a handle or tap two handles, then tap Done.",
+        "step8": "Before the concert, choose Save all scores offline in the menu. Prepare attachments and playback separately."
       },
       "merge": {
         "title": "Make one PDF for the concert",
-        "step1": "Open the folder that contains PDFs or score references.",
+        "step1": "Open a setlist or a folder containing PDFs or score references.",
         "step2": "Select Folder actions → Merge and export PDF.",
         "step3": "Check the order of the scores.",
         "step4": "Choose the layers to include. To change the selection for one score, use Per-score settings.",

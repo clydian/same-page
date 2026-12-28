@@ -526,17 +526,17 @@
       "reference": {
         "title": "Prepara la scaletta",
         "step1": "Se puoi caricare file, apri “File → Materiali”.",
-        "step2": "Seleziona “Aggiungi materiale → Nuova cartella”.",
+        "step2": "Aggiungi materiale → Nuova scaletta",
         "step3": "Inserisci il nome del concerto.",
         "step4": "Seleziona “Salva”.",
-        "step5": "Apri la nuova cartella.",
-        "step6": "Seleziona “Aggiungi materiale → Aggiungi riferimento alla partitura”.",
-        "step7": "Spunta gli spartiti del concerto.",
-        "step8": "Conferma la selezione."
+        "step5": "Aggiungi spartiti",
+        "step6": "Aggiungi gli spartiti in ordine di esecuzione. Per un bis scegli Aggiungi di nuovo.",
+        "step7": "Se puoi modificare, scegli Riordina. Trascina una maniglia o toccane due, poi conferma.",
+        "step8": "Prima del concerto salva tutti gli spartiti offline dal menu. Prepara allegati e riproduzione separatamente."
       },
       "merge": {
         "title": "Esporta la scaletta",
-        "step1": "Apri la cartella con gli spartiti.",
+        "step1": "Apri una scaletta o una cartella con PDF o riferimenti agli spartiti.",
         "step2": "Seleziona “Azioni della cartella → Unisci ed esporta PDF”.",
         "step3": "Verifica l’ordine degli spartiti.",
         "step4": "Scegli i livelli da includere.",

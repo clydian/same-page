@@ -18,7 +18,12 @@ export const materialsRoutes = new Hono<AppEnvironment>();
 const root = "/choirs/:choirId/materials";
 // Writes use operationPredicate, which already checks for an active membership.
 const activeMember = "EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND status = 'active')";
-const entryColumns = "id, parent_id AS parentId, kind, name, score_id AS scoreId, body_text AS text, url, size_bytes AS sizeBytes, updated_at AS updatedAt";
+const entryColumns = "id, parent_id AS parentId, is_setlist AS isSetlist, kind, name, score_id AS scoreId, body_text AS text, url, size_bytes AS sizeBytes, updated_at AS updatedAt";
+
+// D1 returns integer flags. Leave ordinary entries and old breadcrumbs unchanged.
+function materialRow({ isSetlist, ...row }: Record<string, unknown>) {
+  return isSetlist === 1 ? { ...row, isSetlist: true } : row;
+}
 
 async function member(context: Context<AppEnvironment>, choirId: string, operation?: Operation) {
   const principal = await resolveContextPrincipal(context);
@@ -31,10 +36,10 @@ async function member(context: Context<AppEnvironment>, choirId: string, operati
 
 const sameReference = `SELECT id FROM drive_materials
   WHERE choir_id = ?1 AND parent_id IS ?3 AND score_id = ?6 AND kind = 'score' AND ready = 1`;
-const insert = (skipExisting = false) => `INSERT INTO drive_materials (choir_id, id, parent_id, kind, name, position, score_id, body_text, url, object_key, size_bytes, ready, updated_at)
+const insert = (skipExisting = false) => `INSERT INTO drive_materials (choir_id, id, parent_id, kind, name, position, score_id, body_text, url, object_key, size_bytes, ready, updated_at, is_setlist)
   SELECT ?1, ?2, ?3, ?4, source.name,
     COALESCE((SELECT MAX(position) + 1 FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3), 0),
-    ?6, ?7, ?8, ?9, ?10, ?11, ?12
+    ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
   FROM (
     SELECT ?5 AS name WHERE ?6 IS NULL
     UNION ALL
@@ -42,7 +47,7 @@ const insert = (skipExisting = false) => `INSERT INTO drive_materials (choir_id,
     WHERE ?6 IS NOT NULL AND s.choir_id = ?1 AND s.id = ?6 AND s.file_name <> ''
       AND s.trashed_at IS NULL AND s.purged_at IS NULL AND v.state = 'ready'
   ) AS source
-  WHERE (?3 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?3 AND kind = 'folder' AND ready = 1))
+  WHERE (?3 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?3 AND kind = 'folder' AND ready = 1 AND (is_setlist = 0 OR ?4 = 'score')))
     AND (SELECT COUNT(*) FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3) < ${MAX_MATERIAL_ITEMS}
     ${skipExisting ? `AND NOT EXISTS (${sameReference})` : ""}
     AND ${operationPredicate("uploadFiles")}
@@ -66,18 +71,18 @@ materialsRoutes.get(root, async context => {
   const db = context.env.DB;
   const items = db.prepare(`SELECT ${entryColumns} FROM drive_materials WHERE choir_id = ? AND parent_id IS ? AND ready = 1 AND ${activeMember}
     ORDER BY position, id`).bind(choirId, parentId, reader.id);
-  if (parentId === null) return context.json({ ancestors: [], items: (await items.all()).results });
+  if (parentId === null) return context.json({ ancestors: [], items: (await items.all()).results.map(materialRow) });
 
-  const [directory, entries] = await db.batch([
-    db.prepare(`WITH RECURSIVE ancestors(id, name, parent_id, depth) AS (
-      SELECT id, name, parent_id, 0 FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder' AND ${activeMember}
-      UNION ALL SELECT m.id, m.name, m.parent_id, a.depth + 1 FROM drive_materials m
+  const [directory, entries] = await db.batch<Record<string, unknown>>([
+    db.prepare(`WITH RECURSIVE ancestors(id, name, parent_id, depth, is_setlist) AS (
+      SELECT id, name, parent_id, 0, is_setlist FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder' AND ${activeMember}
+      UNION ALL SELECT m.id, m.name, m.parent_id, a.depth + 1, m.is_setlist FROM drive_materials m
         JOIN ancestors a ON m.id = a.parent_id WHERE m.choir_id = ?1
-    ) SELECT id, name FROM ancestors ORDER BY depth DESC`).bind(choirId, parentId, reader.id),
+    ) SELECT id, name, is_setlist AS isSetlist FROM ancestors ORDER BY depth DESC`).bind(choirId, parentId, reader.id),
     items,
   ]);
   if (directory.results.length === 0) return context.json({ error: "not_found" }, 404);
-  return context.json({ ancestors: directory.results, items: entries.results });
+  return context.json({ ancestors: directory.results.map(materialRow), items: entries.results.map(materialRow) });
 });
 
 materialsRoutes.post(root, async context => {
@@ -94,8 +99,8 @@ materialsRoutes.post(root, async context => {
   const skipExisting = scoreId !== null && context.req.query("skipExisting") === "1";
   const inserted = await context.env.DB.prepare(`${insert(skipExisting)} RETURNING ${entryColumns}`).bind(choirId, value.id, value.parentId, value.kind, name,
     scoreId, value.kind === "text" ? value.text : null, value.kind === "link" ? value.url : null, null, 0, 1, Date.now(),
-    writer.id).first<MaterialEntry>();
-  if (inserted) return context.json({ id: value.id, entry: context.req.query("receipt") === "entry" ? inserted : undefined }, 201);
+    Number(value.kind === "folder" && !!value.isSetlist), writer.id).first<Record<string, unknown>>();
+  if (inserted) return context.json({ id: value.id, entry: context.req.query("receipt") === "entry" ? materialRow(inserted) : undefined }, 201);
   // Missing scores take precedence over replays, even when the material ID already exists.
   const existing = await context.env.DB.prepare(`SELECT (
     SELECT id FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3 AND kind = ?4
@@ -120,7 +125,7 @@ materialsRoutes.post(`${root}/scores`, async context => {
   const db = context.env.DB;
   // Append in selection order. Pending uploads also reserve space in the folder.
   // Read back in the same transaction, including references from a lost response.
-  const [, confirmed] = await db.batch([
+  const [, confirmed] = await db.batch<Record<string, unknown>>([
     db.prepare(`WITH siblings AS MATERIALIZED (
       SELECT position, score_id FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?2
     )
@@ -140,7 +145,7 @@ materialsRoutes.post(`${root}/scores`, async context => {
         AND score_id IN (SELECT value FROM json_each(?)) AND ${operationPredicate("uploadFiles")}
       ORDER BY position, id`).bind(choirId, parentId, JSON.stringify(references.map(row => row.scoreId)), writer.id),
   ]);
-  return context.json({ entries: confirmed.results });
+  return context.json({ entries: confirmed.results.map(materialRow) });
 });
 
 materialsRoutes.put(`${root}/file/:id`, async context => {
@@ -158,7 +163,7 @@ materialsRoutes.put(`${root}/file/:id`, async context => {
   const { DB: db, SCORES_BUCKET: bucket } = context.env;
   const key = `choirs/${choirId}/materials/${id}/${crypto.randomUUID()}`;
   const reserved = await db.prepare(reserveFile).bind(choirId, id, parentId, "file", name, null, null, null, key, size, 0, Date.now(),
-    writer.id).first<{ id: string; platformBytes: number }>();
+    0, writer.id).first<{ id: string; platformBytes: number }>();
   if (!reserved) {
     const existing = await db.prepare(`SELECT ready FROM drive_materials WHERE choir_id = ? AND id = ? AND parent_id IS ?
       AND kind = 'file' AND name = ? AND size_bytes = ? AND ${activeMember}`).bind(choirId, id, parentId, name, size, writer.id).first<number>("ready");
@@ -172,9 +177,9 @@ materialsRoutes.put(`${root}/file/:id`, async context => {
         WHERE sibling.choir_id = drive_materials.choir_id AND sibling.parent_id IS drive_materials.parent_id AND sibling.ready = 1), 0)
       WHERE choir_id = ? AND id = ?
       AND object_key = ? AND ready = 0 AND ${operationPredicate("uploadFiles")} RETURNING ${entryColumns}`)
-      .bind(Date.now(), choirId, id, key, writer.id).first<MaterialEntry>();
+      .bind(Date.now(), choirId, id, key, writer.id).first<Record<string, unknown>>();
     if (!published) throw new AuthorizationError();
-    return context.json({ id, entry: context.req.query("receipt") === "entry" ? published : undefined }, 201);
+    return context.json({ id, entry: context.req.query("receipt") === "entry" ? materialRow(published) : undefined }, 201);
   } catch (error) {
     await discardUnpublishedObject(db, key, reserved.platformBytes,
       db.prepare("DELETE FROM drive_materials WHERE choir_id = ? AND id = ? AND object_key = ? AND ready = 0").bind(choirId, id, key),
@@ -236,14 +241,30 @@ materialsRoutes.patch(`${root}/:id`, async context => {
     WHERE choir_id = ?6 AND id = ?7 AND ready = 1 AND kind <> 'score'
       AND (updated_at = ?5 OR (?5 IS NULL AND edit_version_required = 0))
       AND (?2 IS NULL OR kind = 'text') AND (?3 IS NULL OR kind = 'link') AND ${operationPredicate("modifyFiles")} RETURNING ${entryColumns}`)
-    .bind(name, text ?? null, url ?? null, Date.now(), expectedUpdatedAt ?? null, choirId, context.req.param("id"), writer.id).first<MaterialEntry>();
+    .bind(name, text ?? null, url ?? null, Date.now(), expectedUpdatedAt ?? null, choirId, context.req.param("id"), writer.id).first<Record<string, unknown>>();
   if (!changed) return context.json({ error: "material_conflict" }, 409);
-  return context.req.query("receipt") === "entry" ? context.json({ entry: changed }) : context.body(null, 204);
+  return context.req.query("receipt") === "entry" ? context.json({ entry: materialRow(changed) }) : context.body(null, 204);
 });
 
 materialsRoutes.delete(`${root}/:id`, async context => {
   const choirId = context.req.param("choirId");
   const writer = await member(context, choirId, "trashFiles");
+  if (context.req.query("setlist") === "1") {
+    const baseline = z.object({ previous: z.array(z.uuid()).max(MAX_MATERIAL_ITEMS), updatedAt: z.number().int() })
+      .safeParse(await context.req.json().catch(() => null));
+    if (!baseline.success) return context.json({ error: "invalid_material" }, 400);
+    // Freeze both membership and permission before deleting any row. A stale
+    // confirmation cannot remove a newly added reference or a regular folder.
+    const removed = await context.env.DB.prepare(`WITH target AS MATERIALIZED (
+      SELECT id FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND is_setlist = 1 AND updated_at = ?3
+        AND (SELECT json_group_array(id) FROM (SELECT id FROM drive_materials
+          WHERE choir_id = ?1 AND parent_id = ?2 ORDER BY position, id)) = ?4
+        AND ${operationPredicate("trashFiles")}
+    ) DELETE FROM drive_materials WHERE choir_id = ?1 AND
+      (id IN target OR (parent_id IN target AND kind = 'score'))`)
+      .bind(choirId, context.req.param("id"), baseline.data.updatedAt, JSON.stringify(baseline.data.previous), writer.id).run();
+    return removed.meta.changes ? context.body(null, 204) : context.json({ error: "material_conflict" }, 409);
+  }
   const removed = await context.env.DB.prepare(`DELETE FROM drive_materials WHERE choir_id = ? AND id = ? AND ready = 1
     AND NOT EXISTS (SELECT 1 FROM drive_materials child WHERE child.choir_id = drive_materials.choir_id AND child.parent_id = drive_materials.id)
     AND ${operationPredicate("trashFiles")} RETURNING id`)

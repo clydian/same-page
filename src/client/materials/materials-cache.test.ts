@@ -6,7 +6,7 @@ import {
 } from "../platform/material-files";
 import { activateAuthenticatedLocalOwner } from "../platform/local-workspace";
 import { storeOfflineSession } from "../auth/offline-session";
-import { applyMaterialReceipt, captureFolderExportAccess, captureMaterialPdf, captureMaterialReceipt, readMaterialDirectory, readMaterialPreview } from "./materials-cache";
+import { applyMaterialReceipt, captureFolderExportAccess, captureMaterialPdf, captureMaterialReceipt, captureOrderReceipt, readMaterialDirectory, readMaterialPreview } from "./materials-cache";
 
 beforeEach(async () => { await localDatabase.open(); });
 afterEach(() => vi.unstubAllGlobals());
@@ -203,4 +203,21 @@ it("never substitutes a same-sized material from a different revision", async ()
   const read = await captureMaterialPdf("reader", "drive", file, true, new AbortController().signal);
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("B", { headers: { "X-Same-Page-Material-Revision": "2" } })));
   await expect(read()).rejects.toThrow("material_revision_unavailable");
+});
+
+it("applies order receipts only to matching cached IDs and preserves refreshed metadata", async () => {
+  const owner = await activateAuthenticatedLocalOwner("editor");
+  const folder = material("Set", "folder");
+  const a = material("A", "file", folder.id), b = material("B", "file", folder.id);
+  const key = materialDirectoryKey(owner, "drive", folder.id);
+  const save = await captureOrderReceipt("editor", "drive", folder.id, new AbortController().signal);
+  const cached = async () => JSON.parse((await localDatabase.system.get(key))!.value).items;
+  const renamed = { ...a, name: "New", updatedAt: 2 };
+  await localDatabase.system.put({ key, value: JSON.stringify({ ancestors: [folder], items: [renamed, b] }) });
+  await save([a.id, b.id], [b.id, a.id]);
+  expect(await cached()).toEqual([b, renamed]);
+  const changed = [b, material("C", "file", folder.id), renamed];
+  await localDatabase.system.put({ key, value: JSON.stringify({ ancestors: [folder], items: changed }) });
+  await save([b.id, a.id], [a.id, b.id]);
+  expect(await cached()).toEqual(changed);
 });

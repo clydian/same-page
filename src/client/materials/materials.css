@@ -286,3 +286,69 @@
 .material-score-list label:has(:checked:enabled) { background: var(--brand-soft); }
 .material-score-list label:has(:disabled) { color: var(--muted); cursor: default; }
 .material-score-list input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--brand); }
+
+.material-order-header {
+  position: sticky;
+  top: var(--safe-top);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem .75rem;
+  background: var(--canvas);
+  padding: .5rem 0 .5rem .5rem;
+}
+.material-order-header [role="alert"] { flex-basis: 100%; margin: 0; }
+.material-order-header h1 {
+  flex: 1 1 0;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.material-order-header h1 span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  font-weight: 650;
+}
+.material-order-header button { flex: none; font-size: 1rem; }
+.file-library .material-order-row { min-height: 3.5rem; gap: .75rem; padding-block: .35rem; }
+.material-order-row:has(.material-grip[aria-pressed="true"]) { background: var(--brand-soft); }
+.material-grip[aria-pressed="true"] { color: var(--brand); }
+.material-grip:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.material-grip {
+  touch-action: none;
+  cursor: grab;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  scroll-margin-block: 6rem;
+}
+.material-row[data-dragging] {
+  position: relative;
+  z-index: 1;
+  background: var(--brand-soft);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 15%);
+}
+.material-row[data-dragging] .material-grip { cursor: grabbing; color: var(--brand); }
+@media (prefers-reduced-motion: no-preference) {
+  .material-list:has([data-dragging]) .material-order-row:not([data-dragging]) { transition: transform 140ms ease-out; }
+}
+
+.material-create-option small { display: block; color: var(--muted); font-weight: 400; }
+.setlist-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding-inline-start: .5rem;
+}
+.setlist-tools small { color: var(--muted); margin-inline-end: auto; }
+.setlist-tools button { display: inline-flex; align-items: center; gap: .25rem; }
+.setlist-number { flex: none; min-width: 1.75rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.material-order-header small { flex-basis: 100%; color: var(--muted); }

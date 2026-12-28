@@ -12,6 +12,7 @@ export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; e
 
 type Props = {
   kind: MaterialKind;
+  setlist?: boolean;
   edit?: MaterialEntry;
   folderId?: string;
   busy: boolean;
@@ -22,7 +23,7 @@ type Props = {
   onSave(write: MaterialWrite): Promise<void>;
 };
 
-export function MaterialEditor({ kind, edit, folderId, busy, writable, error, onSave, onClose, onReload }: Props) {
+export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, error, onSave, onClose, onReload }: Props) {
   const t = useMessages("library");
   const [id, setId] = useState(() => crypto.randomUUID());
   // A refreshed directory must not rebase the draft behind the user's back.
@@ -51,7 +52,7 @@ export function MaterialEditor({ kind, edit, folderId, busy, writable, error, on
     event.preventDefault();
     if (!writable || busy || onReload) return;
     setInvalid(false);
-    const values = { id, parentId: folderId ?? null, kind, name, text, url };
+    const values = { id, parentId: folderId ?? null, kind, name, text, url, isSetlist: setlist };
     if (edit) {
       const data = materialUpdateSchema.safeParse({
         name, text: kind === "text" ? text : undefined, url: kind === "link" ? url : undefined, expectedUpdatedAt: baseline,
@@ -76,7 +77,7 @@ export function MaterialEditor({ kind, edit, folderId, busy, writable, error, on
 
   const invalidFile = kind === "file" && (!file || file.size < 1 || file.size > MAX_MATERIAL_FILE_BYTES);
   const message = reloadFailed ? t("materials.reloadFailed") : invalid ? t(invalidFile ? "materials.fileLimit" : "materials.invalid") : error;
-  return <LibraryTaskDialog title={t(edit ? kind === "text" || kind === "link" ? "materials.edit" : "rename" : `materials.add.${kind}`)} busy={busy} onClose={onClose}>
+  return <LibraryTaskDialog title={t(edit ? kind === "text" || kind === "link" ? "materials.edit" : "rename" : setlist ? "materials.add.setlist" : `materials.add.${kind}`)} busy={busy} onClose={onClose}>
     <form className="material-form" onSubmit={event => void save(event)}>
       {kind === "file" && !edit ? <label>{t("materials.chooseFile")}<input type="file" required disabled={busy} onChange={event => {
         setFile(event.target.files?.[0]);
@@ -106,7 +107,7 @@ export function MaterialEditor({ kind, edit, folderId, busy, writable, error, on
   </LibraryTaskDialog>;
 }
 
-export function MaterialScorePicker({ scores, items, folderId, busy, writable, error, onSave, onClose }:
+export function MaterialScorePicker({ setlist, scores, items, folderId, busy, writable, error, onSave, onClose }:
   Omit<Props, "kind" | "edit" | "onReload"> & { scores: ScoreSummary[]; items: MaterialEntry[] }) {
   const t = useMessages("library");
   const [search, setSearch] = useState("");
@@ -140,7 +141,7 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
     });
   }
 
-  return <LibraryTaskDialog size="tall" title={t("materials.add.score")} busy={busy} onClose={onClose}>
+  return <LibraryTaskDialog size="tall" title={t(setlist ? "materials.addMusic" : "materials.add.score")} busy={busy} onClose={onClose}>
     <div className="material-form material-score-picker">
       <div className="drive-sections" role="group" aria-label={t("materials.selectScore")}>
         <button type="button" ref={allButton} aria-pressed={!reviewing} disabled={busy}
@@ -168,12 +169,13 @@ export function MaterialScorePicker({ scores, items, folderId, busy, writable, e
                 setSelected(next);
               }} />
             <span>{scoreDisplayName(score.fileName)}</span>
-            {reviewing && <small aria-hidden="true">{index + 1}</small>}
+            {(reviewing || setlist && !added && selected.has(score.id)) && <small aria-hidden="true">{reviewing ? index + 1 : pending.findIndex(([id]) => id === score.id) + 1}</small>}
             {added && <small>{t("materials.inFolder")}</small>}
           </label>;
         })}
         {!matches.length && <p role="status">{scores.length ? t("scoreSearchNoMatch", { search }) : t("materials.noScores")}</p>}
       </div>
+      {setlist && pending.length > 0 && <small>{t("materials.appendHint")}</small>}
       {overLimit ? <p role="alert">{t("materials.scoreLimit", { count: remaining })}</p>
         : error && pending.length > 0 && <p role="alert">{error}</p>}
       <div className="material-actions">

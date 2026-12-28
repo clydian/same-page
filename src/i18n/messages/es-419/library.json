@@ -707,7 +707,8 @@
       "folder": "Nueva carpeta",
       "text": "Nuevo texto",
       "link": "Agregar enlace",
-      "score": "Agregar referencia a partitura"
+      "score": "Agregar referencia a partitura",
+      "setlist": "Nueva lista de repertorio"
     },
     "kind": {
       "file": "Archivo",
@@ -749,8 +750,9 @@
     "noMatch": "No hay materiales que coincidan.",
     "scoreMissing": "Partitura original no disponible",
     "order": "Cambiar orden",
-    "moveUp": "Subir {name}",
-    "moveDown": "Bajar {name}",
+    "dragOrder": "Arrastra o usa las flechas para mover {name}, {position} de {count}",
+    "discardOrder": "¿Descartar este orden provisional?",
+    "orderConflict": "El repertorio cambió. No se guardó el orden. Vuelve a cargar el repertorio.",
     "folderActions": "Acciones de carpeta",
     "actions": "Acciones para {name}",
     "edit": "Editar",
@@ -767,6 +769,25 @@
     "progress": "Combinando PDF, {done} de {count} procesados…",
     "exportFileMissing": "Esta versión de «{name}» no está en este dispositivo. Conéctate a Internet y vuelve a intentarlo.",
     "exportFileFailed": "No se pudo exportar «{name}». Comprueba que se pueda abrir e inténtalo de nuevo.",
-    "exportFailed": "No se completó la combinación. Revisa la carpeta y las capas de notas e inténtalo de nuevo."
+    "exportFailed": "No se completó la combinación. Revisa la carpeta y las capas de notas e inténtalo de nuevo.",
+    "moveUp": "Subir {name}",
+    "moveDown": "Bajar {name}",
+    "setlist": "Repertorio",
+    "setlistCount": "Repertorio · {count}",
+    "setlistHint": "Ordena partituras para ensayos o conciertos",
+    "folderHint": "Organiza archivos, textos, enlaces y partituras",
+    "addMusic": "Agregar partituras",
+    "arrange": "Reordenar",
+    "repeat": "Agregar de nuevo",
+    "removeMusic": "Quitar del repertorio",
+    "tapTarget": "Posición {position} seleccionada. Toca el control de destino.",
+    "appendHint": "Se agregarán al final en el orden seleccionado.",
+    "exportAll": "Exportar todo en orden de repertorio ({count})",
+    "deleteSetlist": "¿Eliminar «{name}» y sus referencias ({count})? Se conservarán los originales, las notas y los adjuntos.",
+    "saveAll": "Guardar todas las partituras sin conexión",
+    "offlineHint": "Originales: {count}. Se guarda una copia por partitura. Prepara los adjuntos y la reproducción por separado.",
+    "offlineReady": "Partituras sin conexión: {ready} / {count}",
+    "catalogChanged": "No se pudo verificar el orden local. Vuelve a abrir el repertorio e inténtalo otra vez.",
+    "emptySetlist": "Este repertorio está vacío."
   }
 }

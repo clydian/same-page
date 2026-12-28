@@ -707,7 +707,8 @@
       "folder": "新建文件夹",
       "text": "新建文字",
       "link": "添加链接",
-      "score": "添加乐谱引用"
+      "score": "添加乐谱引用",
+      "setlist": "新建曲目单"
     },
     "kind": {
       "file": "文件",
@@ -749,8 +750,9 @@
     "noMatch": "没有找到匹配的资料。",
     "scoreMissing": "原乐谱已不可用",
     "order": "调整顺序",
-    "moveUp": "上移 {name}",
-    "moveDown": "下移 {name}",
+    "dragOrder": "拖动或用方向键移动 {name}，第 {position} 项，共 {count} 项",
+    "discardOrder": "放弃当前顺序草稿？",
+    "orderConflict": "曲目单已变更，当前曲序未保存。请加载最新内容后重新调整。",
     "folderActions": "文件夹操作",
     "actions": "{name} 的操作",
     "edit": "编辑",
@@ -767,6 +769,25 @@
     "progress": "正在合并 PDF，已处理 {done} / {count} 份…",
     "exportFileMissing": "本机缺少「{name}」的这个版本。请联网后重试。",
     "exportFileFailed": "无法导出「{name}」。请检查它是否仍可打开，然后重新导出。",
-    "exportFailed": "合并未完成，请核对文件夹内容和笔记层后重试。"
+    "exportFailed": "合并未完成，请核对文件夹内容和笔记层后重试。",
+    "moveUp": "上移 {name}",
+    "moveDown": "下移 {name}",
+    "setlist": "曲目单",
+    "setlistCount": "曲目单 · {count} 首",
+    "setlistHint": "按排练或演出顺序编排已有乐谱",
+    "folderHint": "收纳文件、文字、链接和乐谱",
+    "addMusic": "添加乐谱",
+    "arrange": "调整曲序",
+    "repeat": "再添加一次",
+    "removeMusic": "从曲目单移除",
+    "tapTarget": "已选第 {position} 首，点目标把手移动",
+    "appendHint": "按勾选顺序追加到曲目单末尾",
+    "exportAll": "按曲序导出全部 {count} 首",
+    "deleteSetlist": "删除「{name}」和其中的 {count} 条引用？原谱、笔记和附件都会保留。",
+    "saveAll": "保存全部乐谱供离线使用",
+    "offlineHint": "保存 {count} 份原谱，重复曲目只保存一次。附件和播放资源需另行准备。",
+    "offlineReady": "可离线打开的原谱：{ready} / {count}",
+    "catalogChanged": "未能确认本机曲序，请重新打开曲目单后重试。",
+    "emptySetlist": "还没有添加乐谱。"
   }
 }

@@ -9,7 +9,7 @@ export const materialUrlSchema = z.url({ protocol: /^https?$/, hostname: /.+/ })
 const materialScoreId = z.string().min(1).max(255);
 const materialBase = { id: z.uuid(), parentId: z.uuid().nullable(), name: materialNameSchema };
 export const materialCreateSchema = z.discriminatedUnion("kind", [
-  z.object({ ...materialBase, kind: z.literal("folder") }),
+  z.object({ ...materialBase, kind: z.literal("folder"), isSetlist: z.boolean().optional() }),
   z.object({ ...materialBase, kind: z.literal("text"), text: z.string().trim().min(1).max(50000) }),
   z.object({ ...materialBase, kind: z.literal("link"), url: materialUrlSchema }),
   z.object({ id: z.uuid(), parentId: z.uuid().nullable(), kind: z.literal("score"), scoreId: materialScoreId }),
@@ -32,11 +32,11 @@ export const materialUpdateSchema = z.object({
 });
 
 export const materialEntrySchema = z.object({
-  ...materialBase, name: z.string().min(1), kind: materialKindSchema, scoreId: materialScoreId.nullable(), text: z.string().nullable(),
+  ...materialBase, isSetlist: z.boolean().optional(), name: z.string().min(1), kind: materialKindSchema, scoreId: materialScoreId.nullable(), text: z.string().nullable(),
   url: materialUrlSchema.nullable(), sizeBytes: z.number().int().nonnegative(), updatedAt: z.number().int().nonnegative(),
 });
 export const materialDirectorySchema = z.object({
-  ancestors: z.array(z.object({ id: z.uuid(), name: materialNameSchema })),
+  ancestors: z.array(z.object({ id: z.uuid(), name: materialNameSchema, isSetlist: z.boolean().optional() })),
   items: z.array(materialEntrySchema),
 });
 export type MaterialEntry = z.infer<typeof materialEntrySchema>;

@@ -16,11 +16,11 @@ import { holdUpdate } from "../updates/update-safety";
 import { FolderPdfError, folderLayer, mergeFolderPdfs, readFolderLayers, type FolderLayer, type ScoreLayers } from "./folder-export";
 
 type Props = {
-  choirId: string; online: boolean; name: string; entries: MaterialEntry[];
+  setlist?: boolean; choirId: string; online: boolean; name: string; entries: MaterialEntry[];
   scores: Map<string, ScoreSummary>; userId: string; onClose(): void;
 };
 
-export default function FolderExportDialog({ choirId, online, name, entries, scores, userId, onClose }: Props) {
+export default function FolderExportDialog({ setlist, choirId, online, name, entries, scores, userId, onClose }: Props) {
   const t = useMessages("library");
   const reader = useMessages("reader");
   // Capture the folder order and exact source versions for this export.
@@ -120,6 +120,7 @@ export default function FolderExportDialog({ choirId, online, name, entries, sco
       {result && preview ? <AttachmentPdfPreview url={result} /> : <div className="folder-export-settings">
         <div className="folder-export-contents">
           <strong>{name}</strong>
+          {setlist && <p>{t("materials.exportAll", { count: sources.length })}</p>}
           <ol aria-label={t("materials.order")}>{sources.map(({ entry, name }) => <li key={entry.id}>{name}</li>)}</ol>
         </div>
         {hasScores && <fieldset className="export-mode" disabled={busy}><legend>{reader("shareContents")}</legend>

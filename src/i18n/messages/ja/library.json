@@ -707,7 +707,8 @@
       "folder": "新しいフォルダー",
       "text": "テキストを作成",
       "link": "リンクを追加",
-      "score": "楽譜への参照を追加"
+      "score": "楽譜への参照を追加",
+      "setlist": "セットリストを作成"
     },
     "kind": {
       "file": "ファイル",
@@ -749,8 +750,9 @@
     "noMatch": "一致する資料がありません。",
     "scoreMissing": "元の楽譜は利用できません",
     "order": "並べ替え",
-    "moveUp": "{name} を上へ移動",
-    "moveDown": "{name} を下へ移動",
+    "dragOrder": "ドラッグまたは矢印キーで {name} を移動、{count} 件中 {position} 件目",
+    "discardOrder": "並び順の下書きを破棄しますか？",
+    "orderConflict": "セットリストが変更されたため、並び順を保存できませんでした。再読み込みしてください。",
     "folderActions": "フォルダーの操作",
     "actions": "{name} の操作",
     "edit": "編集",
@@ -767,6 +769,25 @@
     "progress": "PDF を結合中。{count} 件中 {done} 件を処理…",
     "exportFileMissing": "この端末に「{name}」のこのバージョンがありません。インターネットに接続してから再試行してください。",
     "exportFileFailed": "「{name}」を書き出せませんでした。開けることを確認してもう一度お試しください。",
-    "exportFailed": "結合できませんでした。フォルダーの内容と注釈レイヤーを確認してもう一度お試しください。"
+    "exportFailed": "結合できませんでした。フォルダーの内容と注釈レイヤーを確認してもう一度お試しください。",
+    "moveUp": "{name} を上へ移動",
+    "moveDown": "{name} を下へ移動",
+    "setlist": "セットリスト",
+    "setlistCount": "セットリスト · {count} 曲",
+    "setlistHint": "練習や本番の順に楽譜を並べる",
+    "folderHint": "ファイル、テキスト、リンク、楽譜を整理",
+    "addMusic": "楽譜を追加",
+    "arrange": "曲順を変更",
+    "repeat": "もう一度追加",
+    "removeMusic": "セットリストから外す",
+    "tapTarget": "{position} 曲目を選択中。移動先のハンドルをタップします。",
+    "appendHint": "選択した順に末尾に追加します。",
+    "exportAll": "全 {count} 曲を曲順どおりに書き出す",
+    "deleteSetlist": "「{name}」と {count} 件の参照を削除しますか？元の楽譜、メモ、添付ファイルは残ります。",
+    "saveAll": "すべての楽譜をオフライン保存",
+    "offlineHint": "元の楽譜 {count} 件を保存します。重複は一度だけ保存します。添付と再生は別途準備が必要です。",
+    "offlineReady": "オフラインで開ける楽譜：{ready} / {count}",
+    "catalogChanged": "端末の曲順を確認できません。セットリストを開き直して再試行してください。",
+    "emptySetlist": "楽譜がありません。"
   }
 }
