@@ -148,14 +148,18 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
 
   await size.fill("36");
   await size.press("Enter");
-  await expect.poll(async () => (await boundsOfText()).map(note => note.size)).toEqual([3.6, 3.6]);
+  const resized = moved.map(note => ({ ...note, size: 3.6 }));
+  await expect.poll(boundsOfText).toEqual(resized);
   await undo.click();
   await expect.poll(boundsOfText).toEqual(moved);
   await redo.click();
+  // Redo restores both notes asynchronously. Align reads the rendered baselines.
+  await expect.poll(boundsOfText).toEqual(resized);
   await align.click();
   await expectAligned();
   const formatted = await boundsOfText();
   await undo.click();
+  await expect.poll(boundsOfText).toEqual(resized);
   await redo.click();
   await expect.poll(boundsOfText).toEqual(formatted);
 
