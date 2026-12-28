@@ -79,9 +79,12 @@ export default defineConfig(({ isPreview, command, mode }) => {
     }, {
       name: "website-pages",
       writeBundle(options, bundle) {
-        const screens = Object.keys(bundle).find(name => name.startsWith("assets/choir-devices-"));
-        if (!screens) throw new Error("Missing website hero image");
-        websitePages(options.dir!, "/site/" + screens);
+        const image = (prefix: string) => {
+          const file = Object.keys(bundle).find(name => name.startsWith("assets/" + prefix + "-"));
+          if (!file) throw new Error("Missing website image: " + prefix);
+          return "/site/" + file;
+        };
+        websitePages(options.dir!, image("choir-devices"), image("reader-bar"), image("personal-layer"));
       },
     }],
   };

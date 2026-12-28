@@ -300,29 +300,34 @@
   },
   "help": {
     "start": {
-      "title": "Get started: prepare for a rehearsal",
-      "intro": "Try finding a score and opening it offline. Then explore the other features as you need them.",
+      "title": "Join a Drive and get ready",
+      "intro": "Use an invitation card or code · Scan / Choose a photo",
       "walkthrough": {
         "title": "Walk through a rehearsal",
-        "step1": "Log in with email or Google and use your invitation to join a Drive. Select the current Drive name to switch Drives, join another one, or create a new one. You can also create a Drive from the selection page. Choose a display name that other members will recognize.",
-        "step2": "Open the Drive and find your score by file name. If it is missing, ask a member with upload permission to add the PDF.",
+        "step1": "Open your invitation, sign in, check the Drive name and enter a recognizable display name. Switch Drives by selecting the name on Home.",
+        "step2": "Files → Sheet music · Search by file name and open a score. If it’s missing, check the Drive on Home.",
         "step3": "Tap the middle of the score to show the tools. Open Note layers and select the shared and personal layers you need for rehearsal.",
         "step4": "Tap the pencil to edit, choose My notes, and add a mark. Tap the check mark to finish editing.",
-        "step5": "Check More → Note saving and sync. If edits are pending or failed to sync, reconnect to the internet and follow the prompts.",
+        "step5": "More → Note sync → Sync · Sync manually while online to get other members’ edits. Upload status only covers your own changes.",
         "step6": "Save a copy under More → Offline use and wait until it is available offline. Before rehearsal, disconnect and reopen each score to check that you can see the pages and notes."
       },
       "try": {
         "title": "Try it before joining",
         "paragraph1": "As a guest, you can read the scores and shared notes you have access to. Sign up or log in and join a Drive to write your own notes and sync them across devices. Only the public example Drive lets you try writing in this browser. Example notes stay on this device, are never uploaded, and do not change shared content. They are not transferred into personal notes when you log in."
+      },
+      "install": {
+        "title": "How do I install Same Page?",
+        "paragraph1": "Open the installation page and follow the instructions for your device to add the app to your home screen. Open the new icon before saving offline copies.",
+        "paragraph2": "An older shortcut or one added from the homepage may lead back there. Add the app to your home screen again from the installation page, then use the new icon."
       }
     },
     "read": {
-      "title": "Find scores and adjust the reader",
+      "title": "Read a PDF",
       "intro": "Use reading mode to view the score and editing mode to change the notes on the current page.",
       "navigation": {
         "title": "Find a score and turn pages",
         "paragraph1": "Search the Drive by file name and select a score. Tap the center to show the tools. With a keyboard, press Tab until Show reader tools is focused, then press Enter or Space. In page mode, tap either edge or swipe left or right to turn pages. Use the page preview to jump to a page.",
-        "paragraph2": "Open More → Page layout and zoom to choose page mode or continuous scrolling. You can also zoom in, zoom out, fit the page, or enter full screen on supported devices."
+        "paragraph2": "Open More → Reading mode to choose page mode or continuous scrolling. You can also zoom in, zoom out, fit the page, or enter full screen on supported devices."
       },
       "layers": {
         "title": "Choose note layers",
@@ -332,12 +337,12 @@
       }
     },
     "practice": {
-      "title": "Listen to parts and practice passages",
+      "title": "Play MusicXML",
       "intro": "The practice score uses MusicXML to lay out and play the music. Use the original PDF to check the notation.",
       "open": {
         "title": "Open a practice score",
-        "step1": "Open the score, tap its center to show the tools, and choose Practice score at the bottom right. Select a version. This option appears when MusicXML is available.",
-        "step2": "An Auto-generated · Beta version may contain recognition errors. Compare it with the original PDF. Uploaded versions keep their file names, and you can also open them from the library's attachments."
+        "step1": "Tap the center of the PDF and select Play score, or use the play icon in the score list. Choose a version if prompted, then select Play.",
+        "step2": "Check generated versions against the PDF. The paperclip and count also open attachments, including uploaded MusicXML."
       },
       "repetition": {
         "title": "Listen to parts and loop a passage",
@@ -347,17 +352,17 @@
       "views": {
         "title": "Change the score view and end practice",
         "paragraph1": "Practice opens with the reflowed score. Use the top view menu to switch between Original PDF, Reflowed score, and Compare. Playback state stays the same. The reflowed score can follow playback, and you can resume following after browsing. Turn pages manually in the PDF. It does not track positions or scroll in sync with the reflowed score.",
-        "paragraph2": "Collapsing the bottom bar keeps playback, pause, and practice settings available. To stop, select End practice at the top. On narrow screens this may be labeled End. Leaving the score also stops playback. Reopening a practice score starts it from the beginning."
+        "paragraph2": "Collapsing the controls keeps playback running. Select × to exit."
       },
       "offline": {
         "title": "Prepare offline playback",
-        "step1": "Save an offline copy of the main score as described under Prepare for offline rehearsal and install Same Page. Then, while online, open each practice version you will need.",
-        "step2": "Check Practice settings and wait until the practice score can open and play offline. Retry offline preparation if it is incomplete. The main score and the practice score are prepared separately.",
+        "step1": "Save the main score, then open each version online.",
+        "step2": "Open Practice settings → Advanced settings. Wait until the practice score is ready for offline playback. If needed, select Retry offline preparation.",
         "step3": "Before rehearsal, disconnect, reopen the main score, and test playback of the practice version. Prepare it again after changing devices or browsers. Audio attachments still need an internet connection."
       }
     },
     "notes": {
-      "title": "Write and edit notes",
+      "title": "Write and sync notes",
       "intro": "Check which layer is active before you start writing.",
       "edit": {
         "title": "Start and finish editing",
@@ -373,16 +378,16 @@
       },
       "sync": {
         "title": "Save locally and sync online",
-        "paragraph1": "Notes save to the current device first. Your edits sync when you are online and still have permission. Under More → Note saving and sync, check for pending edits, failures, or conflicts.",
-        "paragraph2": "The cloud state updates when you open a score, save edits successfully, or sync manually. It does not refresh periodically while you read. To check changes during rehearsal, sync manually. Reconnecting resumes sending local drafts."
+        "paragraph1": "More → Note sync · Notes save locally and upload when online with permission. Check for pending edits, failures and conflicts.",
+        "paragraph2": "Sync manually while online to get other members’ edits. Upload status only covers your own changes."
       }
     },
     "sharing": {
-      "title": "Manage and share personal notes",
+      "title": "Share personal notes",
       "intro": "Only you can edit your personal layers. Other members can view the layers you share.",
       "newLayer": {
         "title": "Create layers for different purposes",
-        "paragraph1": "In the personal area of Note layers, create a personal layer for rehearsals, performances, or another purpose. Use Manage personal layers to work with existing layers. A name helps identify a layer and does not change its author or access."
+        "paragraph1": "Annotation layers → Personal layer → Create personal layer · In the personal area of Note layers, create a personal layer for rehearsals, performances, or another purpose."
       },
       "share": {
         "title": "Share layers and view what members share",
@@ -392,11 +397,11 @@
       },
       "restore": {
         "title": "Delete and restore personal layers",
-        "paragraph1": "Deleting a personal layer stops sharing. You can restore it for 30 days under Manage personal layers → Deleted personal layers. Restoring does not share it again. Follow the prompts if there are unsynced edits."
+        "paragraph1": "Deleting a personal layer stops sharing. You can restore it for 30 days under Personal layer → Deleted personal layers. Restoring does not share it again. Follow the prompts if there are unsynced edits."
       }
     },
     "offline": {
-      "title": "Prepare for offline rehearsal and install Same Page",
+      "title": "Save offline copies",
       "intro": "You can install the app, save an offline copy, or export a PDF. Each serves a different purpose.",
       "prepare": {
         "title": "Save scores to this device",
@@ -404,19 +409,14 @@
         "step2": "Wait for the download and verification to finish. Available offline means the current copy is ready. Older version available offline means the new copy is still being prepared.",
         "step3": "Check every score you need. Disconnect and reopen each score to test it. Prepare the copies again if you switch devices or browsers."
       },
-      "install": {
-        "title": "Add Same Page to your home screen",
-        "paragraph1": "Select Add to home screen from the rehearsal preparation prompt or the Drive list and follow the browser's instructions. After installation, you can open Same Page from its icon. Save scores for offline use separately.",
-        "paragraph2": "If you open Same Page inside WeChat, the installation prompt directs you to an external browser. Installation options vary by device and browser. Same Page also works in the browser without installation."
-      },
       "storage": {
         "title": "Free up space on this device",
-        "paragraph1": "Open Local storage in the Drive to check and remove downloaded scores. This frees space on this device and keeps cloud scores, personal drafts, pending changes, and conflicts. Download a removed copy again to open it offline later.",
+        "paragraph1": "Me → Local storage · Open Local storage in the Drive to check and remove downloaded scores. This frees space on this device and keeps cloud scores, personal drafts, pending changes, and conflicts. Download a removed copy again to open it offline later.",
         "paragraph2": "Use the app's local storage controls to remove score files. Clearing browser site data can delete unsynced drafts and local example notes."
       }
     },
     "files": {
-      "title": "Upload, replace, and export scores",
+      "title": "Scores and attachments",
       "intro": "Scores in a Drive, their PDF versions, and exported files are managed separately.",
       "upload": {
         "title": "Upload and replace files",
@@ -425,7 +425,7 @@
       },
       "export": {
         "title": "Export a PDF with notes",
-        "paragraph1": "Open Export from the score list or reader and choose the layers to include. Same Page creates a separate PDF with the original score and notes you can view. Your usual layer visibility and offline copies stay as they were.",
+        "paragraph1": "More → Share PDF · Open Export from the score list or reader and choose the layers to include. Same Page creates a separate PDF with the original score and notes you can view. Your usual layer visibility and offline copies stay as they were.",
         "paragraph2": "The exported PDF is a snapshot. Later changes will not appear in it. Before sending it to anyone, check that the included personal notes are suitable for sharing."
       },
       "trash": {
@@ -435,7 +435,7 @@
       }
     },
     "members": {
-      "title": "Create Drives, invite people, and manage members",
+      "title": "Create a Drive and invite members",
       "intro": "Members receive the permissions they need. The owner manages the Drive and delegates permissions.",
       "create": {
         "title": "Create and invite",
@@ -444,7 +444,7 @@
       },
       "permissions": {
         "title": "Find someone with the right permission",
-        "paragraph1": "Select the gear at the top of the Drive and open Drive settings → Members and permissions. View by member or by permission. Someone who can perform an action can handle it. Someone who can grant access can adjust permissions for regular members.",
+        "paragraph1": "Home → Select the gear at the top of the Drive and open Drive settings → Members and permissions. View by member or by permission. Someone who can perform an action can handle it. Someone who can grant access can adjust permissions for regular members.",
         "paragraph2": "Uploading, modifying, or deleting files, managing members, and editing shared layers are separate permissions. The owner can delegate permission management for regular members within a specified scope. Unshared personal layers stay private even to the owner."
       },
       "retention": {
@@ -454,11 +454,12 @@
       }
     },
     "account": {
-      "title": "Leave a Drive, switch devices, or delete your user",
+      "title": "Switch devices or recover an account",
       "intro": "Returning to the list, leaving a Drive, and logging out have different effects.",
       "sync": {
         "title": "Sync before switching devices",
-        "paragraph1": "Check sync on the original device, then log in as the same user on the new device. Unsynced drafts are available only on the original device. Prepare offline copies again on the new device."
+        "paragraph1": "Check sync on the original device, then log in as the same user on the new device. Unsynced drafts are available only on the original device. Prepare offline copies again on the new device.",
+        "paragraph2": "Forgot your password? Select the reset option at email sign-in and enter the code sent to your inbox."
       },
       "leave": {
         "title": "Choose how to leave",
@@ -472,7 +473,7 @@
       }
     },
     "questions": {
-      "title": "Troubleshoot problems",
+      "title": "Troubleshooting",
       "intro": "Check the current Drive, the identity you signed in with, and your connection first.",
       "finding": {
         "title": "A score is missing or cannot be edited",
@@ -490,13 +491,56 @@
         "paragraph2": "If the problem persists, use Report a problem to send a description, steps to reproduce, and diagnostic information. Leave out passwords, verification codes, invitation codes, and private scores."
       }
     },
-    "updated": "Last updated on <date>2026-10-21</date>",
     "contentsLabel": "Guide contents",
     "lead": "Get your scores and notes ready for rehearsal. Start with the first chapter if you are new to Same Page, or find a topic in the table of contents.",
     "contents": "Contents",
     "back": "Back to contents",
     "feedbackHint": "If you encounter a problem, send a description and diagnostic information so the Same Page team can investigate.",
-    "sendFeedback": "Report a problem"
+    "sendFeedback": "Report a problem",
+    "search": "Search the guide…",
+    "empty": "No matches. Try a shorter term or clear the search to see all chapters.",
+    "toolbar": "Tap the center of a page. At the top right, from left to right, are Edit, Note layers and More.",
+    "layerImage": "The personal layer is visible but sharing is off.",
+    "materials": {
+      "title": "Materials and score references",
+      "intro": "Signed-in Drive members can use a folder to collect a concert notice, a venue link and scores.",
+      "reference": {
+        "title": "Make a concert set list",
+        "step1": "Files → Materials → Add material → New folder · With upload permission, create and open a folder.",
+        "step2": "Add material → Add score reference · Search for the scores, select them and confirm.",
+        "step3": "Members can open the original from the reference. Removing the reference leaves the score intact."
+      },
+      "merge": {
+        "title": "Merge and export PDF",
+        "step1": "Folder actions → Merge and export PDF",
+        "step2": "Check the order and note layers, then generate the PDF. Review the download for personal notes before sharing."
+      }
+    },
+    "tools": {
+      "title": "Singing, rhythm and music tools",
+      "intro": "Sign in and open Tools in the Drive that published the exercise.",
+      "exercise": {
+        "title": "Practice a question",
+        "step1": "Tools → Sight-singing practice · Choose a piece, question and part. For sight-singing, wear headphones, allow microphone access and sing after the count-in.",
+        "step2": "Tools → Rhythm practice · For rhythm practice, tap the screen in time. Check your score before reviewing the take.",
+        "step3": "Received an exercise link? Copy it, then choose Tools → Paste link and open the exercise. Sign in as a member of the correct Drive."
+      },
+      "publish": {
+        "title": "Publish and share a question",
+        "step1": "New question · If you can create questions, choose a MusicXML source and measure range. Check the name and parts before publishing.",
+        "step2": "Open the published question and select Share exercise. Send the link to Drive members. It does not grant access to the Drive."
+      },
+      "music": {
+        "title": "Music tools",
+        "paragraph1": "Play a starting note on the piano. Allow microphone access in the pitch monitor and hold a note to see its pitch.",
+        "paragraph2": "Slow down the metronome and start it. Look up unfamiliar abbreviations in the glossary."
+      },
+      "results": {
+        "title": "Best scores",
+        "paragraph1": "Check the score before confirming. Pending results submit automatically when you reconnect.",
+        "paragraph2": "In the best results list, open the menu next to your own score, select the withdrawal option and confirm."
+      }
+    }
   },
   "privacy": {
     "updated": "Last updated on 2026-12-23",
