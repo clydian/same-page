@@ -44,6 +44,8 @@ for (const [name, engine, viewport] of [
   await navigateWithData("bootstrap", () => page.goto(app.origin + primary));
   await expect(page.locator(".file-row")).toHaveCount(36);
   await page.getByRole("searchbox").fill("排练曲目");
+  // Search schedules a scroll reset. Let it run before setting the position to restore.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   await page.evaluate(() => scrollTo(0, 500));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
 
