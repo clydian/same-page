@@ -13,6 +13,8 @@ import { FloatingAddButton } from "../components/floating-add-button";
 import { LoadingStatus } from "../components/loading-status";
 import { Menu } from "../navigation/overlays";
 import { readerHref } from "../reader/reader-entry";
+import { driveCacheOwnerKey } from "../score-library/drive-library-cache";
+import { sharedDriveLibrary } from "../score-library/shared-drive-library";
 import { formatBytes } from "../score-library/library-format";
 import { LibraryTaskDialog, LibraryTaskLoading } from "../score-library/library-task-dialog";
 import { PdfFileIcon } from "../score-library/pdf-file-icon";
@@ -506,6 +508,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         show(null);
       }} />}
     {task?.action === "offline" && directory && folderId && <SetlistOfflineDialog userId={userId} choirId={choirId} folderId={folderId}
+      refreshScores={sharedDriveLibrary(driveCacheOwnerKey(userId, choirId), choirId, sessionId).refreshPersistedScores}
       refreshDirectory={refreshDirectory} items={items} scores={scoresById} writable={writable} onClose={() => show(null)} />}
     {task?.action === "remove" && task.entry.isSetlist && <DeleteSetlistDialog userId={userId} choirId={choirId} entry={task.entry}
       busy={busy} writable={canDelete} error={message} onClose={() => show(null)} onSave={mutate} />}

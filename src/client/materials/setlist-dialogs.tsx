@@ -42,7 +42,8 @@ export function DeleteSetlistDialog({ userId, choirId, entry, busy, writable, er
   </LibraryTaskDialog>;
 }
 
-export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirectory, items, scores, writable, onClose }: Props & {
+export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirectory, refreshScores, items, scores, writable, onClose }: Props & {
+  refreshScores(): Promise<ScoreSummary[] | undefined>;
   refreshDirectory(signal: AbortSignal): Promise<MaterialDirectory | undefined>;
   folderId: string; items: MaterialEntry[]; scores: Map<string, ScoreSummary>;
 }) {
@@ -67,9 +68,16 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirecto
       if (!fresh?.ancestors.at(-1)?.isSetlist) { setPhase("unconfirmed"); return; }
       const order = fresh.items.map(item => item.id);
       const originals = new Map(fresh.items.map(item => [item.scoreId, item]));
+      let catalog = scores;
+      if ([...originals.keys()].some(id => id && !scores.has(id))) {
+        const latest = await refreshScores().catch(() => undefined);
+        if (controller.signal.aborted || !current()) return;
+        if (!latest) { setPhase("unconfirmed"); return; }
+        catalog = new Map(latest.map(score => [score.id, score]));
+      }
       for (const item of originals.values()) {
         if (controller.signal.aborted || !current()) return;
-        const score = item.scoreId && scores.get(item.scoreId);
+        const score = item.scoreId && catalog.get(item.scoreId);
         if (!score || score.choirId !== choirId) { missing.push(scoreDisplayName(item.name)); continue; }
         const workspace = createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, score.id);
         try {
