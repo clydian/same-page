@@ -199,6 +199,11 @@
     "join": "Enter an invite code",
     "enter": "Open a Drive",
     "myDrives": "My Drives",
+    "publicPractice": "Try sight-singing without signing in",
+    "publicLocal": "Score for this take only · No upload",
+    "publicSteps": "1 · Steps",
+    "publicThirds": "2 · Leaps",
+    "publicEighths": "3 · Eighth notes",
     "preview": "Open a sample score",
     "more": "Explore features"
   },
