@@ -25,7 +25,11 @@ END;
 -- its compound grants/revocations until a new editor writes on this drive.
 -- After that an old writer cannot see the full delegation graph. Abort its
 -- entire transaction (including the audit row), never just ignore the UPDATE.
-CREATE TRIGGER legacy_rehearsal_permissions AFTER UPDATE OF permissions, management_scope ON memberships
+-- The deployed PUT always lists both credit columns, even for pre-credit
+-- clients. UPDATE OF matches the statement, not whether a value changed.
+-- The layer cleanup trigger also rewrites both JSON sets but never these
+-- columns. It must neither be blocked nor recopy a revoked exercise grant.
+CREATE TRIGGER legacy_rehearsal_permissions AFTER UPDATE OF spend_credits, grant_credits ON memberships
 WHEN NEW.status = 'active' AND NEW.rehearsal_revision = OLD.rehearsal_revision
 BEGIN
   SELECT RAISE(ABORT, 'permission_writer_outdated') WHERE EXISTS (

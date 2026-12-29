@@ -388,9 +388,11 @@ it("mirrors legacy edits during deployment and fences the old writer after a spl
   await legacy(false, true);
   expect(await read()).toMatchObject({ capabilities: { operations: set(false), management: { operations: ["editDriveInfo", "manageExercises"] } } });
   const split = await callWorker(`${path}/${id}/permissions?rehearsal=1`, { method: "PUT", headers: { cookie: owner.cookie, "content-type": "application/json" },
-    body: JSON.stringify({ expectedRevision: 2, operations: set(true), management: set(false) }) });
+    body: JSON.stringify({ expectedRevision: 2, operations: { ...set(true), sharedLayers: ["S"] }, management: set(false) }) });
   expect(split.status).toBe(204);
   await expect(legacy(true, true)).rejects.toThrow("permission_writer_outdated");
+  await env.DB.prepare("DELETE FROM choir_shared_layer_settings WHERE choir_id = ? AND slot = 'S'").bind(choirId).run();
+  expect(await read()).toMatchObject({ capabilities: { operations: set(true) } });
   expect(await env.DB.prepare("SELECT renameDrive, editDriveInfo, manage_exercises, grant_exercises FROM membership_capabilities WHERE id = ?")
     .bind(id).first()).toEqual({ renameDrive: 1, editDriveInfo: 0, manage_exercises: 0, grant_exercises: 0 });
 });
