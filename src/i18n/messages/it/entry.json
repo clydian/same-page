@@ -531,8 +531,7 @@
         "step4": "Seleziona “Salva”.",
         "step5": "Aggiungi spartiti",
         "step6": "Aggiungi gli spartiti in ordine di esecuzione. Per un bis scegli Aggiungi di nuovo.",
-        "step7": "Se puoi modificare, scegli Riordina. Trascina una maniglia o toccane due, poi conferma.",
-        "step8": "Prima del concerto salva tutti gli spartiti offline dal menu. Prepara allegati e riproduzione separatamente."
+        "step7": "Se puoi modificare, scegli Riordina. Trascina una maniglia o toccane due, poi conferma."
       },
       "merge": {
         "title": "Esporta la scaletta",
@@ -544,8 +543,15 @@
         "step6": "Prima della condivisione verifica le annotazioni personali nel PDF."
       },
       "use": {
-        "title": "Apri un riferimento",
-        "paragraph1": "Seleziona il riferimento per aprire lo spartito. Se rimuovi il riferimento, lo spartito resta in biblioteca. Puoi aggiungere avvisi e link alla cartella."
+        "title": "Aggiungere riferimenti a una cartella normale",
+        "paragraph1": "Se puoi caricare file, apri una cartella normale in File → Materiali o creane una con Aggiungi materiale → Nuova cartella. Scegli Aggiungi materiale → Aggiungi riferimento alla partitura, seleziona le partiture e tocca Aggiungi.",
+        "paragraph2": "Seleziona il riferimento per aprire lo spartito. Se rimuovi il riferimento, lo spartito resta in biblioteca. Puoi aggiungere avvisi e link alla cartella."
+      },
+      "offline": {
+        "title": "Usare una scaletta offline",
+        "step1": "Quando sei online, apri la scaletta condivisa in File → Materiali. Non servono permessi di caricamento o modifica.",
+        "step2": "Scegli Azioni della cartella → Salva tutti gli spartiti offline e tocca Salva. Le partiture ripetute vengono salvate una sola volta.",
+        "step3": "Verifica che tutte le partiture originali siano disponibili offline. Prepara separatamente gli allegati e la riproduzione."
       }
     },
     "tools": {

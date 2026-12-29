@@ -350,5 +350,6 @@
 }
 .setlist-tools small { color: var(--muted); margin-inline-end: auto; }
 .setlist-tools button { display: inline-flex; align-items: center; gap: .25rem; }
+.setlist-score-names { overflow-wrap: anywhere; }
 .setlist-number { flex: none; min-width: 1.75rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
 .material-order-header small { flex-basis: 100%; color: var(--muted); }

@@ -531,8 +531,7 @@
         "step4": "Selecione “Salvar”.",
         "step5": "Adicionar partituras",
         "step6": "Adicione as partituras na ordem de apresentação. Para o bis, escolha Adicionar novamente.",
-        "step7": "Com permissão para editar, escolha Reordenar. Arraste uma alça ou toque em duas e confirme.",
-        "step8": "Antes da apresentação, salve todas as partituras offline pelo menu. Prepare os anexos e a reprodução separadamente."
+        "step7": "Com permissão para editar, escolha Reordenar. Arraste uma alça ou toque em duas e confirme."
       },
       "merge": {
         "title": "Exportar o programa",
@@ -544,8 +543,15 @@
         "step6": "Antes de compartilhar o PDF, verifique se ele contém notas pessoais."
       },
       "use": {
-        "title": "Abrir uma referência",
-        "paragraph1": "Selecione a referência para abrir a partitura. Se você excluir a referência, a partitura ficará na biblioteca. Você pode adicionar avisos e links à pasta."
+        "title": "Adicionar referências a uma pasta comum",
+        "paragraph1": "Se você puder enviar arquivos, abra uma pasta comum em Arquivos → Materiais ou crie uma em Adicionar material → Nova pasta. Escolha Adicionar material → Adicionar referência à partitura, selecione as partituras e toque em Adicionar.",
+        "paragraph2": "Selecione a referência para abrir a partitura. Se você excluir a referência, a partitura ficará na biblioteca. Você pode adicionar avisos e links à pasta."
+      },
+      "offline": {
+        "title": "Usar um repertório offline",
+        "step1": "Com conexão, abra o repertório compartilhado em Arquivos → Materiais. Não é preciso ter permissão para enviar ou editar arquivos.",
+        "step2": "Escolha Ações da pasta → Salvar todas as partituras offline e toque em Salvar. Cada partitura é salva apenas uma vez, mesmo que se repita.",
+        "step3": "Confira se todas as partituras originais estão disponíveis offline. Prepare os anexos e a reprodução separadamente."
       }
     },
     "tools": {

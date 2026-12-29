@@ -73,8 +73,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await button("文件夹操作").click();
   await menu("保存全部乐谱供离线使用").click();
   await button("保存").click();
-  await expect(page.getByRole("dialog")).toContainText("2 / 2", { timeout: 30000 });
-  await button("完成").click();
+  await button("完成").click({ timeout: 30000 });
   await context.setOffline(true);
   await page.reload();
   await expect(names).toHaveText([b, a, b]);

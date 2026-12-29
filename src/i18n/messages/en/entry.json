@@ -531,8 +531,7 @@
         "step4": "Select Save.",
         "step5": "Add scores",
         "step6": "Select scores in concert order and tap Add. For an encore, choose Add again from the score menu.",
-        "step7": "With edit permission, tap Reorder. Drag a handle or tap two handles, then tap Done.",
-        "step8": "Before the concert, choose Save all scores offline in the menu. Prepare attachments and playback separately."
+        "step7": "With edit permission, tap Reorder. Drag a handle or tap two handles, then tap Done."
       },
       "merge": {
         "title": "Make one PDF for the concert",
@@ -544,8 +543,15 @@
         "step6": "Before you share the file, check it for private notes."
       },
       "use": {
-        "title": "Use a score reference",
-        "paragraph1": "Select the reference to open the original score. Removing the reference keeps the original score in Sheet music. To write a notice, select Add material → New text. To include a map, select Add material → Add link."
+        "title": "Add score references to a regular folder",
+        "paragraph1": "With upload permission, open a regular folder in Files → Materials or create one with Add material → New folder. Choose Add material → Add score reference, select the scores and tap Add.",
+        "paragraph2": "Select the reference to open the original score. Removing the reference keeps the original score in Sheet music. To write a notice, select Add material → New text. To include a map, select Add material → Add link."
+      },
+      "offline": {
+        "title": "Use a setlist offline",
+        "step1": "While online, open the shared setlist in Files → Materials. You don’t need upload or edit permission.",
+        "step2": "Choose Folder actions → Save all scores offline, then tap Save. Repeated scores are saved only once.",
+        "step3": "Check that every original score is ready offline. Prepare attachments and playback separately."
       }
     },
     "tools": {

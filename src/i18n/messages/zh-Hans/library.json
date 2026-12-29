@@ -785,9 +785,12 @@
     "exportAll": "按曲序导出全部 {count} 首",
     "deleteSetlist": "删除「{name}」和其中的 {count} 条引用？原谱、笔记和附件都会保留。",
     "saveAll": "保存全部乐谱供离线使用",
-    "offlineHint": "保存 {count} 份原谱，重复曲目只保存一次。附件和播放资源需另行准备。",
-    "offlineReady": "可离线打开的原谱：{ready} / {count}",
-    "catalogChanged": "未能确认本机曲序，请重新打开曲目单后重试。",
-    "emptySetlist": "还没有添加乐谱。"
+    "offlineHint": "只保存原谱，不含附件和播放资源。",
+    "offlineReady": "乐谱已可离线打开。",
+    "catalogChanged": "请重新打开曲目单后再保存。",
+    "emptySetlist": "还没有添加乐谱。",
+    "offlineUpdate": "{count} 份乐谱有更新，旧版仍可离线打开。",
+    "saveLatest": "保存新版",
+    "offlineFailed": "以下乐谱未能保存"
   }
 }

@@ -6,7 +6,7 @@ const steps = (count: number) => ({ count });
 const chapters = [
   ["start", { walkthrough: steps(7), install: 2, try: 1 }],
   ["files", { upload: 2, export: 2, trash: 2 }],
-  ["materials", { reference: steps(8), use: 1, merge: steps(6) }],
+  ["materials", { reference: steps(7), offline: steps(3), use: 2, merge: steps(6) }],
   ["read", { navigation: 2, layers: 3 }],
   ["notes", { edit: steps(6), tools: 3, sync: 2 }],
   ["sharing", { newLayer: 1, share: 3, restore: 1 }],

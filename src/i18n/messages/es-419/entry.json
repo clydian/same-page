@@ -531,8 +531,7 @@
         "step4": "Selecciona “Guardar”.",
         "step5": "Agregar partituras",
         "step6": "Agrega las partituras en orden de concierto. Para repetir una pieza, elige Agregar de nuevo.",
-        "step7": "Si puedes editar, elige Reordenar. Arrastra un control o toca dos y confirma.",
-        "step8": "Antes del concierto, guarda todas las partituras sin conexión desde el menú. Prepara los adjuntos y la reproducción por separado."
+        "step7": "Si puedes editar, elige Reordenar. Arrastra un control o toca dos y confirma."
       },
       "merge": {
         "title": "Exportar el programa",
@@ -544,8 +543,15 @@
         "step6": "Antes de compartir el PDF, comprueba si contiene notas privadas."
       },
       "use": {
-        "title": "Abrir una referencia",
-        "paragraph1": "Selecciona la referencia para abrir la partitura. Si eliminas la referencia, la partitura sigue en la biblioteca. Puedes agregar avisos y enlaces a la carpeta."
+        "title": "Agregar referencias a una carpeta normal",
+        "paragraph1": "Si tienes permiso para subir archivos, abre una carpeta normal en Archivos → Materiales o crea una con Agregar material → Nueva carpeta. Elige Agregar material → Agregar referencia a partitura, selecciona las partituras y toca Agregar.",
+        "paragraph2": "Selecciona la referencia para abrir la partitura. Si eliminas la referencia, la partitura sigue en la biblioteca. Puedes agregar avisos y enlaces a la carpeta."
+      },
+      "offline": {
+        "title": "Usar una lista de repertorio sin conexión",
+        "step1": "Con conexión, abre la lista compartida en Archivos → Materiales. No necesitas permisos para subir o editar archivos.",
+        "step2": "Elige Acciones de carpeta → Guardar todas las partituras sin conexión y toca Guardar. Las partituras repetidas se guardan una sola vez.",
+        "step3": "Comprueba que todas las partituras originales estén disponibles sin conexión. Prepara los adjuntos y la reproducción por separado."
       }
     },
     "tools": {
