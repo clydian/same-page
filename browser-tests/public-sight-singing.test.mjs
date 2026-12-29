@@ -7,12 +7,12 @@ import { chromium, expect } from '@playwright/test';
 import { practiceWave } from '../visual-report/practice-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
-test('a new visitor can score, review and change drills without a drive', { timeout: 75_000 }, async t => {
+test('a new visitor can score, review and change drills from sample tools', { timeout: 75_000 }, async t => {
   const directory = await mkdtemp(join(tmpdir(), 'public-singing-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const tone = join(directory, 'microphone.wav');
   await writeFile(tone, practiceWave());
-  const fixture = await startStorageFixture({ previewEntry: false });
+  const fixture = await startStorageFixture({ previewEntry: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`],
@@ -20,8 +20,10 @@ test('a new visitor can score, review and change drills without a drive', { time
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const capture = name => page.screenshot({ path: `artifacts/verification/public-singing/${name}.png` });
-  await page.goto(fixture.origin + '/app/');
-  const link = page.getByRole('link', { name: '免登录练视唱' });
+  await page.goto(fixture.origin + '/');
+  await page.getByRole('link', { name: '打开示例乐谱' }).first().click();
+  await page.getByRole('link', { name: '工具', exact: true }).click();
+  const link = page.getByRole('link', { name: '视唱练习', exact: true });
   await expect(link).toBeVisible();
   await capture('entry');
   const privateRequests = [];

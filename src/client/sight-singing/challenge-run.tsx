@@ -65,9 +65,18 @@ function withAlignment(take: SingingTake, alignment: AlignmentOutcome): SingingT
     alignment: take.captureLatency - alignment.delay };
 }
 
+export function useSingingBacking(document?: MelodyScore | null, selected?: SingingPart) {
+  const line = selected?.lines[0];
+  return useMemo(() => {
+    if (!document || !line) return;
+    const { otherParts, unavailable } = otherPartsPlayback(document, line.voice, line.melody, true);
+    return unavailable || otherParts.length ? { otherParts, unavailable } : undefined;
+  }, [document, line]);
+}
+
 export function ChallengeRun({ practiceCue, document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
-  mix, reviewTools, solo, exerciseControl, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
-  solo?: boolean;
+  mix, reviewTools, playback, exerciseControl, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
+  playback: ReturnType<typeof useSingingBacking>;
   exerciseControl?: ReactNode;
   reviewTools: HTMLDivElement | null;
   practiceCue: ReturnType<typeof createPracticeCue>;
@@ -93,12 +102,8 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
   const guides = useMemo(() => lines.flatMap(line => line.melody.notes).sort((a, b) => a.start - b.start), [lines]);
   const [drone, setDrone] = useState(false);
   const [backing, setBacking] = useState(false);
-  const playback = useMemo(() => {
-    const { voice, melody } = selected.lines[0];
-    const { otherParts, unavailable } = otherPartsPlayback(document, voice, melody, true);
-    return { unavailable, otherParts: otherParts.map(notes => playbackNotesAtSpeed(notes, speed)) };
-  }, [document, selected.lines, speed]);
-  const accompaniment = backing && !playback.unavailable ? playback.otherParts : [];
+  const accompaniment = useMemo(() => backing && playback && !playback.unavailable
+    ? playback.otherParts.map(notes => playbackNotesAtSpeed(notes, speed)) : [], [backing, playback, speed]);
   const [state, setState] = useState<RunState>({ phase: 'idle' });
   const [headphoneHint, setHeadphoneHint] = useHeadphoneHint();
   const [sounding, setSounding] = useState<NotationNoteHit>();
@@ -455,7 +460,7 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
       }
     }}>
     {adjusting && <PracticeAdjustmentHeader onBack={cancelAlignment} />}
-    <ChallengeNotation solo={solo} reviewTools={reviewTools} reviewCursor={result.reviewing ? answerPlaying || paused : undefined} score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
+    <ChallengeNotation solo={document.score.tracks.length === 1 && document.singingVoices.length === 1} reviewTools={reviewTools} reviewCursor={result.reviewing ? answerPlaying || paused : undefined} score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       showSolfege={showSolfege}
       onReady={cuePart} sounding={sounding} onNote={canTap ? selectNote : undefined} onMeasure={state.phase === 'result' && canTap ? playMeasure : undefined}
@@ -485,12 +490,12 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
         <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
         <ChallengeAudioToggle icon={TuningFork} label={t('sight.sustainedTonic')} pressed={drone}
           disabled={measuring} onClick={toggleTonic} />
-        {!solo && <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={accompaniment.length > 0}
-          disabled={playback.unavailable || playback.otherParts.length === 0} onClick={() => {
+        {playback && <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={accompaniment.length > 0}
+          disabled={playback.unavailable} onClick={() => {
             setBacking(!backing); if (!backing) setHeadphoneHint(true);
           }} />}
       </div>
-      {!solo && playback.unavailable && <small>{t('sight.backingUnavailable')}</small>}
+      {playback?.unavailable && <small>{t('sight.backingUnavailable')}</small>}
       <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t(error ? 'retry' : 'sight.start')}</button>
     </div>}
 

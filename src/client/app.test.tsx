@@ -130,7 +130,6 @@ describe("AppRoutes", () => {
     expect(screen.getByRole("link", { name: "创建云盘" })).toHaveAttribute("href", "/app/login?returnTo=%2Fdrives%3Fcreate%3D1");
     expect(screen.getByRole("link", { name: "登录" })).toHaveAttribute("href", "/app/login");
     expect(screen.getByRole("link", { name: "关于与更新" })).toHaveAttribute("href", "/app/about");
-    expect(screen.getByRole("link", { name: "免登录练视唱" })).toHaveAttribute("href", "/app/sight-singing");
     expect(screen.getByRole("link", { name: "打开示例乐谱" })).toHaveAttribute("href", "/sample");
     expect(vi.mocked(fetch).mock.calls.some(([url]) => ["/api/guest/preview-choir", "/api/public-intro/v1"].includes(String(url)))).toBe(false);
   });

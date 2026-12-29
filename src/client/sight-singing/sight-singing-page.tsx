@@ -36,7 +36,7 @@ import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-se
 import { ConfirmDialog } from '../settings/confirm-dialog';
 import { ChallengePracticeSettings, SingingReviewVolumes } from './challenge-practice-settings';
 import { createPracticeCue } from './challenge-audio';
-import { ChallengeRun } from './challenge-run';
+import { ChallengeRun, useSingingBacking } from './challenge-run';
 import { useSightSingingScoreFormat } from './format-score';
 import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import type { RhythmReviewMix } from '../rhythm-practice/replay';
@@ -147,8 +147,6 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
         : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1" state={isPracticePath(target) ? { practiceReturn: target } : undefined}>{entry('drive.join')}</Link></p>
           : <p role="status">{t(online ? 'sight.publishedError' : 'sight.connectToLoad')}{online && <>{' '}
             <button type="button" className="text-button" onClick={retry}>{entry('identity.retryConnection')}</button></>}</p>}
-      {!loading && (signedOut || denied) && exerciseType === 'sight-singing' && !params.has('question') &&
-        <p><Link className="secondary-button" to="/sight-singing">{entry('home.publicPractice')}</Link></p>}
     </main>
   </div>;
 }
@@ -859,6 +857,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const preferred = !editing && !voiceChoice ? preferredPracticePart(choices, preference) : undefined;
   const chosenId = preferred?.id ?? voiceChoice;
   const selected = selectSingingPart(parts, chosenId);
+  const playback = useSingingBacking(loaded.document, editing || rhythm ? undefined : selected);
   const selectedRhythm = tapVoices.find(option => option.voice.id === chosenId) ?? tapVoices[0];
   const choosePart = (id: string) => {
     setVoiceChoice(id);
@@ -1122,7 +1121,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
             <Pencil size={16} aria-hidden="true" />{t('sight.edit')}
           </button>}
           {rhythm ? <RhythmLatencySetting {...rhythmLatency} />
-            : <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
+            : <ChallengePracticeSettings hasBacking={!!playback && !playback.unavailable} pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
               showSolfege={showSolfege} setShowSolfege={setShowSolfege}
               mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />}
         </PracticePanel>
@@ -1256,7 +1255,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
         board={board} />}
-      {!editing && loaded.document && selected && <ChallengeRun practiceCue={practiceCue} document={loaded.document} selected={selected} parts={parts}
+      {!editing && loaded.document && selected && <ChallengeRun playback={playback} practiceCue={practiceCue} document={loaded.document} selected={selected} parts={parts}
         selectPart={choosePart} questionVersion={version} panelOpen={panelOpen}
         pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} reviewTools={reviewTools}
         onScored={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} onAudioBusy={setAudioBusy}

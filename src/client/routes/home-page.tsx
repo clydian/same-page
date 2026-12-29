@@ -122,7 +122,6 @@ function HomeContent({ identity }: { identity: ApplicationIdentity }) {
           <div className="installed-entry-actions">
             {/* The join page needs its own document-scoped camera policy. */}
             <Link className="primary-button" to="/?join=1" reloadDocument>{t("drive.join")}</Link>
-            <Link className="secondary-button" to="/sight-singing">{t("home.publicPractice")}</Link>
             {previewAction}
             <Link className="hero-text-link" to={loginHref(createDriveHref)}>{t("home.create")}</Link>
           </div>

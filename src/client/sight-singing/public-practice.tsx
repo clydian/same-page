@@ -4,7 +4,7 @@ import { useMessages } from '../../i18n';
 import { TaskHeader } from '../components/task-header';
 import { createPracticeCue } from './challenge-audio';
 import { ChallengePracticeSettings, SingingReviewVolumes } from './challenge-practice-settings';
-import { ChallengeRun } from './challenge-run';
+import { ChallengeRun, useSingingBacking } from './challenge-run';
 import { ChallengePartControl } from './challenge-setup-controls';
 import { buildMelody, loadMelodyScore } from './melody';
 import { PracticePanel } from './practice-panel';
@@ -35,7 +35,7 @@ export default function PublicPractice() {
     return { document, parts };
   }, [exercise]);
 
-  const solo = document.score.tracks.length === 1 && document.singingVoices.length === 1;
+  const playback = useSingingBacking(document, parts[0]);
   return <div className="app-page challenge-workspace" data-practice>
     <TaskHeader title={t('sightPractice')} subtitle={entry('home.publicLocal')} backTo="/" actions={
       <div className="challenge-header-actions">
@@ -48,13 +48,13 @@ export default function PublicPractice() {
         <PracticePanel title={t('settings')} compact icon={<Settings size={20} aria-hidden="true" />}
           isOpen={panel === 'settings'} onOpenChange={open => setPanel(open ? 'settings' : null)}>
           <div ref={setReviewTools} className="practice-review-tools" />
-          <ChallengePracticeSettings {...{ solo, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege,
+          <ChallengePracticeSettings hasBacking={!!playback && !playback.unavailable} {...{ pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege,
             mix, setMix, audioBusy, measuring }} onMeasure={setMeasuring} />
         </PracticePanel>
       </div>
     } />
     <main className="page-shell challenge-page">
-      {parts[0] ? <ChallengeRun key={exercise.id} {...{ solo, practiceCue, document, parts, pitchTraceEnabled,
+      {parts[0] ? <ChallengeRun key={exercise.id} {...{ playback, practiceCue, document, parts, pitchTraceEnabled,
         showSolfege, mix, reviewTools, measuring }} selected={parts[0]} questionVersion={1}
         selectPart={() => {}} panelOpen={panel !== null} onAudioBusy={setAudioBusy} onMeasure={setMeasuring}
         onScored={async () => undefined}

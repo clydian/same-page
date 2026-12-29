@@ -156,7 +156,7 @@ for (const [name, engine, viewport] of [
   await guestLink("工具").click();
   await expect(guestLink("工具")).toHaveAttribute("aria-current", "page");
   await expect(guestLink("视唱练习")).toHaveAttribute("href", "/app/sight-singing");
-  await expect(guestLink("节奏练习")).toHaveCount(0);
+  await expect(guestLink("节奏练习")).toHaveAttribute("href", "/app/choirs/visual-preview-choir/rhythm");
   await expect(guestLink("节拍器")).toHaveAttribute("href", "/app/choirs/visual-preview-choir/tools/metronome?experience=1");
   if (tablet) {
     const pitchEdges = await edges(guestLink("音高仪"));
