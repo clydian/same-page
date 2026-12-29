@@ -13,6 +13,7 @@ export function Hero({ intro, entry, signedIn, screens, alt }: {
       <a className="primary-button" href={signedIn ? "/app/drives" : "/app" + loginHref(createDriveHref)}>
         {entry(signedIn ? "home.myDrives" : "drive.create")}
       </a>
+      <a className="sample-link" href="/app/sight-singing">{entry("home.publicPractice")}</a>
       <a className="sample-link" href="/sample">{entry("home.preview")}</a>
     </div>
     <img className="home-screens" src={screens} width={2520} height={1440} alt={alt} fetchPriority="high" />

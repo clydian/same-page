@@ -1,10 +1,10 @@
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Share2, SlidersHorizontal, Trash2, Trophy, UsersRound, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Share2, SlidersHorizontal, Trash2, Trophy, UsersRound } from 'lucide-react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLongPress } from 'react-aria';
-import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
+import { Button, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppLocale, useMessages } from '../../i18n';
 import { attachmentAccept, attachmentFormat, attachmentNameSchema } from '../../shared/attachments';
@@ -27,7 +27,8 @@ import { useNetworkStatus } from '../platform/use-network-status';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
 import { driveCacheOwnerKey, type DriveCacheOwnerKey } from '../score-library/drive-library-cache';
 import { useDriveLibraryResource } from '../score-library/use-drive-library';
-import { Dialog, Menu } from '../navigation/overlays';
+import { PracticePanel } from './practice-panel';
+import { Menu } from '../navigation/overlays';
 import { captureNavigationIdentity, type DriveReadIdentity } from '../settings/navigation-events';
 import { invalidateReadResources } from '../settings/read-resource';
 import { useReadResource } from '../settings/use-read-resource';
@@ -514,30 +515,6 @@ function QuestionRanks({ rows, ready, label, personal, showMetadata, showVersion
       </li>;
     })}
   </ol>;
-}
-
-function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange, triggerRef }: {
-  title: string; icon: ReactNode; compact?: boolean; children: ReactNode;
-  disabled?: boolean; isOpen: boolean; onOpenChange: (open: boolean) => void;
-  triggerRef?: Ref<HTMLButtonElement>;
-}) {
-  const t = useMessages('practice');
-  return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-    <Button ref={triggerRef} className="icon-button" aria-label={title} isDisabled={disabled}>
-      {icon}
-    </Button>
-    <ModalOverlay className="modal-overlay" isDismissable>
-      <Modal className={`app-modal${compact ? ' app-modal--compact' : ''}`}>
-        <Dialog className="app-dialog challenge-panel">{({ close }) => <>
-          <div className="dialog-heading">
-            <Heading slot="title">{title}</Heading>
-            <Button className="icon-button" aria-label={t('close')} onPress={close}><X size={20} aria-hidden="true" /></Button>
-          </div>
-          {children}
-        </>}</Dialog>
-      </Modal>
-    </ModalOverlay>
-  </DialogTrigger>;
 }
 
 function PublishedResultRow({ row, place, tied, showVersions, showVoice, showSpeed, compact, personalBest, canRemove, onRemove }: {

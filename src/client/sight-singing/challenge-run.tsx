@@ -1,7 +1,7 @@
 import { MicrophoneNotice } from '../playback/microphone-notice';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Mic, Square, UsersRound, createLucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMessages } from '../../i18n';
 import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
@@ -66,7 +66,8 @@ function withAlignment(take: SingingTake, alignment: AlignmentOutcome): SingingT
 }
 
 export function ChallengeRun({ practiceCue, document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
-  mix, reviewTools, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
+  mix, reviewTools, exerciseControl, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
+  exerciseControl?: ReactNode;
   reviewTools: HTMLDivElement | null;
   practiceCue: ReturnType<typeof createPracticeCue>;
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
@@ -478,8 +479,8 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
     </div>
     {state.phase === 'idle' && <div className="challenge-controls challenge-setup">
       <div className="challenge-practice-controls">
-        <ChallengePartControl label={t('sight.singVoice')} value={selected.id} options={parts}
-          onChange={id => { release(); practiceCue.prepare(); selectPart(id); }} />
+        {exerciseControl ?? <ChallengePartControl label={t('sight.singVoice')} value={selected.id} options={parts}
+          onChange={id => { release(); practiceCue.prepare(); selectPart(id); }} />}
         <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
         <ChallengeAudioToggle icon={TuningFork} label={t('sight.sustainedTonic')} pressed={drone}
           disabled={measuring} onClick={toggleTonic} />
