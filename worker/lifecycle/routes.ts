@@ -160,7 +160,8 @@ lifecycleRoutes.post("/choirs/:choirId/memberships/:membershipId", async (contex
   const change = action === "remove"
     ? "status = 'removed', removed_at = ?, removed_for_deletion_id = NULL"
     : "status = 'active', removed_at = NULL";
-  const result = await context.env.DB.prepare(`UPDATE memberships SET ${change}, lifecycle_revision = lifecycle_revision + 1, last_lifecycle_action = ?
+  const result = await context.env.DB.prepare(`UPDATE memberships SET ${change},
+      rehearsal_revision = rehearsal_revision + (grant_exercises OR grant_setlists), lifecycle_revision = lifecycle_revision + 1, last_lifecycle_action = ?
     WHERE id = ? AND choir_id = ? AND lifecycle_revision = ? AND removed_for_deletion_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = memberships.user_id)
       AND (? = 1 OR EXISTS (SELECT 1 FROM memberships AS actor WHERE actor.id = ? AND actor.status = 'active' AND (EXISTS (SELECT 1 FROM membership_capabilities WHERE id = actor.id AND removeMembers = 1))))

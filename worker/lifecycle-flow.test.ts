@@ -373,6 +373,28 @@ it("delegates only a bounded grant scope, protects trustees and keeps issued gra
   expect((await callWorker(`/api/choirs/${choirId}/join-code`, { headers: { cookie: target.cookie } })).status).toBe(403);
 });
 
+it("mirrors legacy edits during deployment and fences the old writer after a split", async () => {
+  const owner = await person("transition-owner@example.test"), member = await person("transition-member@example.test");
+  const choirId = await drive(owner, member), id = (await state(member.cookie)).memberships[0].id;
+  const path = `/api/choirs/${choirId}/memberships`;
+  const set = (enabled: boolean) => ({ operations: enabled ? ["editDriveInfo"] : [], sharedLayers: [] });
+  // The deployed Worker only updates these legacy columns and the membership revision.
+  const legacy = (use: boolean, grant: boolean) => env.DB.prepare(`UPDATE memberships SET permissions = ?,
+    management_scope = ?, spend_credits = 0, grant_credits = 0, lifecycle_revision = lifecycle_revision + 1 WHERE id = ?`)
+    .bind(JSON.stringify(set(use)), JSON.stringify(set(grant)), id).run();
+  const read = async () => (await callWorker(path + "?rehearsal=1", { headers: { cookie: member.cookie } })).json();
+  await legacy(true, false);
+  expect(await read()).toMatchObject({ capabilities: { operations: { operations: ["editDriveInfo", "manageExercises"] } } });
+  await legacy(false, true);
+  expect(await read()).toMatchObject({ capabilities: { operations: set(false), management: { operations: ["editDriveInfo", "manageExercises"] } } });
+  const split = await callWorker(`${path}/${id}/permissions?rehearsal=1`, { method: "PUT", headers: { cookie: owner.cookie, "content-type": "application/json" },
+    body: JSON.stringify({ expectedRevision: 2, operations: set(true), management: set(false) }) });
+  expect(split.status).toBe(204);
+  await expect(legacy(true, true)).rejects.toThrow("permission_writer_outdated");
+  expect(await env.DB.prepare("SELECT renameDrive, editDriveInfo, manage_exercises, grant_exercises FROM membership_capabilities WHERE id = ?")
+    .bind(id).first()).toEqual({ renameDrive: 1, editDriveInfo: 0, manage_exercises: 0, grant_exercises: 0 });
+});
+
 it("keeps rehearsal delegation bounded and preserves unseen grants on legacy saves", async () => {
   const owner = await person("owner-rehearsal@example.test");
   const trustee = await person("trustee-rehearsal@example.test");

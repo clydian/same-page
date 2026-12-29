@@ -85,7 +85,7 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
     db.prepare(`INSERT INTO permission_changes SELECT ?, ?, ?, display_name, ?, ?, ? FROM memberships WHERE ${condition}`)
       .bind(changeId, choirId, actorName, JSON.stringify(before), JSON.stringify({ operations: after.operations, management: after.management }), Date.now(), ...bindings),
     db.prepare(`UPDATE memberships SET permissions = ?, management_scope = ?, spend_credits = ?, grant_credits = ?,
-      manage_exercises = ?, arrange_setlists = ?, grant_exercises = ?, grant_setlists = ?, lifecycle_revision = lifecycle_revision + 1
+      manage_exercises = ?, arrange_setlists = ?, grant_exercises = ?, grant_setlists = ?, rehearsal_revision = rehearsal_revision + 1, lifecycle_revision = lifecycle_revision + 1
       WHERE ${condition}`).bind(legacyPermissionJson(after.operations), legacyPermissionJson(after.management),
         Number(after.operations.operations.includes("spendCredits")), Number(after.management.operations.includes("spendCredits")),
         Number(after.operations.operations.includes("manageExercises")), Number(after.operations.operations.includes("arrangeSetlists")),
