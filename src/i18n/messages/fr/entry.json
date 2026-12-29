@@ -531,8 +531,7 @@
         "step4": "Sélectionnez “Enregistrer”.",
         "step5": "Ajouter des partitions",
         "step6": "Ajoutez les partitions dans l’ordre du concert. Pour un rappel, choisissez Ajouter à nouveau.",
-        "step7": "Avec le droit de modification, choisissez Réordonner. Faites glisser une poignée ou touchez deux poignées, puis validez.",
-        "step8": "Avant le concert, enregistrez toutes les partitions hors ligne via le menu. Préparez séparément les pièces jointes et la lecture."
+        "step7": "Avec le droit de modification, choisissez Réordonner. Faites glisser une poignée ou touchez deux poignées, puis validez."
       },
       "merge": {
         "title": "Exporter le programme",
@@ -544,8 +543,15 @@
         "step6": "Avant le partage, vérifiez les notes personnelles dans le PDF."
       },
       "use": {
-        "title": "Ouvrir une référence",
-        "paragraph1": "Sélectionnez la référence pour ouvrir la partition. Si vous supprimez la référence, la partition reste dans la bibliothèque. Vous pouvez aussi ajouter un avis ou un lien au dossier."
+        "title": "Ajouter des références dans un dossier ordinaire",
+        "paragraph1": "Si vous pouvez importer des fichiers, ouvrez un dossier ordinaire dans Fichiers → Ressources ou créez-en un via Ajouter une ressource → Nouveau dossier. Choisissez Ajouter une ressource → Ajouter une référence à une partition, cochez les partitions et touchez Ajouter.",
+        "paragraph2": "Sélectionnez la référence pour ouvrir la partition. Si vous supprimez la référence, la partition reste dans la bibliothèque. Vous pouvez aussi ajouter un avis ou un lien au dossier."
+      },
+      "offline": {
+        "title": "Utiliser une setlist hors ligne",
+        "step1": "En ligne, ouvrez la setlist partagée dans Fichiers → Ressources. Aucun droit d’importation ou de modification n’est nécessaire.",
+        "step2": "Choisissez Actions du dossier → Enregistrer toutes les partitions hors ligne, puis touchez Enregistrer. Chaque partition est enregistrée une seule fois, même en cas de reprise.",
+        "step3": "Vérifiez que toutes les partitions originales sont disponibles hors ligne. Préparez les pièces jointes et la lecture séparément."
       }
     },
     "tools": {
