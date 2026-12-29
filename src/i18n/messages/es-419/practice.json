@@ -3,6 +3,7 @@
   "pdfChecking": "Buscando compases…",
   "pdfUnavailable": "Sin coincidencia fiable",
   "pdfConfirm": "Misma edición · Seguir",
+  "pdfGap": "Compás no localizado",
   "pdfStop": "Dejar de seguir",
   "piano": {
     "title": "Piano",

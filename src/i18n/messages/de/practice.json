@@ -3,6 +3,7 @@
   "pdfChecking": "Takte suchen…",
   "pdfUnavailable": "Keine sichere Zuordnung",
   "pdfConfirm": "Gleiche Ausgabe · Folgen",
+  "pdfGap": "Takt nicht gefunden",
   "pdfStop": "Folgen beenden",
   "piano": {
     "title": "Klavier",

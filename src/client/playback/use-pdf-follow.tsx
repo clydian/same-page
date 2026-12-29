@@ -52,7 +52,9 @@ export function usePdfFollow(source: PlaybackSource | null, pdf: PDFDocumentProx
         ? t('pdfUnavailable')
         : !following
           ? t('pdfConfirm')
-          : t('pdfStop');
+          : box
+            ? t('pdfStop')
+            : `${t('pdfGap')} · ${t('pdfStop')}`;
   const control = input && state?.status === 'ready' && isFit && (
     <Button
       className="pdf-follow"

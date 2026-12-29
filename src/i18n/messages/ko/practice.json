@@ -3,6 +3,7 @@
   "pdfChecking": "마디 찾는 중…",
   "pdfUnavailable": "일치 여부 불확실",
   "pdfConfirm": "같은 판본 확인 후 따라가기",
+  "pdfGap": "마디 위치 미확인",
   "pdfStop": "따라가기 중지",
   "piano": {
     "title": "피아노",

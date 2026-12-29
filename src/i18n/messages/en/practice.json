@@ -3,6 +3,7 @@
   "pdfChecking": "Locating bars…",
   "pdfUnavailable": "No reliable match",
   "pdfConfirm": "Same edition · Follow",
+  "pdfGap": "Measure not located",
   "pdfStop": "Stop following",
   "piano": {
     "title": "Piano",

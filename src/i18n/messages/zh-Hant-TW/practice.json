@@ -3,6 +3,7 @@
   "pdfChecking": "正在定位…",
   "pdfUnavailable": "無法比對原譜",
   "pdfConfirm": "確認同版並跟隨",
+  "pdfGap": "本小節未定位",
   "pdfStop": "停止跟隨",
   "piano": {
     "title": "鋼琴",
