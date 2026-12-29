@@ -44,8 +44,13 @@ for (const [name, engine, viewport] of [
   await navigateWithData("bootstrap", () => page.goto(app.origin + primary));
   await expect(page.locator(".file-row")).toHaveCount(36);
   await page.getByRole("searchbox").fill("排练曲目");
-  await page.evaluate(() => scrollTo(0, 500));
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
+  // Search queues a next-frame reset to the top. Scroll after that reset
+  // and let the library receive the scroll event before switching tabs.
+  const position = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => {
+    scrollTo(0, 500);
+    requestAnimationFrame(() => resolve(scrollY));
+  })));
+  expect(position).toBe(500);
 
   const navigation = page.getByRole("navigation", { name: "主导航" });
   const tab = label => navigation.getByRole("link", { name: label, exact: true });
