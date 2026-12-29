@@ -2,9 +2,10 @@ import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Form, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { useMessages } from "../../i18n";
+import { sharedLayerManagementResponseSchema } from "../../shared/annotations";
 import { MAX_INITIAL_SHARED_LAYERS, satbLayers } from "../../shared/initial-shared-layers";
 import { ViewSelector } from "../components/view-selector";
-import { diagnosticFetch } from "../diagnostics/diagnostics";
+import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { Dialog } from "../navigation/overlays";
 import { InviteSharing } from "../score-library/invite-sharing";
 import "./drive-setup.css";
@@ -38,14 +39,32 @@ export default function DriveSetup({ choirId, choirName, userId, onClose }: {
     const controller = request.current = new AbortController();
     setBusy(true);
     setError("");
+    const owner = { "x-same-page-owner-user-id": userId };
+    const submitted = layers.map(({ name, defaultColor }) => ({ name: name.trim(), defaultColor }));
     try {
       const response = await diagnosticFetch(`/api/choirs/${choirId}/initial-layers`, {
         method: "PUT", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
-        headers: { "content-type": "application/json", "x-same-page-owner-user-id": userId },
-        body: JSON.stringify(custom ? { layers: layers.map(({ name, defaultColor }) => ({ name, defaultColor })) } : { colors }),
+        headers: { "content-type": "application/json", ...owner },
+        body: JSON.stringify(custom ? { layers: submitted } : { colors }),
+      }).catch(() => null);
+      if (controller.signal.aborted) return;
+      if (response?.ok) return setInvite(true);
+      if (response && response.status !== 409) return setError(library("sharedLayerManagementFailedUpdateSharedLayer"));
+
+      // A lost reply can leave the drive non-pristine. Confirm this submission without replaying the write.
+      const current = await diagnosticFetch(`/api/choirs/${choirId}/shared-layers`, {
+        cache: "no-store", headers: owner, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(4_000)]),
       });
-      if (response.ok) setInvite(true);
-      else setError(response.status === 409 ? t("create.conflict") : library("sharedLayerManagementFailedUpdateSharedLayer"));
+      if (!current.ok) return setError(t("create.conflict"));
+      const snapshot = await parseDiagnosticResponse(current, sharedLayerManagementResponseSchema);
+      if (controller.signal.aborted) return;
+      const expected = custom ? submitted : satbLayers;
+      const matches = snapshot.drive.id === choirId && snapshot.layers.length === expected.length &&
+        snapshot.layers.every((layer, index) => layer.active && layer.deletedAt === null && layer.sortOrder === index &&
+          layer.name === expected[index].name && layer.defaultColor === (custom ? submitted[index].defaultColor : colors[index]) &&
+          (custom ? !satbLayers.some(item => item.slot === layer.slot) : layer.slot === satbLayers[index].slot));
+      if (matches) setInvite(true);
+      else setError(t("create.conflict"));
     } catch {
       if (!controller.signal.aborted) setError(t("create.conflict"));
     } finally {

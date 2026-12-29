@@ -212,7 +212,9 @@ annotationRoutes.get("/choirs/:choirId/shared-layer-preferences", async (context
 annotationRoutes.get("/choirs/:choirId/shared-layers", async (context) => {
   const choirId = context.req.param("choirId");
   const principal = await resolveContextPrincipal(context);
-  await requireOperation(context.env.DB, principal, choirId, "configureLayers");
+  const member = await requireOperation(context.env.DB, principal, choirId, "configureLayers");
+  const expectedOwner = context.req.header("x-same-page-owner-user-id");
+  if (expectedOwner !== undefined && (!member.isOwner || member.userId !== expectedOwner)) throw new AuthorizationError();
   const state = context.req.query("state") === "deleted" ? "deleted" : "current";
   const snapshot = await readSharedLayerManagement(context.env.DB, choirId, state);
   if (!snapshot) return context.json({ error: "choir_not_found" }, 404);
