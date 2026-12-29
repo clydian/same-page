@@ -221,3 +221,21 @@ it("applies order receipts only to matching cached IDs and preserves refreshed m
   await save([b.id, a.id], [a.id, b.id]);
   expect(await cached()).toEqual(changed);
 });
+
+it("walks a deep-linked setlist offline without persisting partial parent listings", async () => {
+  const { directory, drive, signal } = await cachedPdf();
+  const key = (id?: string) => materialDirectoryKey(directory.ownerKey, drive, id);
+  await localDatabase.system.delete(key());
+  const folder = { id: crypto.randomUUID(), name: "Concert" };
+  const setlist = { id: crypto.randomUUID(), name: "Set", isSetlist: true };
+  const score = { ...material("A", "file", setlist.id), kind: "score", scoreId: "a" };
+  const saved = { ancestors: [folder, setlist], items: [score, { ...score, id: crypto.randomUUID() }] };
+  await localDatabase.system.put({ key: key(setlist.id), value: JSON.stringify(saved) });
+  const read = (id?: string) => readMaterialDirectory("reader", drive, id, false, signal);
+  expect(await read()).toMatchObject({ pathsOnly: true, ancestors: [], items: [folder] });
+  expect(await read(folder.id)).toMatchObject({ pathsOnly: true, ancestors: [folder], items: [setlist] });
+  expect(await read(setlist.id)).toEqual(saved);
+  expect(await localDatabase.system.bulkGet([key(), key(folder.id)])).toEqual([undefined, undefined]);
+  await localDatabase.driveDirectories.put({ ...directory, accessRevoked: true });
+  expect(await read()).toBeNull();
+});

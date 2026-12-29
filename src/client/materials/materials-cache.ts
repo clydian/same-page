@@ -167,6 +167,27 @@ async function readWithMaterialCache<T>(
   }
 }
 
+// A deep link can leave only the setlist itself cached. Its breadcrumbs
+// prove individual paths, never a complete listing suitable for edits.
+async function cachedSetlistPaths(owner: string, choirId: string, folderId?: string) {
+  const children = new Map<string, MaterialEntry>();
+  let ancestors: MaterialDirectory["ancestors"] = [];
+  for (const { value } of await materialDirectories(owner, choirId).toArray()) {
+    const path = parseDirectory(value)?.ancestors;
+    if (!path?.at(-1)?.isSetlist) continue;
+    const parent = folderId ? path.findIndex(folder => folder.id === folderId) : -1;
+    if (folderId && parent < 0) continue;
+    const child = path[parent + 1];
+    if (!child || children.has(child.id)) continue;
+    ancestors = path.slice(0, parent + 1);
+    children.set(child.id, {
+      ...child, kind: "folder", parentId: folderId ?? null,
+      text: null, scoreId: null, url: null, sizeBytes: 0, updatedAt: 0,
+    });
+  }
+  return children.size ? { pathsOnly: true, ancestors, items: [...children.values()] } : undefined;
+}
+
 export function readMaterialDirectory(
   userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal,
   { requireFresh = false, preview, onFresh, current }: {
@@ -176,7 +197,10 @@ export function readMaterialDirectory(
     current?: MaterialDirectory;
   } = {},
 ) {
-  const restore = async (owner: string) => parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value);
+  const restore = async (owner: string) => {
+    const row = await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId));
+    return parseDirectory(row?.value) ?? cachedSetlistPaths(owner, choirId, folderId);
+  };
   return readWithMaterialCache(userId, choirId, { kind: "folder", id: folderId }, online, signal, {
     restore: async owner => requireFresh ? null : current ?? await restore(owner),
     load: async cache => {
