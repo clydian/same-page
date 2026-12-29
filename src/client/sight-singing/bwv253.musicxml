@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="4.0">
+  <work><work-title>Ach bleib’ bei uns, Herr Jesu Christ · BWV 253 · Soprano, first phrase</work-title></work>
+  <identification>
+    <creator type="composer">Johann Sebastian Bach</creator>
+    <source>Public Domain Mark 1.0 · Badische Landesbibliothek Karlsruhe, DonMusDr 3032,39.
+      F. Wüllner (ed.), Bach-Gesellschaft XXXIX, Leipzig: Breitkopf &amp; Härtel, [1892], p. 177, no. 1. https://digital.blb-karlsruhe.de/download/webcache/1000/8581700</source>
+  </identification>
+  <part-list><score-part id="P1"><part-name>Soprano</part-name></score-part></part-list>
+  <part id="P1">
+    <measure number="0" implicit="yes">
+      <attributes>
+        <divisions>2</divisions>
+        <key><fifths>3</fifths><mode>major</mode></key>
+        <time symbol="common"><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <!-- First phrase through the fermata, sung at written durations. Practice tempo only. Original soprano clef C1 rendered as G2 at sounding pitch. -->
+      <direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>80</per-minute></metronome></direction-type><sound tempo="80"/></direction>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
+    </measure>
+    <measure number="1">
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>1</duration><type>eighth</type></note>
+      <note><pitch><step>C</step><alter>1</alter><octave>5</octave></pitch><duration>2</duration><type>quarter</type></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
+      <note><pitch><step>F</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
+    </measure>
+    <measure number="2" implicit="yes">
+      <note><pitch><step>G</step><alter>1</alter><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
+      <note><pitch><step>A</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type></note>
+      <note><pitch><step>B</step><octave>4</octave></pitch><duration>2</duration><type>quarter</type><notations><fermata/></notations></note>
+    </measure>
+  </part>
+</score-partwise>

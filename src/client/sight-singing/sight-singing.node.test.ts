@@ -8,6 +8,7 @@ import { renderPracticeClicks } from '../playback/practice-metronome';
 import { exportPracticeAudio } from '../playback/practice-soundfont';
 import { createChoirBacking } from './choir-backing';
 import { buildMelody, loadMelodyScore, melodyAtSpeed, otherPartsPlayback, targetPitches, voicePlayback, type Melody } from './melody';
+import { publicExercises } from './public-exercises';
 import { previewDuration, startingPitch } from './note-preview';
 import { notationScore } from './notation-score';
 import { notationFeedbackAtVisit, type NotationFeedback } from './notation-feedback';
@@ -52,6 +53,17 @@ function melodyOf(input: string | Uint8Array = xml, first = 0, last = 4) {
   if (typeof melody === 'string') throw new Error(melody);
   return { document, melody };
 }
+
+it('keeps the Bach pickup and final partial bar on the same clock for scoring and replay', () => {
+  const phrase = publicExercises.find(exercise => exercise.id === 'bach-253')!;
+  const { document, melody } = melodyOf(phrase.xml, 0, 2);
+  expect(melody.duration).toBe(6);
+  const targets = melody.notes.map(({ midi, start, end }) => ({ midi, start, end }));
+  expect(targets.map(({ midi, start }) => [midi, start])).toEqual([
+    [69, 0], [69, .75], [71, 1.125], [73, 1.5], [69, 2.25], [66, 3], [68, 3.75], [69, 4.5], [71, 5.25],
+  ]);
+  expect(voicePlayback(document, document.voices[0], melody, 'answer')).toEqual(targets);
+});
 
 it('cues the first scored attack after rests, including the earliest line of a divided part', () => {
   const { document, melody } = melodyOf(xml, 2, 2);

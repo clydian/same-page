@@ -9,7 +9,7 @@ import { useSingingBacking } from './use-singing-backing';
 import { ChallengePartControl } from './challenge-setup-controls';
 import { buildMelody, loadMelodyScore } from './melody';
 import { PracticePanel } from './practice-panel';
-import { exerciseXml, publicExercises } from './public-exercises';
+import { publicExercises } from './public-exercises';
 import { groupSingingParts } from './singing-part';
 import { useChallengeMix } from './use-challenge-mix';
 import './sight-singing.css';
@@ -28,7 +28,7 @@ export default function PublicPractice() {
   const [measuring, setMeasuring] = useState(false);
   const [reviewTools, setReviewTools] = useState<HTMLDivElement | null>(null);
   const { document, parts } = useMemo(() => {
-    const document = loadMelodyScore(exerciseXml(exercise.bars));
+    const document = loadMelodyScore(exercise.xml);
     const parts = groupSingingParts(document.singingVoices.flatMap(voice => {
       const melody = buildMelody(document, voice, 0, document.visits.length - 1);
       return typeof melody === 'string' ? [] : [{ voice, melody }];

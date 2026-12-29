@@ -1,13 +1,15 @@
-// Original one-voice drills written for Same Page. No imported editions or recordings.
-// Each string is one 4/4 bar. Uppercase = quarter, lowercase = eighth, - extends a quarter.
-// Rendering, reference playback and scoring all use the same MusicXML.
+import bachPhrase from './bwv253.musicxml?raw';
+
 export const publicExercises = [
-  { id: 'steps', title: 'publicSteps', bars: ['CDED', 'EDC-'] },
-  { id: 'thirds', title: 'publicThirds', bars: ['CEGE', 'FDG-', 'ECFD', 'EDC-'] },
-  { id: 'eighths', title: 'publicEighths', bars: ['CdeGE', 'FgaG-', 'AECge', 'FdeC-'] },
+  { id: 'steps', title: 'publicSteps', xml: drill(['CDED', 'EDC-']) },
+  { id: 'thirds', title: 'publicThirds', xml: drill(['CEGE', 'FDG-', 'ECFD', 'EDC-']) },
+  { id: 'eighths', title: 'publicEighths', xml: drill(['CdeGE', 'FgaG-', 'AECge', 'FdeC-']) },
+  { id: 'bach-253', title: 'publicBach253', xml: new TextEncoder().encode(bachPhrase) },
 ] as const;
 
-export function exerciseXml(bars: readonly string[]) {
+// Original Same Page drills. Each string is one 4/4 bar.
+// Uppercase = quarter, lowercase = eighth, - extends a quarter.
+function drill(bars: readonly string[]) {
   const measures = bars.map((bar, index) => {
     const notes = bar.match(/[A-G]-?|[a-g]/g)?.map(token => {
       const step = token[0]!.toUpperCase();
