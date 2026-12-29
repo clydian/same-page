@@ -18,7 +18,7 @@ export function exerciseXml(bars: readonly string[]) {
     return `<measure number="${index + 1}">${index === 0 ? `
       <attributes><divisions>2</divisions><key><fifths>0</fifths></key>
         <time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef>
-      </attributes><direction><sound tempo="84"/></direction>` : ''}${notes}</measure>`;
+      </attributes><direction><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>84</per-minute></metronome></direction-type><sound tempo="84"/></direction>` : ''}${notes}</measure>`;
   });
   return new TextEncoder().encode(`<?xml version="1.0" encoding="UTF-8"?>
     <score-partwise version="3.1">
