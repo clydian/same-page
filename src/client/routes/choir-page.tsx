@@ -1,4 +1,5 @@
-import { useReturnState, useVisitStorage } from "../navigation/navigation-context";
+import { useMaterialsView } from "../materials/use-materials-view";
+import { useReturnState } from "../navigation/navigation-context";
 import { FeedbackMessage } from "../components/feedback-message";
 import { GoExpiryReminder } from "../drives/go-expiry-reminder";
 import { useFeedbackMessage } from "../components/use-feedback-message";
@@ -111,7 +112,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const { library, snapshot } = useDriveLibrary(cacheOwner, choirId, Boolean(identity.authenticatedUserId),
     !identity.restoring && !restoringPresentation && (Boolean(userId) || identity.onlineState !== "checking"), presentationSessionId, !materials);
   const { access, view: { search }, scores: visibleScores, refreshMessage: searchMessage, joining: busy } = snapshot;
-  const [materialSearch, setMaterialSearch] = useReturnState(`materials-search:${cacheOwner}:${choirId}`, "");
   const [materialSort, setMaterialSort] = useState(() => readMaterialsSort(cacheOwner, choirId));
   const materialsBlocked = identity.onlineState === "signed-out" || snapshot.reading.authority === "signed-out" ||
     (access.kind === "opened" && Boolean(access.retained || (!access.local && !access.isMember)));
@@ -146,17 +146,12 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   }, [playbackSelection, exportSelection]);
   const [materialDirectory, setMaterialDirectory] = useState<MaterialDirectory>();
   const inSetlist = materialDirectory?.ancestors.at(-1)?.isSetlist;
-  const { store, key: materialScrollKey } = useVisitStorage(`material-scroll:${cacheOwner}:${choirId}`);
-  useLayoutEffect(() => {
-    const top = store?.get(materialScrollKey);
-    if (!materials || !materialDirectory || typeof top !== "number") return;
-    document.documentElement.scrollTop = top;
-    store?.delete(materialScrollKey);
-  }, [materials, materialDirectory, store, materialScrollKey]);
+  const { search: materialSearch, setSearch: setMaterialSearch, remember: rememberMaterials } =
+    useMaterialsView(cacheOwner, choirId, folderId, !!materials && !!materialDirectory && materialDirectory.ancestors.at(-1)?.id === folderId);
   const beforeScoreOpen = (score: ScoreSummary, scrollY = window.scrollY) => {
     setOpenedScoreId(score.id);
     startLoadingJourney("open-score", classifyReaderOpen(userId ?? "guest", choirId, score.id));
-    if (materials) store?.set(materialScrollKey, scrollY);
+    if (materials) rememberMaterials(scrollY);
     else library.prepareScoreOpen(scrollY);
     rememberReaderScore(userId ?? "guest", score);
   };
@@ -447,7 +442,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
         sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
         onManualOrderSaved={() => updateMaterialsSort("manual")}
-        onDirectoryChange={setMaterialDirectory} scoreActions={scoreActions}
+        onFolderOpen={() => rememberMaterials()} onDirectoryChange={setMaterialDirectory} scoreActions={scoreActions}
         writable={writable} capabilities={capabilities} scores={result.scores} />
     </DrivePage>
     {attachmentSelection && rowScores.some(score => score.id === attachmentSelection.score.id) && attachmentDialog}

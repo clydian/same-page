@@ -428,10 +428,14 @@ test("drive materials persist, share references, and merge the ordered folder wi
   await navigationPage.goto(root);
   await navigationPage.getByRole("navigation", { name: "云盘栏目" }).getByRole("link", { name: "资料", exact: true }).click();
   const folderLink = navigationPage.getByRole("link", { name: /^周末演出/ });
+  const search = navigationPage.getByRole("searchbox");
+  await search.fill("周末");
   await folderLink.click();
   await expect(navigationPage).toHaveURL(folderUrl);
+  await expect(search).toHaveValue("");
   await navigationPage.goBack();
   await expect(navigationPage).toHaveURL(root + "/materials");
+  await expect(search).toHaveValue("周末");
   await folderLink.click();
   const bottom = navigationPage.getByRole("navigation", { name: "主导航" });
   await bottom.getByRole("link", { name: "工具", exact: true }).click();

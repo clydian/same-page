@@ -46,10 +46,11 @@ type Task = { action: "choose" | "export" | "offline" } | { action: "add"; kind:
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
 export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
-  onReorderingChange, onManualOrderSaved, writable, capabilities, scores, scoreActions, onDirectoryChange }: {
+  onReorderingChange, onManualOrderSaved, writable, capabilities, scores, scoreActions, onFolderOpen, onDirectoryChange }: {
   choirId: string; folderId?: string; userId: string; sessionId: string | null; directories: Map<string | undefined, MaterialDirectory>; search: string;
   sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
   scoreActions(score: ScoreSummary, content: ReactNode, rowId: string): { controls: ReactNode; rows: ReactNode; link: ReactNode };
+  onFolderOpen(): void;
   onDirectoryChange(directory?: MaterialDirectory): void;
   writable: boolean; capabilities: DriveCapabilities; scores: ScoreSummary[];
 }) {
@@ -299,6 +300,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         await forgetRemovedMaterial(userId, choirId, entry, controller.signal).catch(() => {});
       }
       if (task?.action === "add" && task.isSetlist && entryId && receipt?.id === entryId) {
+        onFolderOpen();
         void navigate(materialsPath(choirId, entryId));
       }
       onSaved?.();
@@ -386,10 +388,10 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         {order.selected !== undefined && <small role="status">{t("materials.tapTarget", { position: order.selected + 1 })}</small>}
       </header> : folderId && <div className="material-folder-header">
         <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
-          <Link to={materialsPath(choirId)}>{t("materials.title")}</Link>
+          <Link state={{ materialBreadcrumb: true }} to={materialsPath(choirId)}>{t("materials.title")}</Link>
           {displayed?.ancestors.map(({ id, name }) => <span key={id}>
             <ChevronRight size={14} aria-hidden="true" />
-            {id === folderId ? <strong aria-current="page">{name}</strong> : <Link to={materialsPath(choirId, id)}>{name}</Link>}
+            {id === folderId ? <strong aria-current="page">{name}</strong> : <Link state={{ materialBreadcrumb: true }} to={materialsPath(choirId, id)}>{name}</Link>}
           </span>)}
         </nav>
         {currentFolder && directory && (reordering
@@ -448,7 +450,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
           const actions = score && item.kind === "score" && !ordering ? scoreActions(score, content, item.id) : null;
           // The local copy is read-only. No external URLs or mutations.
           if (!directory && !actions) return <li className="file-row material-row" key={item.id}>
-            {item.kind === "folder" ? <Link className="file-row__open" to={materialsPath(choirId, item.id)}>{content}</Link>
+            {item.kind === "folder" ? <Link className="file-row__open" onClick={onFolderOpen} to={materialsPath(choirId, item.id)}>{content}</Link>
               : item.kind === "text" || item.kind === "file"
                 ? <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>
                 : <div className="file-row__open" aria-disabled="true">{content}</div>}
@@ -466,7 +468,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
               {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{setlist ? t("materials.removeMusic") : reader("delete")}</MenuItem>}
             </>}>
               {openMenu => actions ? <>{actions.link}{actions.controls}</>
-                : item.kind === "folder" ? <FileOpenLink className="file-row__open" to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
+                : item.kind === "folder" ? <FileOpenLink className="file-row__open" onClick={onFolderOpen} to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
                 : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
                 : linkUrl ? <a className="file-row__open" aria-label={`${name} ${detail}`} href={linkUrl} target="_blank" rel="noopener noreferrer">{content}</a>
                 : item.kind === "score" ? <div className="file-row__open">{content}</div>
