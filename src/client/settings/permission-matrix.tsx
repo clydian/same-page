@@ -1,5 +1,6 @@
 import { useMessages } from "../../i18n";
-import { permissionMessageKeys } from "./permission-messages";
+import type { PermissionLayer } from "../drives/read-drive-members";
+import { permissionLayerName, permissionMessageKeys } from "./permission-messages";
 import { Info } from "lucide-react";
 import { Button, DialogTrigger, Heading, Popover } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
@@ -18,7 +19,7 @@ const descriptions: Record<Operation, string> = {
 
 export function PermissionMatrix({ focus, value, scope, granting, disabled, layers, onChange }: {
   focus?: string; value: PermissionSet; scope: PermissionSet; granting: boolean; disabled: boolean;
-  layers: { slot: string; name: string }[];
+  layers: PermissionLayer[];
   onChange: (value: PermissionSet) => void;
 }) {
   const t = useMessages("library");
@@ -42,7 +43,7 @@ export function PermissionMatrix({ focus, value, scope, granting, disabled, laye
   const layerRows = <>
     {scope.sharedLayers === "all" && row("all-layers", t("membershipManagementEditAllSharedLayers"), t("permissionMatrixContainsCurrentFutureShared"),
       all, next => ({ ...value, sharedLayers: next ? "all" : [] }))}
-    {available.map(layer => row(`layer:${layer.slot}`, t("permissionMatrixEdit", { name: layer.name }), t("permissionMatrixAllowsCreationModificationDeletion"),
+    {available.map(layer => row(`layer:${layer.slot}`, t("permissionMatrixEdit", { name: permissionLayerName(layer, t) }), t("permissionMatrixAllowsCreationModificationDeletion"),
       all || value.sharedLayers.includes(layer.slot), next => ({
         ...value, sharedLayers: value.sharedLayers === "all" ? "all" : next ? [...value.sharedLayers, layer.slot] : value.sharedLayers.filter(slot => slot !== layer.slot),
       }), all))}

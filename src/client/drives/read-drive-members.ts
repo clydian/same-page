@@ -3,6 +3,8 @@ import { denyDriveInfo, saveSettingsSummary } from "./drive-usage-summary";
 import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 
+export type PermissionLayer = { slot: string; name: string; paused?: number };
+
 export async function readDriveMembers(owner: string, choirId: string, name: string, signal: AbortSignal) {
   signal.throwIfAborted();
   // Reject a denial immediately. Hold transient failures until both reads
@@ -20,7 +22,7 @@ export async function readDriveMembers(owner: string, choirId: string, name: str
   if ("error" in members) throw members.error;
   if ("error" in definitions) throw definitions.error;
   const next = await parseDiagnosticResponse(members, managedMembershipsSchema);
-  const layers = (await definitions.json()).layers as { slot: string; name: string }[];
+  const layers = (await definitions.json()).layers as PermissionLayer[];
   if (owner !== "guest") {
     const active = next.memberships.filter(member => member.status === "active");
     // Display names are user supplied. Omit email-like names from the offline copy.

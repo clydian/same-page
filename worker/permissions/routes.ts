@@ -101,6 +101,6 @@ permissionRoutes.get("/choirs/:choirId/permission-changes", async context => {
 permissionRoutes.get("/choirs/:choirId/permission-layers", async context => {
   const choirId = context.req.param("choirId");
   await readPermissionMember(context.env.DB, await resolveContextPrincipal(context), choirId);
-  const rows = await context.env.DB.prepare("SELECT slot, name FROM choir_shared_layer_settings WHERE choir_id = ? ORDER BY sort_order, slot").bind(choirId).all();
+  const rows = await context.env.DB.prepare("SELECT slot, name, (active = 0 OR deleted_at IS NOT NULL) AS paused FROM choir_shared_layer_settings WHERE choir_id = ? ORDER BY sort_order, slot").bind(choirId).all();
   return context.json({ layers: rows.results });
 });

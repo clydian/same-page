@@ -1,7 +1,7 @@
 import { useMessages, getCurrentLocale, getMessages } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { lifecycleError } from "../auth/lifecycle-error";
-import { SettingsRequestError } from "./settings-request";
+import { confirmedDriveDenial, SettingsRequestError } from "./settings-request";
 import { settingsError } from "./settings-error";
 import { captureSettingsLifetime, invalidateSettingsLifetime, useSettingsLifetime } from "./use-settings-lifetime";
 
@@ -20,6 +20,7 @@ type Submission = {
   recoverUnconfirmed?: (isCurrent: Current) => Promise<boolean>;
   refresh?: boolean;
   successMessage?: string;
+  requireDriveDenialCode?: boolean;
   rejectionMessage?: (status: number, body: unknown) => string;
 };
 
@@ -113,6 +114,9 @@ export function useSettingsMutation({ enabled = true, paused = false, refresh: r
       if (!response.ok) {
         const body = await response.json().catch(() => null);
         const error = new SettingsRequestError(response.status, typeof body?.error === "string" ? body.error : undefined);
+        if (submission.requireDriveDenialCode && [401, 403].includes(response.status) && !confirmedDriveDenial(response.status, error.code)) {
+          return await recover(error);
+        }
         if (response.status >= 500) return await recover(error);
         return publish({ kind: response.status === 401 || response.status === 403 ? "revoked" : "failed",
           error, message: submission.rejectionMessage?.(response.status, body) });

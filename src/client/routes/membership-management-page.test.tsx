@@ -240,3 +240,47 @@ it("drops warm members when a denied read races a failed layer request", async (
   await waitFor(() => expect(screen.queryByText("小花")).not.toBeInTheDocument());
   await screen.findByRole("alert");
 });
+
+it("keeps a draft behind a reread after a proxy 403 but clears the directory on confirmed denial", async () => {
+  let writes = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === "PUT") return ++writes === 1 ? new Response("gateway", { status: 403 })
+      : Response.json({ error: "forbidden" }, { status: 403 });
+    if (url.endsWith("/management")) return Response.json(overview);
+    if (url.endsWith("/permission-layers")) return Response.json({ layers: [] });
+    if (url.endsWith("/permission-changes")) return Response.json({ changes: [] });
+    return Response.json(state);
+  }));
+  render(page());
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
+  fireEvent.click(screen.getByText("编辑权限"));
+  const upload = screen.getByRole("checkbox", { name: "上传文件：可以操作" });
+  fireEvent.click(upload);
+  const save = screen.getByRole("button", { name: "保存 小花 的权限" });
+  fireEvent.click(save);
+  await screen.findByText(/操作结果未确认/);
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "重新读取成员列表" }));
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(upload).toBeChecked();
+  expect(writes).toBe(1);
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByText("小花")).not.toBeInTheDocument());
+});
+
+it("shows suspended grants in both views without claiming current edit access", async () => {
+  const capabilities = effectiveCapabilities(false, emptyPermissions(), emptyPermissions());
+  const granted = { ...member, operations: { ...emptyPermissions(), sharedLayers: ["S"] } };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? Response.json({ ...overview, capabilities })
+    : url.endsWith("/permission-layers") ? Response.json({ layers: [{ slot: "S", name: "Soprano", paused: 1 }] })
+    : Response.json({ capabilities, actorId: "owner", memberships: [granted] })));
+  render(page());
+  fireEvent.click(await screen.findByRole("button", { name: "小花" }));
+  expect(screen.getByText("Soprano（暂停编辑）")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
+  expect(screen.queryByText("已移除成员")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "按权限找人" }));
+  fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "layer:S" } });
+  expect(within(screen.getByRole("region", { name: "已授权，暂停编辑" })).getByText("小花")).toBeVisible();
+  expect(screen.queryByRole("region", { name: "可以操作" })).not.toBeInTheDocument();
+});
