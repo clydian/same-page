@@ -145,7 +145,8 @@ for (const [name, engine, viewport] of [
   await expect(page.getByRole("button", { name: "新建题目", exact: true })).toHaveCount(0);
   await page.goto(app.origin + "/choirs/visual-preview-choir/tools?experience=1");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
-  await expect(challenge).toHaveCount(0);
+  await expect(challenge).toHaveAttribute("href", "/app/sight-singing");
+  await expect(rhythm).toHaveCount(0);
   await expect(metronome).toHaveAttribute("href", "/app/choirs/visual-preview-choir/tools/metronome?experience=1");
   if (tablet) {
     const pitchEdges = await edges(pitch);

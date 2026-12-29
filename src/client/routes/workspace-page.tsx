@@ -73,12 +73,6 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
           <h2>{practice("musicTools")}</h2>
         </>}
         <ul className="workspace-tools" role="list">
-          {!showPractice && <li>
-            <Link className="workspace-tool" to="/sight-singing">
-              <Mic size={40} strokeWidth={1.6} aria-hidden="true" />
-              <strong>{practice("sightPractice")}</strong>
-            </Link>
-          </li>}
           {showPractice && <li>
             <Link className="workspace-tool" to={`${drive}/tools/transcription`} aria-label={practice("transcription.title")} aria-describedby={statusId}>
               <FileMusic size={40} strokeWidth={1.6} aria-hidden="true" />
@@ -97,6 +91,12 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
               </Link>
             </li>
           ))}
+          {!showPractice && <li>
+            <Link className="workspace-tool" to="/sight-singing">
+              <Mic size={40} strokeWidth={1.6} aria-hidden="true" />
+              <strong>{practice("sightPractice")}</strong>
+            </Link>
+          </li>}
         </ul>
       </div>
       {/* Consume the request before the dialog adds its Back checkpoint. */}

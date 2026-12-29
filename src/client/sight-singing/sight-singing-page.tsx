@@ -147,6 +147,8 @@ function ChallengeEntry({ choirId, exerciseType, denied, signedOut = false, load
         : denied ? <p role="status"><span>{t('sight.needMember', { practice })}</span>{' '}<Link to="/drives?join=1" state={isPracticePath(target) ? { practiceReturn: target } : undefined}>{entry('drive.join')}</Link></p>
           : <p role="status">{t(online ? 'sight.publishedError' : 'sight.connectToLoad')}{online && <>{' '}
             <button type="button" className="text-button" onClick={retry}>{entry('identity.retryConnection')}</button></>}</p>}
+      {!loading && (signedOut || denied) && exerciseType === 'sight-singing' && !params.has('question') &&
+        <p><Link className="secondary-button" to="/sight-singing">{entry('home.publicPractice')}</Link></p>}
     </main>
   </div>;
 }
