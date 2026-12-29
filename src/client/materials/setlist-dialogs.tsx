@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { useMessages } from "../../i18n";
-import type { MaterialEntry } from "../../shared/drive-materials";
+import type { MaterialDirectory, MaterialEntry } from "../../shared/drive-materials";
 import type { ScoreSummary } from "../../shared/scores";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { OfflinePreparation } from "../offline/offline-score";
@@ -42,20 +42,15 @@ export function DeleteSetlistDialog({ userId, choirId, entry, busy, writable, er
   </LibraryTaskDialog>;
 }
 
-export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores, writable, onClose }: Props & {
+export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirectory, refreshScores, items, scores, writable, onClose }: Props & {
+  refreshScores(): Promise<ScoreSummary[] | undefined>;
+  refreshDirectory(signal: AbortSignal): Promise<MaterialDirectory | undefined>;
   folderId: string; items: MaterialEntry[]; scores: Map<string, ScoreSummary>;
 }) {
   const t = useMessages("library");
   const reader = useMessages("reader");
-  // Work once per original, even for encores. Keep the displayed order as the
-  // baseline so a partial or stale catalog never earns a success message.
-  const [snapshot] = useState(() => ({
-    order: items.map(item => item.id),
-    originals: [...new Map(items.map(item => [item.scoreId, item])).values()],
-  }));
-  const [result, setResult] = useState<{ verified: ScoreSummary[]; failed: string[] }>();
-  const [running, setRunning] = useState(false);
-  const [changed, setChanged] = useState(false);
+  const [result, setResult] = useState<{ order: string[]; verified: ScoreSummary[]; failed: string[] }>();
+  const [phase, setPhase] = useState<"idle" | "running" | "unconfirmed" | "changed">("idle");
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), []);
 
@@ -65,13 +60,24 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
     const current = captureNavigationIdentity();
     const verified: ScoreSummary[] = [];
     const missing: string[] = [];
-    setRunning(true);
+    setPhase("running");
     setResult(undefined);
-    setChanged(false);
     try {
-      for (const item of snapshot.originals) {
+      const fresh = await refreshDirectory(controller.signal);
+      if (controller.signal.aborted || !current()) return;
+      if (!fresh?.ancestors.at(-1)?.isSetlist) { setPhase("unconfirmed"); return; }
+      const order = fresh.items.map(item => item.id);
+      const originals = new Map(fresh.items.map(item => [item.scoreId, item]));
+      let catalog = scores;
+      if ([...originals.keys()].some(id => id && !scores.has(id))) {
+        const latest = await refreshScores().catch(() => undefined);
         if (controller.signal.aborted || !current()) return;
-        const score = item.scoreId && scores.get(item.scoreId);
+        if (!latest) { setPhase("unconfirmed"); return; }
+        catalog = new Map(latest.map(score => [score.id, score]));
+      }
+      for (const item of originals.values()) {
+        if (controller.signal.aborted || !current()) return;
+        const score = item.scoreId && catalog.get(item.scoreId);
         if (!score || score.choirId !== choirId) { missing.push(scoreDisplayName(item.name)); continue; }
         const workspace = createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, score.id);
         try {
@@ -88,31 +94,35 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
         } catch { missing.push(scoreDisplayName(score.fileName)); }
       }
       const local = await readMaterialDirectory(userId, choirId, folderId, false, controller.signal);
-      if (!local?.ancestors.at(-1)?.isSetlist || !sameOrder(local.items, snapshot.order)) setChanged(true);
-      setResult({ verified, failed: missing });
-    } catch { setChanged(true); }
+      if (!local?.ancestors.at(-1)?.isSetlist || !sameOrder(local.items, order)) setPhase("changed");
+      else {
+        setResult({ order, verified, failed: missing });
+        setPhase("idle");
+      }
+    } catch { setPhase("changed"); }
     finally {
       operation.current = null;
-      if (!controller.signal.aborted) setRunning(false);
     }
   }
 
   // Replacing a PDF changes neither the reference IDs nor their order. A
   // refresh can announce the replacement even after the last save finished.
-  const stale = changed || !sameOrder(items, snapshot.order) || result?.verified.some(score => !scores.has(score.id));
+  const running = phase === "running";
+  const unconfirmed = phase === "unconfirmed";
+  const stale = phase === "changed" || (result && (!sameOrder(items, result.order) || result.verified.some(score => !scores.has(score.id))));
   const updates = result?.verified.flatMap(saved => {
     const current = scores.get(saved.id);
     return current && current.currentVersion.id !== saved.currentVersion.id ? [current] : [];
   }) ?? [];
   const failed = result?.failed ?? [];
   const done = result && !updates.length && !failed.length;
-  const message = stale ? t("materials.catalogChanged") : running ? t("saving")
-    : done ? t("materials.offlineReady") : t("materials.offlineHint");
+  const message = stale ? t("materials.catalogChanged") : unconfirmed ? t("materials.unconfirmedSetlist") : running ? t("saving")
+    : done && !result.order.length ? t("materials.emptySetlist") : done ? t("materials.offlineReady") : t("materials.offlineHint");
   return <LibraryTaskDialog title={t("materials.saveAll")} size="compact" onClose={onClose}>
     {!stale && updates.length > 0 ? <div role="status">
       <p>{t("materials.offlineUpdate", { count: updates.length })}</p>
       <ul className="setlist-score-names">{updates.map(score => <li key={score.id}>{scoreDisplayName(score.fileName)}</li>)}</ul>
-    </div> : (stale || !failed.length) && <p role={stale ? "alert" : "status"}>{message}</p>}
+    </div> : (stale || !failed.length) && <p role={stale || unconfirmed ? "alert" : "status"}>{message}</p>}
     {!stale && failed.length > 0 && <div role="alert">{t("materials.offlineFailed")}
       <ul className="setlist-score-names">{failed.map((name, i) => <li key={i}>{name}</li>)}</ul>
     </div>}
@@ -120,7 +130,7 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
       {stale || done ? <Button className="primary-button" onPress={onClose}>{stale ? t("close") : reader("done")}</Button> : <>
         <Button className="secondary-button" onPress={onClose}>{t("cancel")}</Button>
         {!running && <Button className="primary-button" isDisabled={!writable} onPress={() => void save()}>
-          {failed.length ? t("retry") : updates.length ? t("materials.saveLatest") : t("save")}
+          {unconfirmed || failed.length ? t("retry") : updates.length ? t("materials.saveLatest") : t("save")}
         </Button>}
       </>}
     </div>

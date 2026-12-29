@@ -787,6 +787,7 @@
     "saveAll": "모든 악보 오프라인 저장",
     "offlineHint": "악보만 저장합니다. 첨부 파일과 재생 자료는 제외됩니다.",
     "offlineReady": "이제 오프라인에서 악보를 열 수 있습니다.",
+    "unconfirmedSetlist": "최신 세트리스트을 확인할 수 없습니다. 저장한 악보는 계속 열 수 있습니다.",
     "catalogChanged": "세트리스트를 다시 열고 저장해 주세요.",
     "emptySetlist": "추가된 악보가 없습니다.",
     "offlineUpdate": "악보 {count}개가 업데이트되었습니다. 이전 버전도 오프라인에서 열 수 있습니다.",

@@ -787,6 +787,7 @@
     "saveAll": "Alle Noten offline speichern",
     "offlineHint": "Nur Noten werden gespeichert, ohne Anhänge und Wiedergabedateien.",
     "offlineReady": "Die Noten sind jetzt offline verfügbar.",
+    "unconfirmedSetlist": "Die aktuelle Setlist konnte nicht überprüft werden. Gespeicherte Noten lassen sich weiterhin öffnen.",
     "catalogChanged": "Öffne die Setlist erneut und versuche es noch einmal.",
     "emptySetlist": "Diese Setlist ist leer.",
     "offlineUpdate": "{count, plural, one {Für # Partitur gibt es eine neue Fassung. Die bisherige bleibt offline verfügbar.} other {Für # Partituren gibt es neue Fassungen. Die bisherigen bleiben offline verfügbar.}}",

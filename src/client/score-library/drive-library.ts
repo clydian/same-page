@@ -164,6 +164,18 @@ export class DriveLibrary {
 
   changed = () => this.reload();
 
+  // Saving offline and reconciling a write both need a persisted directory,
+  // not the last usable list that ordinary navigation keeps on failure.
+  refreshPersistedScores = async () => {
+    const signal = this.ownerSignal;
+    await this.reload({ requirePersistence: true });
+    signal.throwIfAborted();
+    const { access, reading, refreshMessage } = this.snapshot;
+    if (!this.isActive() || this.request || this.confirmedAt === -Infinity || refreshMessage ||
+        reading.authority !== "confirmed" || access.kind !== "opened") throw new Error("drive_refresh_unconfirmed");
+    return access.isMember ? access.result.scores : undefined;
+  };
+
   // A connection change replaces a read, not the user's first-visit intent.
   // Keep the pending read's requirements: a local projection can already be
   // visible while first-visit admission or required persistence is unfinished.
@@ -250,12 +262,8 @@ export class DriveLibrary {
       void this.load(false, true);
       return change;
     }
-    await this.reload({ requirePersistence: true });
+    await this.refreshPersistedScores();
     signal.throwIfAborted();
-    // Ordinary navigation keeps a usable list on failure; recovery must positively
-    // confirm a fresh read before the submission module can release its retry gate.
-    if (!this.isActive() || this.request || this.confirmedAt === -Infinity || this.snapshot.refreshMessage ||
-        this.snapshot.reading.authority !== "confirmed") throw new Error("drive_refresh_unconfirmed");
     if (this.scoreChanges.get(scoreId) === pending) this.scoreChanges.delete(scoreId);
     return change;
   };
