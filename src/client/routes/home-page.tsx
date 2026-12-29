@@ -90,7 +90,7 @@ function HomeContent({ identity }: { identity: ApplicationIdentity }) {
         return;
       }
       startLoadingJourney("enter-drive", "warm");
-      void navigate(`/choirs/${choir.id}`);
+      void navigate(`/choirs/${choir.id}?experience=1`);
     });
     return () => {
       active = false;
@@ -98,7 +98,7 @@ function HomeContent({ identity }: { identity: ApplicationIdentity }) {
   }, [previewAttempt, userId, navigate, setPreviewMessage]);
 
   const previewAction = previewChoir ? (
-    <Link className={hasDriveIdentity ? "hero-text-link" : "secondary-button"} to={`/choirs/${previewChoir.id}`}
+    <Link className={hasDriveIdentity ? "hero-text-link" : "secondary-button"} to={`/choirs/${previewChoir.id}?experience=1`}
       onClick={() => startLoadingJourney("enter-drive", "warm")}>
       {t("home.preview")}
     </Link>

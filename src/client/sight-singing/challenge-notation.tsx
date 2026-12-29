@@ -213,10 +213,11 @@ function tintNoteheads(group: SVGGElement, heads: AssessedHead[], sheet: DOMRect
   }
 }
 
-export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmSelection, rhythmInspection }: {
+export function ChallengeNotation({ solo, reviewTools, reviewCursor, score, voice, partView, melody, measure, elapsed, positioned, followRun, attemptReset, onReady, sounding, onNote, onMeasure, feedback, showSolfege, pitchFrames, traceMode, traceThrough, bpm, tempoBeat = '♩', rhythm, rhythmMarks, rhythmSelection, rhythmInspection }: {
   score: MelodyScore['score']; voice: MelodyVoice; melody: Pick<Melody, 'measures' | 'staffBeats'>; measure: MelodyMeasure; elapsed: number; positioned: boolean; followRun: number;
   reviewTools?: HTMLDivElement | null;
   reviewCursor?: boolean;
+  solo?: boolean;
   partView?: 'part' | 'unmatched';
   attemptReset: number;
   onReady?: () => void; sounding?: NotationNoteHit;
@@ -505,13 +506,13 @@ export function ChallengeNotation({ reviewTools, reviewCursor, score, voice, par
         rememberAnchor();
         setScale(value);
       }} />
-      <select aria-label={t('sight.scoreScope')} value={scope} onChange={event => {
+      {!solo && <select aria-label={t('sight.scoreScope')} value={scope} onChange={event => {
         rememberAnchor();
         setScope(event.target.value === 'full' ? 'full' : 'part');
       }}>
         <option value="part">{t('sight.scorePart')}</option>
         <option value="full">{t('sight.scoreFull')}</option>
-      </select>
+      </select>}
       <select aria-label={t('sight.scoreScroll')} value={direction} onChange={event => {
         rememberAnchor();
         setDirection(event.target.value === 'horizontal' ? 'horizontal' : 'vertical');

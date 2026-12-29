@@ -50,7 +50,7 @@ export async function website(request: Request, env: Env) {
   if (read && pathname === "/sample") {
     const choir = await readPreviewChoir(env.DB);
     return new Response(null, { status: 302, headers: {
-      ...noStore, "X-Robots-Tag": "noindex", Location: choir ? "/app/choirs/" + encodeURIComponent(choir.id) : "/app/",
+      ...noStore, "X-Robots-Tag": "noindex", Location: choir ? "/app/choirs/" + encodeURIComponent(choir.id) + "?experience=1" : "/app/",
     } });
   }
   if (read && (pathname === "/robots.txt" || pathname === "/sitemap.xml")) {

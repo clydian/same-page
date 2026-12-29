@@ -16,7 +16,8 @@ export function SingingReviewVolumes({ mix, setMix }: {
   </>;
 }
 
-export function ChallengePracticeSettings({ pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, mix, setMix, audioBusy, measuring, onMeasure }: {
+export function ChallengePracticeSettings({ solo, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, mix, setMix, audioBusy, measuring, onMeasure }: {
+  solo?: boolean;
   pitchTraceEnabled: boolean; setPitchTraceEnabled: (enabled: boolean) => void;
   showSolfege: boolean; setShowSolfege: (enabled: boolean) => void;
   audioBusy: boolean; measuring: boolean; onMeasure: (busy: boolean) => void;
@@ -47,7 +48,7 @@ export function ChallengePracticeSettings({ pitchTraceEnabled, setPitchTraceEnab
     <div className="challenge-mixer">
       <PracticeDisclosure title={t('sight.mixer')} icon={<SlidersHorizontal size={18} aria-hidden="true" />}>
         <SingingReviewVolumes mix={mix} setMix={setMix} />
-        <PracticeVolume title={t('sight.ensembleBacking')} value={mix.backing} onChange={backing => setMix(current => ({ ...current, backing }))} />
+        {!solo && <PracticeVolume title={t('sight.ensembleBacking')} value={mix.backing} onChange={backing => setMix(current => ({ ...current, backing }))} />}
         <PracticeVolume title={t('sight.sustainedTonic')} value={mix.tonic} onChange={tonic => setMix(current => ({ ...current, tonic }))} />
       </PracticeDisclosure>
     </div>
