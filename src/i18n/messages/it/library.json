@@ -787,6 +787,7 @@
     "saveAll": "Salva tutti gli spartiti offline",
     "offlineHint": "Vengono salvati solo gli spartiti, senza allegati o file di riproduzione.",
     "offlineReady": "Ora puoi aprire gli spartiti offline.",
+    "unconfirmedSetlist": "Impossibile verificare la scaletta aggiornata. Puoi ancora aprire gli spartiti salvati.",
     "catalogChanged": "Riapri la scaletta e riprova.",
     "emptySetlist": "La scaletta è vuota.",
     "offlineUpdate": "{count, plural, one {# spartito è stato aggiornato. La versione precedente resta disponibile offline.} other {# spartiti sono stati aggiornati. Le versioni precedenti restano disponibili offline.}}",

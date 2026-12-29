@@ -175,28 +175,38 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     setTask(null);
   }
 
+  async function refreshDirectory(signal: AbortSignal) {
+    // An older background read must not overwrite the explicit refresh.
+    reading.current?.abort();
+    const active = captureNavigationIdentity();
+    try {
+      const fresh = await readMaterialDirectory(userId, choirId, folderId, true, signal, { requireFresh: true });
+      if (!fresh || signal.aborted || !active()) return;
+      directories.set(folderId, fresh);
+      setDirectory(fresh);
+      setLoadIssue(null);
+      return fresh;
+    } catch (error) {
+      if (signal.aborted || !active() || !(error instanceof MaterialRequestError && error.confirmedDenial)) return;
+      if (error.status === 404) directories.delete(folderId);
+      else directories.clear();
+      setDirectory(undefined);
+      setLoadIssue(error.status);
+      show(null);
+    }
+  }
+
   async function reloadEdit() {
     if (task?.action !== "edit" || !canEdit || operation.current) return;
     const controller = operation.current = new AbortController();
     setBusy(true);
     try {
-      const fresh = await readMaterialDirectory(userId, choirId, folderId, true, controller.signal, { requireFresh: true });
-      if (!fresh || controller.signal.aborted) return;
-      directories.set(folderId, fresh);
-      setDirectory(fresh);
-      setLoadIssue(null);
+      const fresh = await refreshDirectory(controller.signal);
+      if (!fresh) return;
       const latest = fresh.items.find(item => item.id === task.entry.id && item.kind === task.entry.kind);
       if (!latest || latest.updatedAt <= task.entry.updatedAt) return;
       show({ action: "edit", entry: latest });
       return latest;
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      if (error instanceof MaterialRequestError && [401, 403].includes(error.status)) {
-        directories.clear();
-        setDirectory(undefined);
-        setLoadIssue(error.status);
-        show(null);
-      }
     } finally {
       operation.current = null;
       if (!controller.signal.aborted) setBusy(false);
@@ -496,7 +506,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         show(null);
       }} />}
     {task?.action === "offline" && directory && folderId && <SetlistOfflineDialog userId={userId} choirId={choirId} folderId={folderId}
-      items={items} scores={scoresById} writable={writable} onClose={() => show(null)} />}
+      refreshDirectory={refreshDirectory} items={items} scores={scoresById} writable={writable} onClose={() => show(null)} />}
     {task?.action === "remove" && task.entry.isSetlist && <DeleteSetlistDialog userId={userId} choirId={choirId} entry={task.entry}
       busy={busy} writable={canDelete} error={message} onClose={() => show(null)} onSave={mutate} />}
     {task?.action === "remove" && !task.entry.isSetlist && <LibraryTaskDialog title={setlist ? t("materials.removeMusic") : reader("delete")} busy={busy} onClose={() => show(null)}>

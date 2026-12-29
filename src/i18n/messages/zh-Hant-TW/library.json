@@ -787,6 +787,7 @@
     "saveAll": "儲存所有樂譜供離線使用",
     "offlineHint": "只儲存原譜，不含附件和播放資源。",
     "offlineReady": "樂譜已可離線開啟。",
+    "unconfirmedSetlist": "暫時無法確認最新曲目單。已儲存的樂譜仍可開啟。",
     "catalogChanged": "請重新開啟曲目單後再儲存。",
     "emptySetlist": "還沒有加入樂譜。",
     "offlineUpdate": "{count} 份樂譜有更新，舊版仍可離線開啟。",

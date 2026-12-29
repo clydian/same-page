@@ -13,15 +13,30 @@ vi.mock("../offline/offline-score-verification", () => ({
   findVerifiedOfflineScore: async () => ({ versionId: "v1" }),
 }));
 
+const directory = { ancestors: [{ id: "show", name: "联排", isSetlist: true }], items };
+
+function dialog(id: string, displayed = items, refresh: () => Promise<typeof directory | undefined> = async () => directory) {
+  const score = {
+    id: "score", choirId: "drive", fileName: "返场.pdf", updatedAt: 1,
+    currentVersion: { id, versionNumber: 1, sizeBytes: 1, sha256: "hash", etag: "etag", pageCount: 1, createdAt: 1 },
+  };
+  return <SetlistOfflineDialog userId="singer" choirId="drive" folderId="show" items={displayed}
+    refreshDirectory={refresh}
+    scores={new Map([[score.id, score]])} writable onClose={vi.fn()} />;
+}
+
+it("rechecks on retry and saves the refreshed references instead of the open snapshot", async () => {
+  const refresh = vi.fn(async () => directory as typeof directory | undefined).mockResolvedValueOnce(undefined);
+  const old = [{ ...items[0], id: "removed", scoreId: "removed" }];
+  const view = render(dialog("v1", old, refresh));
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  fireEvent.click(await screen.findByRole("button", { name: "重试" }));
+  view.rerender(dialog("v1", items, refresh));
+  await screen.findByRole("button", { name: "完成" });
+  expect(refresh).toHaveBeenCalledTimes(2);
+});
+
 it("withdraws completion when a refreshed setlist points to a newer PDF without changing its order", async () => {
-  function dialog(id: string) {
-    const score = {
-      id: "score", choirId: "drive", fileName: "返场.pdf", updatedAt: 1,
-      currentVersion: { id, versionNumber: 1, sizeBytes: 1, sha256: "hash", etag: "etag", pageCount: 1, createdAt: 1 },
-    };
-    return <SetlistOfflineDialog userId="singer" choirId="drive" folderId="show" items={items}
-      scores={new Map([[score.id, score]])} writable onClose={vi.fn()} />;
-  }
   const view = render(dialog("v1"));
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   await screen.findByRole("button", { name: "完成" });
