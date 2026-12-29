@@ -789,7 +789,7 @@
     "offlineReady": "Die Noten sind jetzt offline verfügbar.",
     "catalogChanged": "Öffne die Setlist erneut und versuche es noch einmal.",
     "emptySetlist": "Diese Setlist ist leer.",
-    "offlineUpdate": "Es gibt neue Fassungen. Die bisherigen sind weiterhin offline verfügbar.",
+    "offlineUpdate": "{count, plural, one {Für # Partitur gibt es eine neue Fassung. Die bisherige bleibt offline verfügbar.} other {Für # Partituren gibt es neue Fassungen. Die bisherigen bleiben offline verfügbar.}}",
     "saveLatest": "Aktualisieren",
     "offlineFailed": "Diese Noten konnten nicht gespeichert werden"
   }

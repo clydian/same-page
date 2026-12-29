@@ -100,21 +100,27 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
   // Replacing a PDF changes neither the reference IDs nor their order. A
   // refresh can announce the replacement even after the last save finished.
   const stale = changed || !sameOrder(items, snapshot.order) || result?.verified.some(score => !scores.has(score.id));
-  const outdated = result?.verified.some(score => scores.get(score.id)?.currentVersion.id !== score.currentVersion.id);
+  const updates = result?.verified.flatMap(saved => {
+    const current = scores.get(saved.id);
+    return current && current.currentVersion.id !== saved.currentVersion.id ? [current] : [];
+  }) ?? [];
   const failed = result?.failed ?? [];
-  const done = result && !outdated && !failed.length;
+  const done = result && !updates.length && !failed.length;
   const message = stale ? t("materials.catalogChanged") : running ? t("saving")
-    : outdated ? t("materials.offlineUpdate") : done ? t("materials.offlineReady") : t("materials.offlineHint");
+    : done ? t("materials.offlineReady") : t("materials.offlineHint");
   return <LibraryTaskDialog title={t("materials.saveAll")} size="compact" onClose={onClose}>
-    {(stale || !failed.length || outdated) && <p role={stale ? "alert" : "status"}>{message}</p>}
+    {!stale && updates.length > 0 ? <div role="status">
+      <p>{t("materials.offlineUpdate", { count: updates.length })}</p>
+      <ul className="setlist-score-names">{updates.map(score => <li key={score.id}>{scoreDisplayName(score.fileName)}</li>)}</ul>
+    </div> : (stale || !failed.length) && <p role={stale ? "alert" : "status"}>{message}</p>}
     {!stale && failed.length > 0 && <div role="alert">{t("materials.offlineFailed")}
-      <ul>{failed.map((name, i) => <li key={i}>{name}</li>)}</ul>
+      <ul className="setlist-score-names">{failed.map((name, i) => <li key={i}>{name}</li>)}</ul>
     </div>}
     <div className="material-actions">
       {stale || done ? <Button className="primary-button" onPress={onClose}>{stale ? t("close") : reader("done")}</Button> : <>
         <Button className="secondary-button" onPress={onClose}>{t("cancel")}</Button>
         {!running && <Button className="primary-button" isDisabled={!writable} onPress={() => void save()}>
-          {failed.length ? t("retry") : outdated ? t("materials.saveLatest") : t("save")}
+          {failed.length ? t("retry") : updates.length ? t("materials.saveLatest") : t("save")}
         </Button>}
       </>}
     </div>

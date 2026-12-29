@@ -789,7 +789,7 @@
     "offlineReady": "Ya puedes abrir las partituras sin conexión.",
     "catalogChanged": "Vuelve a abrir la lista de repertorio e inténtalo de nuevo.",
     "emptySetlist": "Este repertorio está vacío.",
-    "offlineUpdate": "Hay nuevas versiones. Puedes seguir abriendo las anteriores sin conexión.",
+    "offlineUpdate": "{count, plural, one {Hay una actualización para # partitura. La versión anterior sigue disponible sin conexión.} other {Hay actualizaciones para # partituras. Las versiones anteriores siguen disponibles sin conexión.}}",
     "saveLatest": "Actualizar",
     "offlineFailed": "No se pudieron guardar estas partituras"
   }

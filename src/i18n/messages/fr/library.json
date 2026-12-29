@@ -789,7 +789,7 @@
     "offlineReady": "Les partitions sont disponibles hors ligne.",
     "catalogChanged": "Rouvrez la setlist et réessayez.",
     "emptySetlist": "Cette setlist est vide.",
-    "offlineUpdate": "Des mises à jour sont disponibles. Les anciennes versions restent accessibles hors ligne.",
+    "offlineUpdate": "{count, plural, one {# partition a été mise à jour. L’ancienne version reste disponible hors ligne.} other {# partitions ont été mises à jour. Les anciennes versions restent disponibles hors ligne.}}",
     "saveLatest": "Mettre à jour",
     "offlineFailed": "Impossible d’enregistrer ces partitions"
   }

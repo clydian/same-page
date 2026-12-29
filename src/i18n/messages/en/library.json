@@ -789,7 +789,7 @@
     "offlineReady": "You can now open the scores offline.",
     "catalogChanged": "Reopen the setlist and try again.",
     "emptySetlist": "This setlist is empty.",
-    "offlineUpdate": "Updated scores are available. You can still open the older versions offline.",
+    "offlineUpdate": "{count, plural, one {# score has an update. The previous version is still available offline.} other {# scores have updates. Previous versions are still available offline.}}",
     "saveLatest": "Save updates",
     "offlineFailed": "Couldn’t save these scores"
   }

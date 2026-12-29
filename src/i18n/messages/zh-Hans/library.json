@@ -789,7 +789,7 @@
     "offlineReady": "乐谱已可离线打开。",
     "catalogChanged": "请重新打开曲目单后再保存。",
     "emptySetlist": "还没有添加乐谱。",
-    "offlineUpdate": "乐谱有更新，旧版仍可离线打开。",
+    "offlineUpdate": "{count} 份乐谱有更新，旧版仍可离线打开。",
     "saveLatest": "保存新版",
     "offlineFailed": "以下乐谱未能保存"
   }

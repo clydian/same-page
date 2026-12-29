@@ -789,7 +789,7 @@
     "offlineReady": "이제 오프라인에서 악보를 열 수 있습니다.",
     "catalogChanged": "세트리스트를 다시 열고 저장해 주세요.",
     "emptySetlist": "추가된 악보가 없습니다.",
-    "offlineUpdate": "새 버전이 있습니다. 이전 악보도 계속 오프라인에서 열 수 있습니다.",
+    "offlineUpdate": "악보 {count}개가 업데이트되었습니다. 이전 버전도 오프라인에서 열 수 있습니다.",
     "saveLatest": "새 버전 저장",
     "offlineFailed": "저장하지 못한 악보"
   }

@@ -789,7 +789,7 @@
     "offlineReady": "楽譜をオフラインで開けます。",
     "catalogChanged": "セットリストを開き直してから、もう一度保存してください。",
     "emptySetlist": "楽譜がありません。",
-    "offlineUpdate": "楽譜が更新されました。以前の版も引き続きオフラインで開けます。",
+    "offlineUpdate": "{count} 件の楽譜が更新されました。以前の版もオフラインで開けます。",
     "saveLatest": "最新版を保存",
     "offlineFailed": "保存できなかった楽譜"
   }
