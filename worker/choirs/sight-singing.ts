@@ -11,14 +11,14 @@ import { scoreDisplayName } from '../../src/shared/score-display-name';
 import { AttachmentError } from '../attachments/storage';
 import { AuthorizationError } from '../auth/authorization';
 import type { AppEnvironment } from '../env';
-import { memberCapabilities, operationPredicate, type PermissionMember } from '../permissions/access';
+import { operationPredicate, type PermissionMember } from '../permissions/access';
 import { serveStoredFile } from '../scores/serve-file';
 import { limitDriveMutation } from '../security/drive-rate-limit';
 import { readPracticeMember } from './practice-member';
 
 const base = '/choirs/:choirId/:exerciseType{sight-singing|rhythm}/questions';
 const exerciseType = (value: string): PracticeQuestionType => value === 'rhythm' ? 'rhythm' : 'sight-singing';
-const publishPermission = 'editDriveInfo' as const;
+const publishPermission = 'manageExercises' as const;
 const activeDrive = 'EXISTS (SELECT 1 FROM choirs WHERE id = ? AND is_preview_entry = 0 AND purged_at IS NULL)';
 const librarySource = `FROM score_attachments a JOIN scores s ON s.id = a.score_id AND s.choir_id = a.choir_id
   JOIN score_attachment_files f ON f.id = a.current_file_id AND f.attachment_id = a.id AND f.state = 'ready' AND f.purged_at IS NULL
@@ -47,7 +47,7 @@ type QuestionRow = Omit<PublishedQuestion, 'snapshot' | 'publisher' | 'canEdit' 
 };
 
 const actorFor = (member: PermissionMember) => ({
-  id: member.id, canPublishOfficial: memberCapabilities(member).operations.operations.includes(publishPermission),
+  id: member.id, canPublishOfficial: member.isOwner || !!member.manage_exercises,
 });
 type Actor = ReturnType<typeof actorFor>;
 const canEdit = (row: Pick<QuestionRow, 'publication' | 'publisherMembershipId'>, actor: Actor) => row.publication === 'official'

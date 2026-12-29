@@ -1,12 +1,14 @@
 import { useMessages } from "../../i18n";
 import type { PermissionLayer } from "../drives/read-drive-members";
-import { permissionLayerName, permissionMessageKeys } from "./permission-messages";
+import { permissionGroups, permissionLayerName, permissionMessageKeys } from "./permission-messages";
 import { Info } from "lucide-react";
 import { Button, DialogTrigger, Heading, Popover } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
-import { operationKeys, type Operation, type PermissionSet } from "../../shared/member-permissions";
+import { type Operation, type PermissionSet } from "../../shared/member-permissions";
 
 const descriptions: Record<Operation, string> = {
+  manageExercises: "permissionExercisesDescription",
+  arrangeSetlists: "permissionSetlistsDescription",
   spendCredits: "permissionSpendCreditsDescription",
   uploadFiles: "permissionMatrixUploadNewPdfScore",
   modifyFiles: "permissionMatrixRenameSheetMusicReplace",
@@ -49,9 +51,17 @@ export function PermissionMatrix({ focus, value, scope, granting, disabled, laye
       }), all))}
   </>;
   return <div className="permission-matrix">
-    {operationKeys.filter(key => scope.operations.includes(key)).map(key => row(key, t(permissionMessageKeys[key]), t(descriptions[key]),
-      value.operations.includes(key), next => ({ ...value, operations: next ? [...value.operations, key] : value.operations.filter(item => item !== key) })))}
-    {focus || !scope.operations.length ? layerRows : (scope.sharedLayers === "all" || available.length > 0) &&
-      <details><summary>{t("sharedLayers")}</summary>{layerRows}</details>}
+    {permissionGroups.map(({ title, keys }) => {
+      const rows = keys.filter(key => scope.operations.includes(key) && (!focus || focus === key)).map(key =>
+        row(key, t(permissionMessageKeys[key]), t(descriptions[key]), value.operations.includes(key),
+          next => ({ ...value, operations: next ? [...value.operations, key] : value.operations.filter(item => item !== key) })));
+      const notes = title === "permissionNotes" && (scope.sharedLayers === "all" || available.length > 0);
+      if (focus) return rows;
+      if (!rows.length && !notes) return null;
+      return <fieldset key={title}><legend>{t(title)}</legend>{rows}
+        {notes && (scope.operations.length ? <details><summary>{t("sharedLayers")}</summary>{layerRows}</details> : layerRows)}
+      </fieldset>;
+    })}
+    {focus && layerRows}
   </div>;
 }

@@ -131,7 +131,7 @@ it("lets ordinary members inspect owner, delegated scopes and layer grants from 
   vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("/management") ? Response.json(overview) : url.endsWith("/permission-layers") ? Response.json({ layers: [{ slot: "S", name: "Soprano" }] }) : Response.json({ ...state, capabilities: effectiveCapabilities(false, emptyPermissions(), emptyPermissions()), memberships: [{ ...member, operations: { operations: ["uploadFiles"], sharedLayers: ["S"] }, management: { operations: ["modifyFiles"], sharedLayers: [] } }] })));
   render(page());
   fireEvent.click(await screen.findByRole("button", { name: "小花" }));
-  expect(screen.getByText("本人操作").parentElement).toHaveTextContent("上传文件Soprano");
+  expect(screen.getByText("本人操作").parentElement).toHaveTextContent(/上传文件.*Soprano/);
   expect(screen.getByText("可授权他人").parentElement).toHaveTextContent("修改文件");
   expect(screen.queryByRole("button", { name: "保存 小花 的权限" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
