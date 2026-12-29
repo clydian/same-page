@@ -11,7 +11,7 @@ import { scoreDisplayName } from '../../src/shared/score-display-name';
 import { AttachmentError } from '../attachments/storage';
 import { AuthorizationError } from '../auth/authorization';
 import type { AppEnvironment } from '../env';
-import { operationPredicate, type PermissionMember } from '../permissions/access';
+import { operationPredicate } from '../permissions/access';
 import { serveStoredFile } from '../scores/serve-file';
 import { limitDriveMutation } from '../security/drive-rate-limit';
 import { readPracticeMember } from './practice-member';
@@ -46,7 +46,7 @@ type QuestionRow = Omit<PublishedQuestion, 'snapshot' | 'publisher' | 'canEdit' 
   exerciseType: PracticeQuestionType; publication: QuestionPublication; publisherMembershipId: string | null; publisherName: string | null;
 };
 
-const actorFor = (member: PermissionMember) => ({
+const actorFor = (member: Awaited<ReturnType<typeof readPracticeMember>>) => ({
   id: member.id, canPublishOfficial: member.isOwner || !!member.manage_exercises,
 });
 type Actor = ReturnType<typeof actorFor>;

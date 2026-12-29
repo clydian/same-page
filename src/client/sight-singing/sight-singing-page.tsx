@@ -108,7 +108,7 @@ function SightSingingAccess({ owner, choirId, identity, exerciseType }: {
   if (nextAdmission && userId && access.kind === 'opened') return <QuestionLibrary key={nextAdmission} checking={checking}
     owner={owner} choirId={choirId} userId={userId} sessionId={nextAdmission} exerciseType={exerciseType} driveName={access.choir.name}
     canReadCloud={online && member} retryConnection={retryConnection} sessionExpiresAt={remembered?.expiresAt}
-    canPublishOfficial={(access.local ? access.rememberedCapabilities : access.result.permissions.capabilities)?.canManageExercises ?? false}
+    canPublishOfficial={access.result.permissions.rehearsal?.canManageExercises ?? false}
     scores={access.result.scores} />;
 
   const restoring = identity.restoring || (userId !== null && remembered === undefined) || access.kind === 'loading';

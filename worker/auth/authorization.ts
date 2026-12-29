@@ -45,14 +45,13 @@ export async function requireChoirReadForCandidates(
       c.guest_session_version AS guestSessionVersion,
       c.is_preview_entry AS isPreviewEntry, c.guest_admission_mode AS guestAdmissionMode,
       m.id, m.choir_id AS choirId, m.user_id AS userId, m.display_name AS displayName,
-      m.manage_exercises, m.arrange_setlists, m.grant_exercises, m.grant_setlists, m.status, m.permissions, m.management_scope AS managementScope, m.lifecycle_revision AS lifecycleRevision
+      m.status, m.permissions, m.management_scope AS managementScope, m.lifecycle_revision AS lifecycleRevision
     FROM choirs c LEFT JOIN memberships m ON m.choir_id = c.id AND m.user_id = ?
     WHERE c.id = ? AND c.purged_at IS NULL`).bind(user?.userId ?? null, choirId).first<DriveReadRow>();
   if (!access) throw new AuthorizationError();
   if (user && access.status === "active") {
     const { id, choirId, userId, displayName, status, permissions, managementScope, lifecycleRevision, ownerMembershipId } = access;
-    const membership = { manage_exercises: access.manage_exercises, arrange_setlists: access.arrange_setlists,
-      grant_exercises: access.grant_exercises, grant_setlists: access.grant_setlists, id, choirId, userId, displayName, status, permissions, managementScope, lifecycleRevision, isOwner: ownerMembershipId === id };
+    const membership = { id, choirId, userId, displayName, status, permissions, managementScope, lifecycleRevision, isOwner: ownerMembershipId === id };
     return { principal: user, access: { kind: "membership" as const, membership } };
   }
   if (user && access.isPreviewEntry === 1 && access.guestAdmissionMode === "open") {

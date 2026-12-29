@@ -114,8 +114,7 @@ scoreRoutes.get("/choirs/:choirId/bootstrap", async (context) => {
       return {
         kind: "membership" as const,
         capabilities: memberCapabilities({ isOwner: drive.owner_membership_id === drive.membership_id,
-          permissions: drive.permissions!, managementScope: drive.management_scope!,
-          manage_exercises: drive.manage_exercises, arrange_setlists: drive.arrange_setlists }),
+          permissions: drive.permissions!, managementScope: drive.management_scope! }),
       };
     }
     if (userId && drive.is_preview_entry === 1 && drive.guest_admission_mode === "open") {
@@ -150,6 +149,10 @@ scoreRoutes.get("/choirs/:choirId/bootstrap", async (context) => {
     permissions: {
       capabilities: access.capabilities,
       access: access.kind,
+      ...(access.kind === "membership" && { rehearsal: {
+        canManageExercises: access.capabilities.isOwner || !!drive.manage_exercises,
+        canArrangeSetlists: access.capabilities.isOwner || !!drive.arrange_setlists,
+      } }),
     },
   });
 });

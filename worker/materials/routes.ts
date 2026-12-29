@@ -46,7 +46,7 @@ async function materialWriter(context: Context<AppEnvironment>, choirId: string,
   if (context.req.header("X-Same-Page-Owner-User-Id") !== writer.userId) throw new AuthorizationError();
   const rights = memberCapabilities(writer);
   if (rights.operations.operations.includes(operation)) return { ...writer, permission: operation };
-  if (!rights.canArrangeSetlists || !target) throw new AuthorizationError();
+  if (!writer.arrange_setlists || !target) throw new AuthorizationError();
   if (target !== "create") {
     const condition = target === "reference" ? `kind = 'score' AND ${inSetlist("drive_materials.parent_id")}` : "is_setlist = 1";
     if (!id || !await context.env.DB.prepare(`SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND ${condition}`)

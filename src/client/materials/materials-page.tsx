@@ -46,13 +46,13 @@ type Task = { action: "choose" | "export" | "offline" } | { action: "add"; kind:
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
 export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
-  onReorderingChange, onManualOrderSaved, writable, capabilities, scores, scoreActions, onFolderOpen, onDirectoryChange }: {
+  onReorderingChange, onManualOrderSaved, writable, capabilities, canArrangeSetlists, scores, scoreActions, onFolderOpen, onDirectoryChange }: {
   choirId: string; folderId?: string; userId: string; sessionId: string | null; directories: Map<string | undefined, MaterialDirectory>; search: string;
   sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
   scoreActions(score: ScoreSummary, content: ReactNode, rowId: string): { controls: ReactNode; rows: ReactNode; link: ReactNode };
   onFolderOpen(): void;
   onDirectoryChange(directory?: MaterialDirectory): void;
-  writable: boolean; capabilities: DriveCapabilities; scores: ScoreSummary[];
+  writable: boolean; capabilities: DriveCapabilities; canArrangeSetlists?: boolean; scores: ScoreSummary[];
 }) {
   const t = useMessages("library");
   const navigate = useNavigate();
@@ -69,7 +69,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const operation = useRef<AbortController | null>(null);
   const folderControl = useRef<HTMLButtonElement>(null);
   const restoreFolderFocus = useRef(false);
-  const arrange = writable && !!capabilities.canArrangeSetlists;
+  const arrange = writable && !!canArrangeSetlists;
   const upload = writable && capabilities.operations.operations.includes("uploadFiles");
   const modify = writable && capabilities.operations.operations.includes("modifyFiles");
   const trash = writable && capabilities.operations.operations.includes("trashFiles");

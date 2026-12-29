@@ -27,7 +27,6 @@ export function mayChangePermissions(scope: PermissionSet, before: PermissionSet
     before.sharedLayers.includes(slot) === after.sharedLayers.includes(slot) || includesLayer(scope, slot));
 }
 export const driveCapabilitiesSchema = z.object({
-  canManageExercises: z.boolean().optional(), canArrangeSetlists: z.boolean().optional(),
   isOwner: z.boolean(), operations: permissionSetSchema, management: permissionSetSchema,
 });
 export type DriveCapabilities = z.infer<typeof driveCapabilitiesSchema>;
