@@ -199,6 +199,10 @@
     "join": "輸入邀請碼",
     "enter": "開啟雲端硬碟",
     "myDrives": "我的雲端硬碟",
+    "publicLocal": "僅本次評分，不上傳",
+    "publicSteps": "1 · 級進",
+    "publicThirds": "2 · 跳進",
+    "publicEighths": "3 · 八分音符",
     "preview": "開啟示範樂譜",
     "more": "探索更多功能"
   },

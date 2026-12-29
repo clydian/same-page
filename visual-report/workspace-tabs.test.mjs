@@ -145,15 +145,30 @@ for (const [name, engine, viewport] of [
   await challenge.click();
   await expect(page.getByText("视唱练习仅对当前云盘成员开放。", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "新建题目", exact: true })).toHaveCount(0);
-  await page.goto(app.origin + "/choirs/visual-preview-choir/tools?experience=1");
-  await expect(tab("工具")).toHaveAttribute("aria-current", "page");
-  await expect(challenge).toHaveCount(0);
-  await expect(metronome).toHaveAttribute("href", "/app/choirs/visual-preview-choir/tools/metronome?experience=1");
+  const guest = await browser.newPage({ viewport, serviceWorkers: "block", locale: "zh-CN" });
+  await guest.route("**/api/**", route => {
+    const pathname = new URL(route.request().url()).pathname;
+    requestLog.push(pathname);
+    return route.fulfill(fixture.resolve({ pathname, method: route.request().method(), identity: "guest", cookie: "same_page_guest=visual-preview" }));
+  });
+  await guest.goto(app.origin + "/app/");
+  await guest.getByRole("link", { name: "打开示例乐谱" }).click();
+  await expect(guest.locator(".file-row").first()).toBeVisible();
+  const guestLink = name => guest.getByRole("link", { name, exact: true });
+  await guestLink("工具").click();
+  await expect(guestLink("工具")).toHaveAttribute("aria-current", "page");
+  await expect(guestLink("视唱练习")).toHaveAttribute("href", "/app/sight-singing");
+  await expect(guestLink("节奏练习")).toHaveAttribute("href", "/app/choirs/visual-preview-choir/rhythm");
+  await expect(guestLink("节拍器")).toHaveAttribute("href", "/app/choirs/visual-preview-choir/tools/metronome?experience=1");
   if (tablet) {
-    const pitchEdges = await edges(pitch);
-    const metronomeEdges = await edges(metronome);
+    const pitchEdges = await edges(guestLink("音高仪"));
+    const metronomeEdges = await edges(guestLink("节拍器"));
     expect({ left: pitchEdges.left, right: metronomeEdges.right }).toEqual(workspaceEdges);
     expect(pitchEdges.right).toBeLessThan(metronomeEdges.left);
+  }
+  await guestLink("视唱练习").click();
+  await expect(guest.getByRole("button", { name: "开始唱" })).toBeVisible({ timeout: 15000 });
+  if (tablet) {
     await page.goto(app.origin + "/mine");
     await expect(settings.getByRole("link", { name: "使用手册" })).toBeVisible();
     await expect(drive).toHaveCount(0);

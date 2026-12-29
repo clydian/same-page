@@ -1,7 +1,7 @@
 import { MicrophoneNotice } from '../playback/microphone-notice';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
 import { Mic, Square, UsersRound, createLucideIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMessages } from '../../i18n';
 import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { PlaybackAudioHint } from '../playback/playback-audio-hint';
@@ -18,10 +18,11 @@ import { useHeadphoneHint } from './use-headphone-hint';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from './challenge-setup-controls';
 import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
-import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
+import { melodyAtSpeed, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
 import { pitchName, type PitchFrame } from './pitch-feedback';
 import type { PracticeResultSaveStatus } from './result-publication';
 import { ScoreBadges } from './score-badge';
+import type { useSingingBacking } from './use-singing-backing';
 import { reviewSingingPart, type SingingLine, type SingingPart } from './singing-part';
 import type { SingingAlignment } from './take-alignment';
 import { useChallengeAnswer } from './use-challenge-answer';
@@ -66,7 +67,9 @@ function withAlignment(take: SingingTake, alignment: AlignmentOutcome): SingingT
 }
 
 export function ChallengeRun({ practiceCue, document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,
-  mix, reviewTools, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
+  mix, reviewTools, playback, exerciseControl, onScored, board, onAudioBusy, measuring, onMeasure, panelOpen }: {
+  playback: ReturnType<typeof useSingingBacking>;
+  exerciseControl?: ReactNode;
   reviewTools: HTMLDivElement | null;
   practiceCue: ReturnType<typeof createPracticeCue>;
   document: MelodyScore; selected: SingingPart; parts: SingingPart[];
@@ -91,12 +94,8 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
   const guides = useMemo(() => lines.flatMap(line => line.melody.notes).sort((a, b) => a.start - b.start), [lines]);
   const [drone, setDrone] = useState(false);
   const [backing, setBacking] = useState(false);
-  const playback = useMemo(() => {
-    const { voice, melody } = selected.lines[0];
-    const { otherParts, unavailable } = otherPartsPlayback(document, voice, melody, true);
-    return { unavailable, otherParts: otherParts.map(notes => playbackNotesAtSpeed(notes, speed)) };
-  }, [document, selected.lines, speed]);
-  const accompaniment = backing && !playback.unavailable ? playback.otherParts : [];
+  const accompaniment = useMemo(() => backing && playback && !playback.unavailable
+    ? playback.otherParts.map(notes => playbackNotesAtSpeed(notes, speed)) : [], [backing, playback, speed]);
   const [state, setState] = useState<RunState>({ phase: 'idle' });
   const [headphoneHint, setHeadphoneHint] = useHeadphoneHint();
   const [sounding, setSounding] = useState<NotationNoteHit>();
@@ -453,7 +452,7 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
       }
     }}>
     {adjusting && <PracticeAdjustmentHeader onBack={cancelAlignment} />}
-    <ChallengeNotation reviewTools={reviewTools} reviewCursor={result.reviewing ? answerPlaying || paused : undefined} score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
+    <ChallengeNotation solo={document.score.tracks.length === 1 && document.singingVoices.length === 1} reviewTools={reviewTools} reviewCursor={result.reviewing ? answerPlaying || paused : undefined} score={document.score} voice={voice} partView={pendingMatch ? 'unmatched' : 'part'} melody={melody} measure={measure} elapsed={position}
       positioned={positioned} followRun={followRun} attemptReset={attemptReset} bpm={Number(bpm.toFixed(1))} feedback={feedback}
       showSolfege={showSolfege}
       onReady={cuePart} sounding={sounding} onNote={canTap ? selectNote : undefined} onMeasure={state.phase === 'result' && canTap ? playMeasure : undefined}
@@ -478,17 +477,17 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
     </div>
     {state.phase === 'idle' && <div className="challenge-controls challenge-setup">
       <div className="challenge-practice-controls">
-        <ChallengePartControl label={t('sight.singVoice')} value={selected.id} options={parts}
-          onChange={id => { release(); practiceCue.prepare(); selectPart(id); }} />
+        {exerciseControl ?? <ChallengePartControl label={t('sight.singVoice')} value={selected.id} options={parts}
+          onChange={id => { release(); practiceCue.prepare(); selectPart(id); }} />}
         <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
         <ChallengeAudioToggle icon={TuningFork} label={t('sight.sustainedTonic')} pressed={drone}
           disabled={measuring} onClick={toggleTonic} />
-        <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={accompaniment.length > 0}
-          disabled={playback.unavailable || playback.otherParts.length === 0} onClick={() => {
+        {playback && <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={accompaniment.length > 0}
+          disabled={playback.unavailable} onClick={() => {
             setBacking(!backing); if (!backing) setHeadphoneHint(true);
-          }} />
+          }} />}
       </div>
-      {playback.unavailable && <small>{t('sight.backingUnavailable')}</small>}
+      {playback?.unavailable && <small>{t('sight.backingUnavailable')}</small>}
       <button className="primary-button challenge-start" type="button" disabled={measuring} onClick={start}><Mic size={18} aria-hidden="true" />{t(error ? 'retry' : 'sight.start')}</button>
     </div>}
 

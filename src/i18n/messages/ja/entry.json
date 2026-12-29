@@ -199,6 +199,10 @@
     "join": "招待コードを入力",
     "enter": "ドライブを開く",
     "myDrives": "マイドライブ",
+    "publicLocal": "今回のみ採点・アップロードなし",
+    "publicSteps": "1 · 順次進行",
+    "publicThirds": "2 · 跳躍進行",
+    "publicEighths": "3 · 8分音符",
     "preview": "サンプル楽譜を開く",
     "more": "機能を見る"
   },

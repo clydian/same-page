@@ -1,10 +1,10 @@
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Share2, SlidersHorizontal, Trash2, Trophy, UsersRound, X } from 'lucide-react';
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { ChevronDown, ChevronRight, MoreHorizontal, Pencil, Settings, Share2, SlidersHorizontal, Trash2, Trophy, UsersRound } from 'lucide-react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLongPress } from 'react-aria';
-import { Button, DialogTrigger, Heading, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
+import { Button, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAppLocale, useMessages } from '../../i18n';
 import { attachmentAccept, attachmentFormat, attachmentNameSchema } from '../../shared/attachments';
@@ -27,7 +27,8 @@ import { useNetworkStatus } from '../platform/use-network-status';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
 import { driveCacheOwnerKey, type DriveCacheOwnerKey } from '../score-library/drive-library-cache';
 import { useDriveLibraryResource } from '../score-library/use-drive-library';
-import { Dialog, Menu } from '../navigation/overlays';
+import { PracticePanel } from './practice-panel';
+import { Menu } from '../navigation/overlays';
 import { captureNavigationIdentity, type DriveReadIdentity } from '../settings/navigation-events';
 import { invalidateReadResources } from '../settings/read-resource';
 import { useReadResource } from '../settings/use-read-resource';
@@ -36,6 +37,7 @@ import { ConfirmDialog } from '../settings/confirm-dialog';
 import { ChallengePracticeSettings, SingingReviewVolumes } from './challenge-practice-settings';
 import { createPracticeCue } from './challenge-audio';
 import { ChallengeRun } from './challenge-run';
+import { useSingingBacking } from './use-singing-backing';
 import { useSightSingingScoreFormat } from './format-score';
 import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import type { RhythmReviewMix } from '../rhythm-practice/replay';
@@ -516,30 +518,6 @@ function QuestionRanks({ rows, ready, label, personal, showMetadata, showVersion
   </ol>;
 }
 
-function PracticePanel({ title, icon, compact, children, disabled, isOpen, onOpenChange, triggerRef }: {
-  title: string; icon: ReactNode; compact?: boolean; children: ReactNode;
-  disabled?: boolean; isOpen: boolean; onOpenChange: (open: boolean) => void;
-  triggerRef?: Ref<HTMLButtonElement>;
-}) {
-  const t = useMessages('practice');
-  return <DialogTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-    <Button ref={triggerRef} className="icon-button" aria-label={title} isDisabled={disabled}>
-      {icon}
-    </Button>
-    <ModalOverlay className="modal-overlay" isDismissable>
-      <Modal className={`app-modal${compact ? ' app-modal--compact' : ''}`}>
-        <Dialog className="app-dialog challenge-panel">{({ close }) => <>
-          <div className="dialog-heading">
-            <Heading slot="title">{title}</Heading>
-            <Button className="icon-button" aria-label={t('close')} onPress={close}><X size={20} aria-hidden="true" /></Button>
-          </div>
-          {children}
-        </>}</Dialog>
-      </Modal>
-    </ModalOverlay>
-  </DialogTrigger>;
-}
-
 function PublishedResultRow({ row, place, tied, showVersions, showVoice, showSpeed, compact, personalBest, canRemove, onRemove }: {
   row: PublishedPracticeRow; place: number; tied: boolean; showVersions: boolean; showVoice: boolean; showSpeed: boolean;
   compact: boolean; personalBest: boolean; canRemove: boolean; onRemove: () => void;
@@ -880,6 +858,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const preferred = !editing && !voiceChoice ? preferredPracticePart(choices, preference) : undefined;
   const chosenId = preferred?.id ?? voiceChoice;
   const selected = selectSingingPart(parts, chosenId);
+  const playback = useSingingBacking(loaded.document, editing || rhythm ? undefined : selected);
   const selectedRhythm = tapVoices.find(option => option.voice.id === chosenId) ?? tapVoices[0];
   const choosePart = (id: string) => {
     setVoiceChoice(id);
@@ -1143,7 +1122,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
             <Pencil size={16} aria-hidden="true" />{t('sight.edit')}
           </button>}
           {rhythm ? <RhythmLatencySetting {...rhythmLatency} />
-            : <ChallengePracticeSettings pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
+            : <ChallengePracticeSettings hasBacking={!!playback && !playback.unavailable} pitchTraceEnabled={pitchTraceEnabled} setPitchTraceEnabled={setPitchTraceEnabled}
               showSolfege={showSolfege} setShowSolfege={setShowSolfege}
               mix={audioMix[0]} setMix={audioMix[1]} audioBusy={audioBusy} measuring={measuring} onMeasure={setMeasuring} />}
         </PracticePanel>
@@ -1277,7 +1256,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
         board={board} />}
-      {!editing && loaded.document && selected && <ChallengeRun practiceCue={practiceCue} document={loaded.document} selected={selected} parts={parts}
+      {!editing && loaded.document && selected && <ChallengeRun playback={playback} practiceCue={practiceCue} document={loaded.document} selected={selected} parts={parts}
         selectPart={choosePart} questionVersion={version} panelOpen={panelOpen}
         pitchTraceEnabled={pitchTraceEnabled} showSolfege={showSolfege} mix={audioMix[0]} reviewTools={reviewTools}
         onScored={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)} onAudioBusy={setAudioBusy}

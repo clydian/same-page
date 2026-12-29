@@ -199,6 +199,10 @@
     "join": "Inserisci un codice d’invito",
     "enter": "Apri un drive",
     "myDrives": "I miei drive",
+    "publicLocal": "Valutazione solo per questa prova · Nessun invio",
+    "publicSteps": "1 · Gradi congiunti",
+    "publicThirds": "2 · Salti",
+    "publicEighths": "3 · Crome",
     "preview": "Apri una partitura di esempio",
     "more": "Scopri le funzionalità"
   },

@@ -10,6 +10,7 @@
   display: grid; grid-template-columns: minmax(max-content, 1fr) auto repeat(2, minmax(0, max-content)); align-items: center;
   flex: none; gap: 0 .3rem; padding-inline: .5rem; background: var(--score-paper);
 }
+.challenge-notation-tools > :nth-child(3):last-child { grid-column: span 2; }
 .challenge-notation-tools select {
   min-inline-size: 0; max-inline-size: 100%; min-block-size: 44px; font: inherit; font-size: 1rem;
   color: var(--ink); border: 0; background: transparent; cursor: pointer; text-overflow: ellipsis;

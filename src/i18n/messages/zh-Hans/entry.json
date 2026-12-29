@@ -199,6 +199,10 @@
     "join": "输入邀请码",
     "enter": "进入云盘",
     "myDrives": "我的云盘",
+    "publicLocal": "仅本次评分，不上传",
+    "publicSteps": "1 · 级进",
+    "publicThirds": "2 · 跳进",
+    "publicEighths": "3 · 八分音符",
     "preview": "打开示例乐谱",
     "more": "了解更多功能"
   },

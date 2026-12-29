@@ -35,6 +35,7 @@ const AdminPage = lazy(() => import('./admin/admin-page'));
 const InstallPage = lazy(() => import("./install/install-page"));
 const AboutPage = lazy(() => import("./routes/about-page"));
 const AppearancePage = lazy(() => import("./routes/appearance-page"));
+const PublicPractice = lazy(() => import("./sight-singing/public-practice"));
 const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page"));
 const PitchMonitorPage = lazy(() => import("./pitch-monitor/pitch-monitor-page"));
 const MusicGlossaryPage = lazy(() => import("./music-glossary/music-glossary-page"));
@@ -101,6 +102,7 @@ export function AppRoutes() {
             {["", "/choirs/:choirId"].map(scope => <Route
               key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<RouteContent><ProductIntroPage /></RouteContent>} />)}
             <Route path="/choirs/:choirId/storage" element={<RouteContent><LocalStoragePage /></RouteContent>} />
+            <Route path="/sight-singing" element={<RouteContent><PublicPractice /></RouteContent>} />
             <Route path="/choirs/:choirId/sight-singing" element={<RouteContent><SightSingingPage /></RouteContent>} />
             <Route path="/choirs/:choirId/rhythm" element={<RouteContent><SightSingingPage exerciseType="rhythm" /></RouteContent>} />
             <Route path="/choirs/:choirId/tools/transcription"

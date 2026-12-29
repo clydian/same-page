@@ -37,7 +37,7 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
   const { search, hash, state } = useLocation();
   const params = new URLSearchParams(search);
   const experience = params.get("experience") === "1";
-  const showPractice = choirId && !experience;
+  const team = choirId && !experience;
   const request = params.get("share");
   const consume = request === "invalid" || request === "paste";
   const [share, setShare] = useState<"invalid" | "paste" | null>(null);
@@ -51,29 +51,27 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
       <h1 className="visually-hidden">{t("tools")}</h1>
       <div className="workspace-groups">
         <div className="workspace-group-heading">
-          <h2>{practice(showPractice ? "practice" : "musicTools")}</h2>
+          <h2>{practice("practice")}</h2>
           <button type="button" className="text-button" onClick={() => setShare("paste")}>
             <Link2 size={16} aria-hidden="true" />{practice("pasteLinkAction")}
           </button>
         </div>
-        {showPractice && <>
-          <ul className="workspace-tools" role="list">
-            {practiceTools.map(({ path, label, Icon }) => (
-              <li key={path}>
-                <Link className="workspace-tool" to={`${drive}/${path}`} aria-label={practice(label)} aria-describedby={`${statusId}-${path}`}>
-                  <Icon size={40} strokeWidth={1.6} aria-hidden="true" />
-                  <span className="workspace-tool-copy">
-                    <strong>{practice(label)}</strong>
-                    <small className="workspace-tool-trial" id={`${statusId}-${path}`}>{practice("practiceTrial")}</small>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <h2>{practice("musicTools")}</h2>
-        </>}
         <ul className="workspace-tools" role="list">
-          {showPractice && <li>
+          {practiceTools.filter(tool => choirId || tool.path === "sight-singing").map(({ path, label, Icon }) => (
+            <li key={path}>
+              <Link className="workspace-tool" to={!team && path === "sight-singing" ? "/sight-singing" : `${drive}/${path}`} aria-label={practice(label)} aria-describedby={`${statusId}-${path}`}>
+                <Icon size={40} strokeWidth={1.6} aria-hidden="true" />
+                <span className="workspace-tool-copy">
+                  <strong>{practice(label)}</strong>
+                  <small className="workspace-tool-trial" id={`${statusId}-${path}`}>{practice("practiceTrial")}</small>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <h2>{practice("musicTools")}</h2>
+        <ul className="workspace-tools" role="list">
+          {team && <li>
             <Link className="workspace-tool" to={`${drive}/tools/transcription`} aria-label={practice("transcription.title")} aria-describedby={statusId}>
               <FileMusic size={40} strokeWidth={1.6} aria-hidden="true" />
               <span className="workspace-tool-copy">
