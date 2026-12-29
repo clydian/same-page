@@ -18,10 +18,11 @@ import { useHeadphoneHint } from './use-headphone-hint';
 import { ChallengeAudioToggle, ChallengePartControl, ChallengeSpeedControl, type ChallengeSpeed } from './challenge-setup-controls';
 import { useSightSingingScoreFormat } from './format-score';
 import { PitchGraph } from './pitch-graph';
-import { melodyAtSpeed, otherPartsPlayback, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
+import { melodyAtSpeed, playbackNotesAtSpeed, targetPitches, voicePlayback, type MelodyMeasure, type MelodyScore } from './melody';
 import { pitchName, type PitchFrame } from './pitch-feedback';
 import type { PracticeResultSaveStatus } from './result-publication';
 import { ScoreBadges } from './score-badge';
+import type { useSingingBacking } from './use-singing-backing';
 import { reviewSingingPart, type SingingLine, type SingingPart } from './singing-part';
 import type { SingingAlignment } from './take-alignment';
 import { useChallengeAnswer } from './use-challenge-answer';
@@ -63,15 +64,6 @@ function withAlignment(take: SingingTake, alignment: AlignmentOutcome): SingingT
   if (alignment.kind !== 'aligned') return { ...take, alignment: alignment.kind };
   return { ...take, latency: alignment.delay, review: alignment.review, sampleStep: alignment.sampleStep,
     alignment: take.captureLatency - alignment.delay };
-}
-
-export function useSingingBacking(document?: MelodyScore | null, selected?: SingingPart) {
-  const line = selected?.lines[0];
-  return useMemo(() => {
-    if (!document || !line) return;
-    const { otherParts, unavailable } = otherPartsPlayback(document, line.voice, line.melody, true);
-    return unavailable || otherParts.length ? { otherParts, unavailable } : undefined;
-  }, [document, line]);
 }
 
 export function ChallengeRun({ practiceCue, document, selected, parts, selectPart, questionVersion, pitchTraceEnabled, showSolfege,

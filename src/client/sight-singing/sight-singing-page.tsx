@@ -36,7 +36,8 @@ import { captureSettingsLifetime, useSettingsLifetime } from '../settings/use-se
 import { ConfirmDialog } from '../settings/confirm-dialog';
 import { ChallengePracticeSettings, SingingReviewVolumes } from './challenge-practice-settings';
 import { createPracticeCue } from './challenge-audio';
-import { ChallengeRun, useSingingBacking } from './challenge-run';
+import { ChallengeRun } from './challenge-run';
+import { useSingingBacking } from './use-singing-backing';
 import { useSightSingingScoreFormat } from './format-score';
 import { RhythmRun, type RhythmOption } from '../rhythm-practice/rhythm-run';
 import type { RhythmReviewMix } from '../rhythm-practice/replay';
