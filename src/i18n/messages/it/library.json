@@ -785,9 +785,12 @@
     "exportAll": "Esporta tutto in ordine di scaletta ({count})",
     "deleteSetlist": "Eliminare “{name}” e i riferimenti ({count})? Originali, note e allegati saranno conservati.",
     "saveAll": "Salva tutti gli spartiti offline",
-    "offlineHint": "Originali da salvare: {count}. Una sola copia per spartito. Prepara allegati e riproduzione separatamente.",
-    "offlineReady": "Versioni attuali salvate offline: {ready} / {count}",
-    "catalogChanged": "Ordine locale non verificato. Riapri la scaletta e riprova.",
-    "emptySetlist": "La scaletta è vuota."
+    "offlineHint": "Vengono salvati solo gli spartiti, senza allegati o file di riproduzione.",
+    "offlineReady": "Ora puoi aprire gli spartiti offline.",
+    "catalogChanged": "Riapri la scaletta e riprova.",
+    "emptySetlist": "La scaletta è vuota.",
+    "offlineUpdate": "Sono disponibili aggiornamenti. Puoi ancora aprire le versioni precedenti offline.",
+    "saveLatest": "Salva aggiornamenti",
+    "offlineFailed": "Impossibile salvare questi spartiti"
   }
 }

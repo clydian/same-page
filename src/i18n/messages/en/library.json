@@ -785,9 +785,12 @@
     "exportAll": "Export all in setlist order ({count})",
     "deleteSetlist": "Delete “{name}” and its references ({count})? Original scores, notes and attachments will stay.",
     "saveAll": "Save all scores offline",
-    "offlineHint": "Original scores to save: {count}. Repeats share one copy. Attachments and playback require separate preparation.",
-    "offlineReady": "Current score versions saved offline: {ready} / {count}",
-    "catalogChanged": "Could not verify the local order. Reopen the setlist and retry.",
-    "emptySetlist": "This setlist is empty."
+    "offlineHint": "Only scores are saved. Attachments and playback files are excluded.",
+    "offlineReady": "You can now open the scores offline.",
+    "catalogChanged": "Reopen the setlist and try again.",
+    "emptySetlist": "This setlist is empty.",
+    "offlineUpdate": "Updated scores are available. You can still open the older versions offline.",
+    "saveLatest": "Save updates",
+    "offlineFailed": "Couldn’t save these scores"
   }
 }

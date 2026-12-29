@@ -785,9 +785,12 @@
     "exportAll": "Exportar tudo na ordem do repertório ({count})",
     "deleteSetlist": "Excluir “{name}” e suas referências ({count})? Originais, notas e anexos serão mantidos.",
     "saveAll": "Salvar todas as partituras offline",
-    "offlineHint": "Originais: {count}. Uma cópia por partitura. Prepare os anexos e a reprodução separadamente.",
-    "offlineReady": "Versões atuais salvas offline: {ready} / {count}",
-    "catalogChanged": "Não foi possível verificar a ordem local. Reabra o repertório e tente novamente.",
-    "emptySetlist": "O repertório está vazio."
+    "offlineHint": "Somente as partituras serão salvas, sem anexos ou arquivos de reprodução.",
+    "offlineReady": "Você já pode abrir as partituras offline.",
+    "catalogChanged": "Abra o repertório novamente e tente de novo.",
+    "emptySetlist": "O repertório está vazio.",
+    "offlineUpdate": "Há novas versões. As anteriores continuam disponíveis offline.",
+    "saveLatest": "Salvar atualizações",
+    "offlineFailed": "Não foi possível salvar estas partituras"
   }
 }

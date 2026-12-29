@@ -30,6 +30,9 @@ logout and confirmed access changes.
 
 ### Established UI decisions
 
+Show only what helps users understand, decide, or act, making problems that
+need attention clear and leaving out implementation details and repeated status.
+
 Unless the user explicitly asks for a change, preserve deliberate UI choices
 during design reviews. Keep the dismissible install prompt prominent above
 the file list and distinct from joining a drive. Keep drive switching on Home.

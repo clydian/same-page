@@ -27,6 +27,6 @@ it("withdraws completion when a refreshed setlist points to a newer PDF without 
   await screen.findByRole("button", { name: "完成" });
   view.rerender(dialog("v2"));
   expect(screen.queryByRole("button", { name: "完成" })).toBeNull();
-  expect(screen.getByText(/0 \/ 1/)).toBeVisible();
-  expect(screen.getByRole("button", { name: "更新离线副本" })).toBeEnabled();
+  expect(screen.getByText(/旧版仍可离线打开/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "保存新版" })).toBeEnabled();
 });

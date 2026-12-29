@@ -785,9 +785,12 @@
     "exportAll": "Tout exporter dans l’ordre de la setlist ({count})",
     "deleteSetlist": "Supprimer « {name} » et ses références ({count}) ? Les originaux, notes et pièces jointes seront conservés.",
     "saveAll": "Enregistrer toutes les partitions hors ligne",
-    "offlineHint": "Originaux à enregistrer : {count}. Une seule copie par partition. Préparez séparément les pièces jointes et la lecture.",
-    "offlineReady": "Versions actuelles enregistrées hors ligne : {ready} / {count}",
-    "catalogChanged": "Ordre local non vérifié. Rouvrez la setlist et réessayez.",
-    "emptySetlist": "Cette setlist est vide."
+    "offlineHint": "Seules les partitions sont enregistrées, sans les pièces jointes ni les fichiers de lecture.",
+    "offlineReady": "Les partitions sont disponibles hors ligne.",
+    "catalogChanged": "Rouvrez la setlist et réessayez.",
+    "emptySetlist": "Cette setlist est vide.",
+    "offlineUpdate": "Des mises à jour sont disponibles. Les anciennes versions restent accessibles hors ligne.",
+    "saveLatest": "Mettre à jour",
+    "offlineFailed": "Impossible d’enregistrer ces partitions"
   }
 }

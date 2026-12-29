@@ -785,9 +785,12 @@
     "exportAll": "全 {count} 曲を曲順どおりに書き出す",
     "deleteSetlist": "「{name}」と {count} 件の参照を削除しますか？元の楽譜、メモ、添付ファイルは残ります。",
     "saveAll": "すべての楽譜をオフライン保存",
-    "offlineHint": "元の楽譜 {count} 件を保存します。重複は一度だけ保存します。添付と再生は別途準備が必要です。",
-    "offlineReady": "オフライン保存済みの現行版：{ready} / {count}",
-    "catalogChanged": "端末の曲順を確認できません。セットリストを開き直して再試行してください。",
-    "emptySetlist": "楽譜がありません。"
+    "offlineHint": "楽譜のみを保存します。添付ファイルと再生データは含まれません。",
+    "offlineReady": "楽譜をオフラインで開けます。",
+    "catalogChanged": "セットリストを開き直してから、もう一度保存してください。",
+    "emptySetlist": "楽譜がありません。",
+    "offlineUpdate": "楽譜が更新されました。以前の版も引き続きオフラインで開けます。",
+    "saveLatest": "最新版を保存",
+    "offlineFailed": "保存できなかった楽譜"
   }
 }
