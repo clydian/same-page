@@ -42,10 +42,19 @@ export class RhythmAudioRun {
     else stop();
   }
 
-  clockOrigin(startAt: number) {
+  // The timestamp describes a frame already heard. A lagging contextTime
+  // can be real output latency, but a future performanceTime is unusable.
+  outputTimestamp() {
     const { performanceTime, contextTime } = this.context.getOutputTimestamp?.() ?? {};
-    return performanceTime && contextTime !== undefined
-      ? performanceTime + (startAt - contextTime) * 1000
+    if (performanceTime && contextTime !== undefined && performanceTime <= performance.now()) {
+      return { performanceTime, contextTime };
+    }
+  }
+
+  clockOrigin(startAt: number) {
+    const stamp = this.outputTimestamp();
+    return stamp
+      ? stamp.performanceTime + (startAt - stamp.contextTime) * 1000
       : performance.now() + (startAt - this.context.currentTime) * 1000;
   }
 
