@@ -785,9 +785,12 @@
     "exportAll": "Alle in Reihenfolge exportieren ({count})",
     "deleteSetlist": "„{name}“ und alle Verweise ({count}) löschen? Originale, Notizen und Anhänge bleiben erhalten.",
     "saveAll": "Alle Noten offline speichern",
-    "offlineHint": "Originale: {count}. Wiederholungen teilen eine Kopie. Anhänge und Wiedergabe separat vorbereiten.",
-    "offlineReady": "Offline verfügbar: {ready} / {count}",
-    "catalogChanged": "Lokale Reihenfolge nicht bestätigt. Setlist erneut öffnen und noch einmal versuchen.",
-    "emptySetlist": "Diese Setlist ist leer."
+    "offlineHint": "Nur Noten werden gespeichert, ohne Anhänge und Wiedergabedateien.",
+    "offlineReady": "Die Noten sind jetzt offline verfügbar.",
+    "catalogChanged": "Öffne die Setlist erneut und versuche es noch einmal.",
+    "emptySetlist": "Diese Setlist ist leer.",
+    "offlineUpdate": "{count, plural, one {Für # Partitur gibt es eine neue Fassung. Die bisherige bleibt offline verfügbar.} other {Für # Partituren gibt es neue Fassungen. Die bisherigen bleiben offline verfügbar.}}",
+    "saveLatest": "Aktualisieren",
+    "offlineFailed": "Diese Noten konnten nicht gespeichert werden"
   }
 }

@@ -785,9 +785,12 @@
     "exportAll": "依曲序匯出全部 {count} 首",
     "deleteSetlist": "刪除「{name}」和其中的 {count} 個參照？原譜、筆記和附件都會保留。",
     "saveAll": "儲存所有樂譜供離線使用",
-    "offlineHint": "儲存 {count} 份原譜，重複曲目只儲存一次。附件和播放資源需另行準備。",
-    "offlineReady": "可離線開啟的原譜：{ready} / {count}",
-    "catalogChanged": "無法確認本機曲序，請重新開啟曲目單再試一次。",
-    "emptySetlist": "還沒有加入樂譜。"
+    "offlineHint": "只儲存原譜，不含附件和播放資源。",
+    "offlineReady": "樂譜已可離線開啟。",
+    "catalogChanged": "請重新開啟曲目單後再儲存。",
+    "emptySetlist": "還沒有加入樂譜。",
+    "offlineUpdate": "{count} 份樂譜有更新，舊版仍可離線開啟。",
+    "saveLatest": "儲存新版",
+    "offlineFailed": "以下樂譜未能儲存"
   }
 }

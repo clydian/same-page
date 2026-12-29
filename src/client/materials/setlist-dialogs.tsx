@@ -53,10 +53,8 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
     order: items.map(item => item.id),
     originals: [...new Map(items.map(item => [item.scoreId, item])).values()],
   }));
-  const count = snapshot.originals.length;
-  const [ready, setReady] = useState(0);
+  const [result, setResult] = useState<{ verified: ScoreSummary[]; failed: string[] }>();
   const [running, setRunning] = useState(false);
-  const [failed, setFailed] = useState<string[]>();
   const [changed, setChanged] = useState(false);
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), []);
@@ -65,10 +63,10 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
     if (operation.current || !writable) return;
     const controller = operation.current = new AbortController();
     const current = captureNavigationIdentity();
+    const verified: ScoreSummary[] = [];
     const missing: string[] = [];
     setRunning(true);
-    setFailed(undefined);
-    setReady(0);
+    setResult(undefined);
     setChanged(false);
     try {
       for (const item of snapshot.originals) {
@@ -86,12 +84,12 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
               if (result.phase !== "ready") { missing.push(scoreDisplayName(score.fileName)); continue; }
             } finally { preparation.dispose(); }
           }
-          setReady(value => value + 1);
+          verified.push(score);
         } catch { missing.push(scoreDisplayName(score.fileName)); }
       }
       const local = await readMaterialDirectory(userId, choirId, folderId, false, controller.signal);
       if (!local?.ancestors.at(-1)?.isSetlist || !sameOrder(local.items, snapshot.order)) setChanged(true);
-      setFailed(missing);
+      setResult({ verified, failed: missing });
     } catch { setChanged(true); }
     finally {
       operation.current = null;
@@ -99,18 +97,32 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, items, scores,
     }
   }
 
-  const stale = changed || !sameOrder(items, snapshot.order);
-  const done = !stale && failed?.length === 0;
+  // Replacing a PDF changes neither the reference IDs nor their order. A
+  // refresh can announce the replacement even after the last save finished.
+  const stale = changed || !sameOrder(items, snapshot.order) || result?.verified.some(score => !scores.has(score.id));
+  const updates = result?.verified.flatMap(saved => {
+    const current = scores.get(saved.id);
+    return current && current.currentVersion.id !== saved.currentVersion.id ? [current] : [];
+  }) ?? [];
+  const failed = result?.failed ?? [];
+  const done = result && !updates.length && !failed.length;
+  const message = stale ? t("materials.catalogChanged") : running ? t("saving")
+    : done ? t("materials.offlineReady") : t("materials.offlineHint");
   return <LibraryTaskDialog title={t("materials.saveAll")} size="compact" onClose={onClose}>
-    <p>{t("materials.offlineHint", { count })}</p>
-    {(running || failed) && <p role="status">{t("materials.offlineReady", { ready, count })}</p>}
-    {stale && <p role="alert">{t("materials.catalogChanged")}</p>}
-    {!!failed?.length && <div role="alert">{t("materials.saveFailed")}<ul>{failed.map((name, i) => <li key={i}>{name}</li>)}</ul></div>}
+    {!stale && updates.length > 0 ? <div role="status">
+      <p>{t("materials.offlineUpdate", { count: updates.length })}</p>
+      <ul className="setlist-score-names">{updates.map(score => <li key={score.id}>{scoreDisplayName(score.fileName)}</li>)}</ul>
+    </div> : (stale || !failed.length) && <p role={stale ? "alert" : "status"}>{message}</p>}
+    {!stale && failed.length > 0 && <div role="alert">{t("materials.offlineFailed")}
+      <ul className="setlist-score-names">{failed.map((name, i) => <li key={i}>{name}</li>)}</ul>
+    </div>}
     <div className="material-actions">
-      {!done && <Button className="secondary-button" onPress={onClose}>{t("cancel")}</Button>}
-      <Button className="primary-button" isDisabled={!done && (running || !writable || stale)} onPress={() => done ? onClose() : void save()}>
-        {done ? reader("done") : t(running ? "saving" : failed ? "retry" : "save")}
-      </Button>
+      {stale || done ? <Button className="primary-button" onPress={onClose}>{stale ? t("close") : reader("done")}</Button> : <>
+        <Button className="secondary-button" onPress={onClose}>{t("cancel")}</Button>
+        {!running && <Button className="primary-button" isDisabled={!writable} onPress={() => void save()}>
+          {failed.length ? t("retry") : updates.length ? t("materials.saveLatest") : t("save")}
+        </Button>}
+      </>}
     </div>
   </LibraryTaskDialog>;
 }

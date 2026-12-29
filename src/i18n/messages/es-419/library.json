@@ -785,9 +785,12 @@
     "exportAll": "Exportar todo en orden de repertorio ({count})",
     "deleteSetlist": "¿Eliminar «{name}» y sus referencias ({count})? Se conservarán los originales, las notas y los adjuntos.",
     "saveAll": "Guardar todas las partituras sin conexión",
-    "offlineHint": "Originales: {count}. Se guarda una copia por partitura. Prepara los adjuntos y la reproducción por separado.",
-    "offlineReady": "Partituras sin conexión: {ready} / {count}",
-    "catalogChanged": "No se pudo verificar el orden local. Vuelve a abrir el repertorio e inténtalo otra vez.",
-    "emptySetlist": "Este repertorio está vacío."
+    "offlineHint": "Solo se guardan las partituras, sin adjuntos ni archivos de reproducción.",
+    "offlineReady": "Ya puedes abrir las partituras sin conexión.",
+    "catalogChanged": "Vuelve a abrir la lista de repertorio e inténtalo de nuevo.",
+    "emptySetlist": "Este repertorio está vacío.",
+    "offlineUpdate": "{count, plural, one {Hay una actualización para # partitura. La versión anterior sigue disponible sin conexión.} other {Hay actualizaciones para # partituras. Las versiones anteriores siguen disponibles sin conexión.}}",
+    "saveLatest": "Actualizar",
+    "offlineFailed": "No se pudieron guardar estas partituras"
   }
 }
