@@ -474,3 +474,14 @@
     pointer-events: auto;
   }
 }
+
+.reader-shell .pdf-follow {
+  position: absolute; z-index: 6; bottom: 8px; right: max(8px, var(--safe-right));
+  max-width: calc(100% - 128px); min-height: 44px; padding: 6px 12px;
+  border: 1px solid var(--ui-line, #dce4de); border-radius: 12px;
+  background: var(--ui-surface, #fcfdfb); color: var(--ui-ink, #31463a);
+  font: inherit; font-size: 13px; cursor: pointer;
+}
+.reader-shell .pdf-follow[aria-pressed=true] { background: var(--ui-accent-fill, #365747); color: var(--ui-on-accent, #fff); }
+.pdf-follow:focus-visible { outline: 2px solid var(--ui-accent, #769787); outline-offset: 2px; }
+.pdf-playing-box { position: absolute; inset: auto; pointer-events: none; background: #18b8992b; box-shadow: inset 0 0 0 2px #00856edb; border-radius: 4px; }

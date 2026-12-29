@@ -260,6 +260,8 @@ test('score taps resolve the repeated occurrence inside the active loop, startin
   h.api.boundsLookup.getBeatAtPos=()=>beat;h.api.tickCache.getBeatStart=()=>220;
   h.api.tickCache.getRelativeBeatPlaybackRange=()=>({startTick:20,endTick:80});
   h.session.seekAt(12,34);assert.equal(h.api.tickPosition,600);assert.equal(h.session.getSnapshot().measure,6);
+  assert.equal(h.session.getSnapshot().measures[6].sourceIndex,2);
+  h.session.seekSource(1);assert.equal(h.api.tickPosition,500);
   h.session.loop(null);h.session.seekAt(12,34);assert.equal(h.api.tickPosition,600,'unrestricted taps retain the closest repeat visit');
   h.session.seek(4);h.session.seekAt(12,34);assert.equal(h.api.tickPosition,200,'equal distances prefer the earlier repeat visit');
   h.session.loop(3,5);h.session.seek(5);h.session.seekAt(12,34);

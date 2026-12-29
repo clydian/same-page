@@ -1,4 +1,9 @@
 {
+  "pdfFollow": "原谱跟随",
+  "pdfChecking": "正在定位…",
+  "pdfUnavailable": "无法匹配原谱",
+  "pdfConfirm": "确认同版并跟随",
+  "pdfStop": "停止跟随",
   "piano": {
     "title": "钢琴",
     "settings": "钢琴设置",

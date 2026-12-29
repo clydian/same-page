@@ -1,4 +1,9 @@
 {
+  "pdfFollow": "PDF folgen",
+  "pdfChecking": "Takte suchen…",
+  "pdfUnavailable": "Keine sichere Zuordnung",
+  "pdfConfirm": "Gleiche Ausgabe · Folgen",
+  "pdfStop": "Folgen beenden",
   "piano": {
     "title": "Klavier",
     "settings": "Klaviereinstellungen",

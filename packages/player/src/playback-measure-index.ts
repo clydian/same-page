@@ -1,7 +1,7 @@
 import type { midi, model } from '@coderline/alphatab';
 import { playbackMeasureLabel, type PlaybackMeasureVisit } from './playback-measures.ts';
 
-export interface PlayerMeasure { index: number; label: string; number?: string; visit?: number; startTick: number; endTick: number }
+export interface PlayerMeasure { index: number; sourceIndex?: number; label: string; number?: string; visit?: number; startTick: number; endTick: number }
 
 type PlaybackBar = Pick<midi.MasterBarTickLookup, 'masterBar' | 'start' | 'end'>;
 type MeasureRange = { start: number; end: number };
@@ -13,8 +13,8 @@ export function createPlaybackMeasureIndex(
   const bySource = new Map<number, PlayerMeasure[]>();
   const measures = bars.map((bar, index): PlayerMeasure => {
     const visit = visits[index];
-    const measure = { index, ...visit, label: playbackMeasureLabel(visit), startTick: bar.start, endTick: bar.end };
     const source = sourceIndex(bar.masterBar);
+    const measure = { index, sourceIndex: source, ...visit, label: playbackMeasureLabel(visit), startTick: bar.start, endTick: bar.end };
     const occurrences = bySource.get(source);
     if (occurrences) occurrences.push(measure);
     else bySource.set(source, [measure]);

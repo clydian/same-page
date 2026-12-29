@@ -6,6 +6,7 @@ import { readerHref } from "../reader/reader-entry";
 import { ReaderDisplayNotice } from '../reader/reader-display-notice';
 import { GuestNoteDialog } from "../auth/guest-note-invitation";
 import { ReaderPracticeLauncher } from "../playback/reader-practice-launcher";
+import { usePdfFollow } from "../playback/use-pdf-follow";
 import { ComparisonPdf } from "../playback/comparison-pdf";
 import { playbackStore, playbackViewStore } from "../playback/playback-store";
 import { ReaderToolButton } from "../reader/reader-tool-button";
@@ -319,6 +320,9 @@ function ReaderPageContent() {
   }), [editor, currentPage, showHistory, t]);
   const signInToAnnotate = loginHref(scorePath, { page: currentPage, action: "annotate" });
   const presentation = useReaderPresentation(reader.presentation, document, currentPage, editing);
+  const follow = usePdfFollow(xmlPracticing && !editing && playbackView === 'pdf' &&
+    playback.score.currentVersion.id === score?.currentVersion.id && playback.score.currentVersion.sha256 === score.currentVersion.sha256
+    ? playback : null, document, zoom <= 1 + FIT_ZOOM_TOLERANCE);
   const pager = usePagedReader({
     currentPage,
     pageCount: document?.numPages ?? 1,
@@ -327,11 +331,23 @@ function ReaderPageContent() {
     beforePageChange: editing ? () => editor.prepareNavigation() : undefined,
     canCompletePage: editing ? editor.canNavigate : undefined,
     onPageChange: page => {
+      follow.pause();
       setZoom(1);
       setCurrentPage(page);
     },
   });
   const requestPage = pager.request;
+  const playingPage = follow.box?.page;
+  useEffect(() => {
+    if (!playingPage || pager.phase !== "idle" || playingPage === currentPage) return;
+    // Commit directly like an external reading position. A swipe animation
+    // would delay the downbeat and queue stale turns during fast seeks.
+    const frame = requestAnimationFrame(() => {
+      setCurrentPage(playingPage);
+      if (layout === "continuous") setNavigationRequest(value => value + 1);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playingPage, pager.phase, currentPage, layout, setCurrentPage]);
 
   const guide = useReaderHint("reader-gesture-hint-seen", presentation.status === "visible" && !practicing && !editing && !moreOpen && !playbackEntryOpen && readerPanel === null && !exportOpen && !conflictOpen && !reviewingPaused, null);
   const closeScore = useCallback(() => {
@@ -479,6 +495,7 @@ function ReaderPageContent() {
   const hasNewOfflineVersion =
     offline && offline.versionId !== score.currentVersion.id;
   const goToPage = (page: number) => {
+    follow.pause();
     const target = clamp(page, 1, document.numPages);
     if (layout === "page") requestPage(target);
     else {
@@ -511,6 +528,8 @@ function ReaderPageContent() {
     !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !reviewingPaused && !guide.visible &&
     cloudState !== "trashed" && persistence !== "finishing" && layers.some(layer => layer.kind === "personal" && layer.canEdit);
   const annotationPageProps: AnnotationPageProps = {
+    playingBox: follow.box,
+    seekPdf: follow.seek,
     layers,
     annotations,
     editing,
@@ -759,6 +778,7 @@ function ReaderPageContent() {
 
       {!editing && (xmlPracticing || chromeVisible) && !guide.visible ? (
         <>
+          {follow.control}
           <PageNavigatorPanel
             compact={xmlPracticing}
             key={score.currentVersion.id}
@@ -890,7 +910,7 @@ function ReaderPageContent() {
             currentPage={currentPage}
             zoom={zoom}
             onZoomChange={setZoom}
-            onPageChange={setCurrentPage}
+            onPageChange={page => { if (page !== currentPage) follow.pause(); setCurrentPage(page); }}
             onToggleChrome={toggleChrome}
             annotationProps={annotationPageProps}
 

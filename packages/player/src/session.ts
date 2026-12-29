@@ -41,7 +41,7 @@ export interface PlayerState {
   timbreLoading?: boolean;
   loadingProgress?: { loaded: number; total: number };
   audioHint?: string;
-  parts: PlayerPart[]; measures: PlayerMeasure[]; measure: number; speed: number;
+  parts: PlayerPart[]; measures: PlayerMeasure[]; sourceMeasureCount?: number; measure: number; speed: number;
   tempo?: { bpm: number; unit: number }; metronome?: boolean; beatVolume?: number; countIn?: boolean; countInBeat?: number; countInBeats?: number;
   notationScale: number; previewing?: boolean; solfege?: boolean; solfegeMode?: 'annotation' | 'hybrid'; solfegePart?: SolfegePart;
   solfegeFormat?: SolfegeFormat; solfegeCoverage?: SolfegeCoverage;
@@ -49,7 +49,7 @@ export interface PlayerState {
   loop: { start: number; end: number } | null;
 }
 export interface PlayerSession {
-  playPause(): void; pause(): void; seek(index: number): void; seekAt(x: number, y: number): void; speed(value: number): void;
+  playPause(): void; pause(): void; seek(index: number): void; seekSource?(source: number): void; seekAt(x: number, y: number): void; speed(value: number): void;
   rhythm(value: { metronome?: boolean; countIn?: boolean; volume?: number }): void;
   mix(id: number, value: Partial<Pick<PlayerPart, 'volume' | 'muted' | 'solo'>>): void;
   timbre(id: number, value: PartTimbre): void;
@@ -439,7 +439,7 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
     const index = createPlaybackMeasureIndex(bars, visits, sourceIndex);
     clearTimeout(deadline); applyMix(state.parts);
     measureIndex = index;
-    update({ status: 'ready', message: '', messageCode: undefined, loadingProgress: undefined, measures: index.measures, tempo: api.tempoAt(0), metronome: false, beatVolume: .5, countIn: false }); loadingStage('ready');
+    update({ status: 'ready', message: '', messageCode: undefined, loadingProgress: undefined, measures: index.measures, sourceMeasureCount: api.isCollection ? undefined : api.score.masterBars?.length, tempo: api.tempoAt(0), metronome: false, beatVolume: .5, countIn: false }); loadingStage('ready');
     // Playback and layout can finish in either order. Keep the title in view
     // when the first system already fits, even after a reflow.
     ensureSystemVisible();
@@ -680,6 +680,11 @@ export function createPlayerSession(element: HTMLElement, bytes: Uint8Array, opt
         seekTick(state.measures[bounded].startTick, true, resume);
       }
     } },
+    seekSource(source) {
+      const visit = measureIndex?.nearestVisit(source, state.measure, state.loop);
+      if (!visit || (state.loop && (visit.index < state.loop.start || visit.index > state.loop.end))) return;
+      this.seek(visit.index);
+    },
     // Hosts normalize transformed viewport coordinates before crossing this seam.
     seekAt(x, y) {
       if (disposed || state.timbreLoading || preview || state.status !== 'ready' || !Number.isFinite(x) || !Number.isFinite(y)) return;

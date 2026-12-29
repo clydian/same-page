@@ -1,4 +1,9 @@
 {
+  "pdfFollow": "Seguir PDF",
+  "pdfChecking": "Buscando compassos…",
+  "pdfUnavailable": "Sem correspondência segura",
+  "pdfConfirm": "Mesma edição · Seguir",
+  "pdfStop": "Parar de seguir",
   "piano": {
     "title": "Piano",
     "settings": "Configurações do piano",

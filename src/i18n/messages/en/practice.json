@@ -1,4 +1,9 @@
 {
+  "pdfFollow": "Follow PDF",
+  "pdfChecking": "Locating bars…",
+  "pdfUnavailable": "No reliable match",
+  "pdfConfirm": "Same edition · Follow",
+  "pdfStop": "Stop following",
   "piano": {
     "title": "Piano",
     "settings": "Piano settings",

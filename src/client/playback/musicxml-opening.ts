@@ -3,6 +3,7 @@ import type { PlayerSession } from '@same-page/player';
 import { acquirePlaybackPreparation, clearPlaybackPreparation } from './playback-preparation';
 import { resolveMusicXmlSource, MUSICXML_READ_TIMEOUT_MS, type MusicXmlReadProgress } from './musicxml-source';
 import { musicXmlLoadingTracker } from './musicxml-loading';
+import { bindPdfPlayback } from "./pdf-playback";
 import { playbackStore, stopPlayback, type PlaybackSource } from './playback-store';
 import { readAttachment } from '../score-library/attachments/api';
 import { isSettingsReadDenied } from '../settings/settings-request';
@@ -148,7 +149,9 @@ export function openMusicXmlPlayback({ source, container, viewport }: OpeningTar
         onFirstReadableSystem: () => { firstSystem = true; frontReady(); },
         onPrepared: resolved.retainPreparation,
       });
-      unsubscribe = player.subscribe(frontReady);
+      const unbind = bindPdfPlayback({ source, session: player, bytes: resolved.bytes });
+      const stop = player.subscribe(frontReady);
+      unsubscribe = () => { unbind(); stop(); };
       publish({ session: player });
       frontReady();
     })().catch(reason => {

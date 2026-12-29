@@ -1,4 +1,9 @@
 {
+  "pdfFollow": "原譜跟隨",
+  "pdfChecking": "正在定位…",
+  "pdfUnavailable": "無法比對原譜",
+  "pdfConfirm": "確認同版並跟隨",
+  "pdfStop": "停止跟隨",
   "piano": {
     "title": "鋼琴",
     "settings": "鋼琴設定",
