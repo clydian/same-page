@@ -463,7 +463,7 @@
       "create": {
         "title": "Créer un espace et inviter des membres",
         "paragraph1": "Cliquez sur le nom de l’espace actuel et sélectionnez « Créer un espace » au bas du panneau. L’option figure aussi sur la page de sélection des espaces. Chaque personne peut posséder un espace d’essai gratuit, avec jusqu’à {scores, number} partitions actives, {storageMb, number} Mo de stockage pour les partitions et pièces jointes et {members, number} membres, propriétaire compris. L’essai n’a pas de date d’expiration fixe.",
-        "paragraph2": "Depuis la page d’invitation de l’espace, partagez le lien ou la carte d’invitation. Le code donne accès à l’espace, transmettez-le uniquement aux personnes concernées. Générer un nouveau code invalide l’ancien. Vous pouvez définir un nom différent dans chaque espace et le modifier dans « Mon profil → Identité dans l’espace »."
+        "paragraph2": "Après avoir créé l’espace, choisissez « Copier le lien d'invitation » ou « Partager la carte d'invitation ». Pour inviter d’autres personnes plus tard, ouvrez « Paramètres de l’espace → Invitations et accès » depuis l’accueil. Le code donne accès à l’espace, transmettez-le uniquement aux personnes concernées. Générer un nouveau code invalide l’ancien. Vous pouvez définir un nom différent dans chaque espace et le modifier dans « Mon profil → Identité dans l’espace »."
       },
       "permissions": {
         "title": "Trouver une personne autorisée",

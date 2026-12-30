@@ -463,7 +463,7 @@
       "create": {
         "title": "Create a Drive and send an invitation",
         "paragraph1": "Select Create a Drive in the list. You can own one free trial Drive. It holds {scores, number} current scores and {members, number} members, including the owner. Scores and attachments share {storageMb, number} MB of storage. There is no fixed end date.",
-        "paragraph2": "Send the invitation link or card only to people who need access. A new code cancels the old code. To change your display name for this Drive, open Me → Drive identity."
+        "paragraph2": "After creating your Drive, select “Copy invitation link” or “Share invitation card”. To invite more people later, go to Home and open Drive settings → Invites and access. Send the invitation link or card only to people who need access. A new code cancels the old code. To change your display name for this Drive, open Me → Drive identity."
       },
       "permissions": {
         "title": "Find who can grant permission",

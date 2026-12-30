@@ -463,7 +463,7 @@
       "create": {
         "title": "Crea e invita",
         "paragraph1": "Tocca il nome del drive corrente e scegli «Crea drive» in fondo al pannello. Puoi farlo anche dalla schermata di scelta dei drive. Ogni persona può possedere un drive di prova gratuito con {scores, number} spartiti attivi, {storageMb, number} MB per spartiti e allegati e {members, number} membri incluso il proprietario. La prova non ha una scadenza fissa.",
-        "paragraph2": "Dalla funzione di invito del drive puoi condividere un link o una scheda di invito. Il codice concede l’accesso: invialo solo a chi ne ha bisogno. Generando un nuovo codice, quello precedente smette di funzionare. Puoi usare un nome diverso in ogni drive. Modificalo dalla sezione dedicata all’identità nel drive."
+        "paragraph2": "Dopo aver creato il drive, scegli «Copia il link dell'invito» o «Condividi il biglietto d'invito». Per inviare altri inviti in seguito, apri «Impostazioni del drive → Inviti e accesso» dalla pagina iniziale. Il codice concede l’accesso: invialo solo a chi ne ha bisogno. Generando un nuovo codice, quello precedente smette di funzionare. Puoi usare un nome diverso in ogni drive. Modificalo dalla sezione dedicata all’identità nel drive."
       },
       "permissions": {
         "title": "Trova chi può intervenire",

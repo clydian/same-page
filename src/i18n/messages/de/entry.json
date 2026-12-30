@@ -463,7 +463,7 @@
       "create": {
         "title": "Erstellen und einladen",
         "paragraph1": "Wähle den Namen der aktuellen Ablage und unten „Ablage erstellen“ oder öffne die Ablagenauswahl. Du kannst eine kostenlose Testablage mit bis zu {scores, number} Partituren, {storageMb, number} MB Speicher für Partituren und Anhänge und {members, number} Mitgliedern einschließlich des Eigentümers besitzen. Sie hat kein festes Ablaufdatum.",
-        "paragraph2": "Teile den Einladungslink oder die Einladungskarte über die Ablage. Gib den Einladungscode nur an Personen weiter, die Zugriff benötigen. Ein erneuerter Code macht den alten ungültig. Den Anzeigenamen legst du für jede Ablage separat in deinem Profil fest."
+        "paragraph2": "Wähle nach dem Erstellen der Ablage „Einladungslink kopieren“ oder „Einladungskarte teilen“. Für weitere Einladungen öffne auf der Startseite „Ablageneinstellungen → Einladen und beitreten“. Gib den Einladungscode nur an Personen weiter, die Zugriff benötigen. Ein erneuerter Code macht den alten ungültig. Den Anzeigenamen legst du für jede Ablage separat in deinem Profil fest."
       },
       "permissions": {
         "title": "Die richtige berechtigte Person finden",

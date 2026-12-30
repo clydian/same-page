@@ -463,7 +463,7 @@
       "create": {
         "title": "Crear e invitar",
         "paragraph1": "Selecciona el nombre de la unidad y elige «Crear una unidad», o usa la página de selección. Puedes poseer una unidad de prueba gratuita con {scores, number} partituras, {storageMb, number} MB para partituras y archivos adjuntos y {members, number} miembros contando al propietario. No hay fecha fija de vencimiento.",
-        "paragraph2": "Comparte el enlace o la tarjeta de invitación desde la unidad. Entrega el código solo a quienes necesiten acceso. Al cambiarlo, el anterior queda inválido. Configura por separado tu nombre visible en cada unidad desde tu perfil."
+        "paragraph2": "Después de crear la unidad, elige «Copiar enlace de invitación» o «Compartir tarjeta de invitación». Para volver a invitar a alguien, abre «Configuración de la unidad → Invitaciones y acceso» desde el inicio. Entrega el código solo a quienes necesiten acceso. Al cambiarlo, el anterior queda inválido. Configura por separado tu nombre visible en cada unidad desde tu perfil."
       },
       "permissions": {
         "title": "Encontrar a la persona con permiso",
