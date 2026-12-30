@@ -1,5 +1,5 @@
 import { permissionSetSchema } from "../../src/shared/drive-permissions";
-import { withCreditPermission, memberCapabilities, requireOperation } from "../permissions/access";
+import { withRehearsal, type RehearsalRights, withCreditPermission, memberCapabilities, requireOperation } from "../permissions/access";
 import { Hono } from "hono";
 import { z } from "zod";
 import { readContextSession } from "../auth/context-session";
@@ -99,6 +99,7 @@ lifecycleRoutes.get("/choirs/:choirId/memberships", async (context) => {
   const choirId = context.req.param("choirId");
   const principal = await resolveContextPrincipal(context);
   if (principal?.kind !== "user") throw new AuthorizationError();
+  const rehearsal = context.req.query("rehearsal") === "1";
   const credits = context.req.query("credits") === "1";
   // Evaluate the requester's permissions once in the same snapshot as the directory.
   const result = await context.env.DB.prepare(`WITH actor AS MATERIALIZED (
@@ -106,6 +107,7 @@ lifecycleRoutes.get("/choirs/:choirId/memberships", async (context) => {
       WHERE choir_id = ? AND user_id = ?
     )
     SELECT m.id, m.display_name AS displayName, m.status, m.permissions, m.management_scope AS managementScope, m.spend_credits, m.grant_credits,
+    m.manage_exercises, m.grant_exercises, m.arrange_setlists, m.grant_setlists,
     m.removed_at AS removedAt, m.lifecycle_revision AS revision, m.removed_for_deletion_id IS NOT NULL AS userDeleted,
     c.owner_membership_id = m.id AS isOwner, m.id = actor.id AS isActor, actor.canManageLifecycle,
     CASE WHEN m.status = 'removed' AND m.removed_at > ? AND m.removed_for_deletion_id IS NULL THEN 1 ELSE 0 END AS recoverable
@@ -114,7 +116,7 @@ lifecycleRoutes.get("/choirs/:choirId/memberships", async (context) => {
     WHERE m.status = 'active' OR actor.canManageLifecycle = 1
     ORDER BY m.status, m.display_name`)
     .bind(choirId, principal.userId, Date.now() - RECOVERY_PERIOD_MS)
-    .all<{
+    .all<RehearsalRights & {
       id: string; displayName: string; status: string; revision: number; removedAt: number | null; userDeleted: number;
       recoverable: number; permissions: string; managementScope: string; spend_credits: number; grant_credits: number;
       isOwner: number; isActor: number; canManageLifecycle: number;
@@ -125,18 +127,20 @@ lifecycleRoutes.get("/choirs/:choirId/memberships", async (context) => {
   const canManageLifecycle = actor.canManageLifecycle === 1;
   const members = result.results.map(row => ({
     id: row.id, displayName: row.displayName, status: row.status, revision: row.revision, isOwner: row.isOwner,
-    operations: withCreditPermission(permissionSetSchema.parse(JSON.parse(row.permissions)), credits && row.spend_credits),
-    management: withCreditPermission(permissionSetSchema.parse(JSON.parse(row.managementScope)), credits && row.grant_credits),
+    operations: withRehearsal(withCreditPermission(permissionSetSchema.parse(JSON.parse(row.permissions)), credits && row.spend_credits), rehearsal && row.manage_exercises, rehearsal && row.arrange_setlists),
+    management: withRehearsal(withCreditPermission(permissionSetSchema.parse(JSON.parse(row.managementScope)), credits && row.grant_credits), rehearsal && row.grant_exercises, rehearsal && row.grant_setlists),
     ...(canManageLifecycle ? { removedAt: row.removedAt, userDeleted: row.userDeleted, recoverable: row.recoverable } : {}),
   }));
 
   return context.json({
     memberships: members,
-    capabilities: credits ? {
+    capabilities: {
       ...capabilities,
-      management: withCreditPermission(capabilities.management, capabilities.isOwner || actor.grant_credits),
-      operations: withCreditPermission(capabilities.operations, capabilities.isOwner || actor.spend_credits),
-    } : capabilities,
+      management: withRehearsal(withCreditPermission(capabilities.management, credits && (capabilities.isOwner || actor.grant_credits)),
+        rehearsal && (capabilities.isOwner || actor.grant_exercises), rehearsal && (capabilities.isOwner || actor.grant_setlists)),
+      operations: withRehearsal(withCreditPermission(capabilities.operations, credits && (capabilities.isOwner || actor.spend_credits)),
+        rehearsal && (capabilities.isOwner || actor.manage_exercises), rehearsal && (capabilities.isOwner || actor.arrange_setlists)),
+    },
     actorId: actor.id,
   });
 });
@@ -156,12 +160,13 @@ lifecycleRoutes.post("/choirs/:choirId/memberships/:membershipId", async (contex
   const change = action === "remove"
     ? "status = 'removed', removed_at = ?, removed_for_deletion_id = NULL"
     : "status = 'active', removed_at = NULL";
-  const result = await context.env.DB.prepare(`UPDATE memberships SET ${change}, lifecycle_revision = lifecycle_revision + 1, last_lifecycle_action = ?
+  const result = await context.env.DB.prepare(`UPDATE memberships SET ${change},
+      rehearsal_revision = rehearsal_revision + (grant_exercises OR grant_setlists), lifecycle_revision = lifecycle_revision + 1, last_lifecycle_action = ?
     WHERE id = ? AND choir_id = ? AND lifecycle_revision = ? AND removed_for_deletion_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM user_lifecycle WHERE user_id = memberships.user_id)
       AND (? = 1 OR EXISTS (SELECT 1 FROM memberships AS actor WHERE actor.id = ? AND actor.status = 'active' AND (EXISTS (SELECT 1 FROM membership_capabilities WHERE id = actor.id AND removeMembers = 1))))
       AND NOT EXISTS (SELECT 1 FROM choirs WHERE owner_membership_id = memberships.id)
-      AND (? = 1 OR EXISTS (SELECT 1 FROM choirs WHERE id = memberships.choir_id AND owner_membership_id = ?) OR NOT (grant_credits OR json_array_length(management_scope, '$.operations') > 0 OR json_extract(management_scope, '$.sharedLayers') = 'all' OR json_array_length(management_scope, '$.sharedLayers') > 0))
+      AND (? = 1 OR EXISTS (SELECT 1 FROM choirs WHERE id = memberships.choir_id AND owner_membership_id = ?) OR NOT (grant_exercises OR grant_setlists OR grant_credits OR json_array_length(management_scope, '$.operations') > 0 OR json_extract(management_scope, '$.sharedLayers') = 'all' OR json_array_length(management_scope, '$.sharedLayers') > 0))
       AND ${action === "restore" ? "status = 'removed' AND removed_at > ?" : "status = 'active'"}`)
     .bind(...(action === "remove" ? [now] : []), action, membershipId, choirId, expectedRevision,
       selfLeaving ? 1 : 0, actor?.id ?? "", selfLeaving ? 1 : 0, actor?.id ?? "", ...(action === "restore" ? [now - RECOVERY_PERIOD_MS] : [])).run();

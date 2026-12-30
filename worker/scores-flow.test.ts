@@ -1249,6 +1249,36 @@ function publishVersion(choirId: string, scoreId: string, versionId: string, coo
   });
 }
 
+it("limits a setlist arranger to lists and their references, including after revocation", async () => {
+  const { adminCookie, choirId, joinCode } = await createAdminChoir();
+  const score = await upload(choirId, adminCookie, "A.pdf", createMinimalPdf(200, 200));
+  const { cookie } = await registerWithPassword({ callWorker, email: "arrange@example.test", latestOtp: () => deliveredOtp });
+  const joined = await callWorker("/api/choirs/join", { method: "POST", headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ admission: "invite", joinCode, displayName: "排练" }) });
+  const { membership } = await joined.json<{ membership: { id: string } }>();
+  const userId = await env.DB.prepare("SELECT user_id FROM memberships WHERE id = ?").bind(membership.id).first<string>("user_id");
+  const path = `/api/choirs/${choirId}/materials`;
+  const write = async (method: string, suffix: string, body?: object, identity = userId!) =>
+    (await callWorker(path + suffix, { method, headers: { cookie, "content-type": "application/json", "x-same-page-owner-user-id": identity }, body: JSON.stringify(body) })).status;
+  const parentId = crypto.randomUUID(), a = crypto.randomUUID(), b = crypto.randomUUID();
+  const list = { id: parentId, parentId: null, kind: "folder", name: "音乐会", isSetlist: true };
+  expect(await write("POST", "", list)).toBe(403);
+  await env.DB.prepare("UPDATE memberships SET arrange_setlists = 1 WHERE id = ?").bind(membership.id).run();
+  expect(await write("POST", "", list, "another-account")).toBe(403);
+  expect(await write("POST", "", { ...list, isSetlist: false })).toBe(403);
+  expect(await write("POST", "", list)).toBe(201);
+  expect(await write("PATCH", "/" + parentId, { name: "周末" })).toBe(204);
+  expect(await write("POST", "/scores", { parentId, references: [{ id: a, scoreId: score.id }] })).toBe(200);
+  expect(await write("POST", "", { parentId, id: b, kind: "score", scoreId: score.id })).toBe(201);
+  expect(await write("PUT", "/order", { parentId, previous: [a, b], order: [b, a] })).toBe(204);
+  expect(await write("DELETE", "/" + a)).toBe(204);
+  expect(await write("DELETE", "/" + parentId + "?setlist=1")).toBe(403);
+  expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}`, { method: "DELETE", headers: { cookie } })).status).toBe(403);
+  await env.DB.prepare("UPDATE memberships SET arrange_setlists = 0 WHERE id = ?").bind(membership.id).run();
+  expect(await write("DELETE", "/" + b)).toBe(403);
+  expect((await callWorker(path + "?folder=" + parentId, { headers: { cookie } })).status).toBe(200);
+});
+
 it("enforces independent upload, modification and trash/restore permissions", async () => {
   const { adminCookie, choirId, joinCode } = await createAdminChoir();
   const registration = await registerWithPassword({ callWorker, email: "file-operator@example.test", latestOtp: () => deliveredOtp });

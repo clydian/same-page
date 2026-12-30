@@ -1,7 +1,7 @@
 import { SettingsPreview } from "../drives/drive-info-preview";
 import { useAppLocale, useMessages } from "../../i18n";
 import type { PermissionLayer as Layer } from "../drives/read-drive-members";
-import { permissionLayerName, permissionMessageKeys } from "../settings/permission-messages";
+import { permissionGroups, permissionLayerName, permissionMessageKeys } from "../settings/permission-messages";
 import type { MemberProps } from "./drive-management-route";
 import { useUnsavedChanges } from "../settings/use-unsaved-changes";
 import { SettingsFeedback } from "../settings/settings-feedback";
@@ -16,7 +16,7 @@ import { ChevronRight } from "lucide-react";
 import { useAppNavigation } from "../navigation/navigation-context";
 import { useCompactLayout } from "../platform/use-compact-layout";
 import { managedMembershipsSchema } from "../../shared/lifecycle";
-import { allPermissions, isDelegated, operationKeys, includesLayer, type PermissionSet } from "../../shared/member-permissions";
+import { allPermissions, isDelegated, includesLayer, type PermissionSet } from "../../shared/member-permissions";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 
 type State = ReturnType<typeof managedMembershipsSchema.parse>;
@@ -58,7 +58,7 @@ export default function MembershipManagementPage({ choirId, resource, preview, s
     discard: () => setDrafts({}),
     save: async () => {
       for (const member of dirtyMembers) {
-        if (!await mutate(`memberships/${member.id}/permissions?credits=1`, { expectedRevision: member.revision, ...drafts[member.id] }, "PUT", member.id)) return false;
+        if (!await mutate(`memberships/${member.id}/permissions?credits=1&rehearsal=1`, { expectedRevision: member.revision, ...drafts[member.id] }, "PUT", member.id)) return false;
       }
       return true;
     },
@@ -94,7 +94,7 @@ export default function MembershipManagementPage({ choirId, resource, preview, s
     member={selected} state={state} layers={layers} busy={mutation.blocked} draft={drafts[selected.id]}
     cancel={() => setDrafts(current => { const next = { ...current }; delete next[selected.id]; return next; })}
     onDraft={draft => setDrafts(current => ({ ...current, [selected.id]: draft }))}
-    save={(operations, management) => mutate(`memberships/${selected.id}/permissions?credits=1`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
+    save={(operations, management) => mutate(`memberships/${selected.id}/permissions?credits=1&rehearsal=1`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
     change={action => setConfirmation({ title: action === "restore" ? t("membershipManagementRestoreMembership") : t("membershipManagementRemoveMembers"), action: action === "restore" ? t("membershipManagementConfirmRecovery") : t("membershipManagementConfirmRemoval"), destructive: action === "remove", message: selected.displayName + " · " + t(action === "restore" ? "membershipManagementRestoreMembershipIndividualTiers" : "membershipManagementImmediatelyRevokeMemberPermissions"), onConfirm: async () => { await mutate(`memberships/${selected.id}`, { action, expectedRevision: selected.revision }); } })}
     transfer={() => {
       const former = state.memberships.find(row => row.id === state.actorId)!;
@@ -140,7 +140,12 @@ export default function MembershipManagementPage({ choirId, resource, preview, s
     </div>}
     {state && view === "permission" && <>
       <Button className="text-button" onPress={() => setView("member")}>{t("membershipBackToList")}</Button>
-      <div className="permission-filter"><label>{t("membershipManagementSelectPermissions")}<select value={permission} onChange={event => { setPermission(event.target.value); setEditingMember(""); }}>{operationKeys.map(key => <option key={key} value={key}>{t(permissionMessageKeys[key])}</option>)}<option value="all-layers">{t("membershipManagementEditAllSharedLayers")}</option>{layers.map(layer => <option key={layer.slot} value={`layer:${layer.slot}`}>{t("permissionMatrixEdit", { name: permissionLayerName(layer, t) })}</option>)}</select></label></div>
+      <div className="permission-filter"><label>{t("membershipManagementSelectPermissions")}<select value={permission} onChange={event => { setPermission(event.target.value); setEditingMember(""); }}>{permissionGroups.map(({ title, keys }) =>
+        <optgroup key={title} label={t(title)}>
+          {keys.map(key => <option key={key} value={key}>{t(permissionMessageKeys[key])}</option>)}
+          {title === "permissionNotes" && <><option value="all-layers">{t("membershipManagementEditAllSharedLayers")}</option>
+            {layers.map(layer => <option key={layer.slot} value={`layer:${layer.slot}`}>{t("permissionMatrixEdit", { name: permissionLayerName(layer, t) })}</option>)}</>}
+        </optgroup>)}</select></label></div>
       <PermissionPeople title={actionTitle} members={state.memberships.filter(member => member.status === "active" && (member.isOwner || hasPermission(member.operations, permission)))} />
       <PermissionPeople title={t("membershipManagementAuthorized")} members={state.memberships.filter(member => member.status === "active" && (member.isOwner || hasPermission(member.management, permission)))} />
       {state.capabilities.isOwner || hasPermission(state.capabilities.management, permission) ? <details className="permission-edit-entry"><summary>{t("membershipManagementAdjustPermission")}</summary><label>{t("membershipManagementSelectMembers")}<select value={editingMember} onChange={event => setEditingMember(event.target.value)}><option value="">{t("membershipManagementSelectMemberAdjust")}</option>{state.memberships.filter(member => member.status === "active" && (state.capabilities.isOwner || !member.isOwner && !isDelegated(member.management) && member.id !== state.actorId)).map(member => <option key={member.id} value={member.id}>{member.displayName}</option>)}</select></label></details> : <p className="settings-copy permission-note">{t("membershipManagementPermissionNotWithinScope")}</p>}
@@ -169,7 +174,7 @@ function MemberIdentity({ member, actorId }: { member: Member; actorId: string }
 }
 
 function permissionLabels(set: PermissionSet, layers: Layer[], t: ReturnType<typeof useMessages>, currentActions = false) {
-  const labels = set.operations.map(key => t(permissionMessageKeys[key]));
+  const labels = permissionGroups.flatMap(group => group.keys.filter(key => set.operations.includes(key)).map(key => t(permissionMessageKeys[key])));
   // Historical grants and delegation scopes do not change when editing pauses.
   if (set.sharedLayers === "all") {
     labels.push(t("membershipManagementAllSharedLayersIncluding"));
@@ -187,10 +192,16 @@ function describe(set: PermissionSet, layers: Layer[], t: ReturnType<typeof useM
   return permissionLabels(set, layers, t).join("、") || t("membershipManagementNone");
 }
 
-function MemberPermissionGroup({ title, labels }: { title: string; labels: string[] }) {
+function MemberPermissionGroup({ title, set, layers, personal = false }: { title: string; set: PermissionSet; layers: Layer[]; personal?: boolean }) {
   const t = useMessages("library");
   return <section className="member-permission-group"><h3>{title}</h3>
-    {labels.length ? <ul>{labels.map((label, index) => <li key={index}>{label}</li>)}</ul> : <p>{t("membershipManagementNone")}</p>}
+    {!isDelegated(set) && <p>{t("membershipManagementNone")}</p>}
+    {permissionGroups.map(group => {
+      const labels = permissionLabels({ operations: set.operations.filter(key => group.keys.includes(key)),
+        sharedLayers: group.title === "permissionNotes" ? set.sharedLayers : [] }, layers, t, personal);
+      return labels.length ? <div key={group.title}><h4>{t(group.title)}</h4>
+        <ul>{labels.map((label, index) => <li key={index}>{label}</li>)}</ul></div> : null;
+    })}
   </section>;
 }
 
@@ -233,8 +244,8 @@ function MemberEditor({ titleInHeader, focus, member, state, layers, busy, save,
     </header>
     {!showEditor && !focus && <>
       <MemberPermissionGroup title={t(member.isOwner || isDelegated(member.operations) ? "memberPersonal" : "memberExtraPermissions")}
-        labels={permissionLabels(member.isOwner ? allPermissions() : member.operations, layers, t, true)} />
-      <MemberPermissionGroup title={t("memberDelegation")} labels={permissionLabels(member.isOwner ? allPermissions() : member.management, layers, t)} />
+        set={member.isOwner ? allPermissions() : member.operations} layers={layers} personal />
+      <MemberPermissionGroup title={t("memberDelegation")} set={member.isOwner ? allPermissions() : member.management} layers={layers} />
     </>}
     {focus && <p>{t("memberPermissionSummary", { operations: member.isOwner || hasPermission(member.operations, focus) ? layerActionTitle(focus, layers, t) : t("membershipManagementInoperable"), management: t(member.isOwner || hasPermission(member.management, focus) ? "membershipManagementAuthorizeOthers" : "membershipManagementCannotAuthorizeOthers") })}</p>}
     {!canAuthorize && <p className="settings-copy member-edit-note">{outsideScope ? t("membershipManagementPermissionNotWithinScope") : member.isOwner || isDelegated(member.management) ? t("membershipManagementOnlyCloudDiskOwner") : member.id === state.actorId ? t("membershipManagementIfCannotAuthorizeYourself") : t("membershipManagementDoNotAuthorizedManagement")}</p>}
