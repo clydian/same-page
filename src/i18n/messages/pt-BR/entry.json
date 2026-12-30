@@ -463,7 +463,7 @@
       "create": {
         "title": "Criar e convidar",
         "paragraph1": "Selecione o nome do drive e escolha «Criar um drive» ou use a página de seleção. Você pode ser proprietário de um drive de teste gratuito com {scores, number} partituras, {storageMb, number} MB para partituras e anexos e {members, number} membros contando o proprietário. Não há data fixa de expiração.",
-        "paragraph2": "Compartilhe o link ou cartão de convite a partir do drive. Entregue o código só a quem precisa de acesso. Ao trocá-lo, o anterior perde a validade. Defina separadamente o nome de exibição em cada drive a partir do perfil."
+        "paragraph2": "Após criar o drive, escolha “Copiar link do convite” ou “Compartilhar cartão de convite”. Para convidar mais pessoas depois, abra “Configurações do drive → Convites e acesso” na tela inicial. Entregue o código só a quem precisa de acesso. Ao trocá-lo, o anterior perde a validade. Defina separadamente o nome de exibição em cada drive a partir do perfil."
       },
       "permissions": {
         "title": "Encontrar alguém com permissão",
