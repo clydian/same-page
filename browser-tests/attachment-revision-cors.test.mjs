@@ -139,6 +139,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       if (name === 'chromium') {
         // Chromium reports both denied and unreachable metadata as unsupported media.
         await page.goto(library);
+        // Cached rows can appear before online access is confirmed. In this owner
+        // fixture the upload button becomes enabled when audio can request metadata.
+        await expect(page.locator('.upload-fab')).toBeEnabled();
         await mode('direct'); await mode('auto');
         network.attachmentFault = 403;
         await openAttachment('跨域录音.mp3');
