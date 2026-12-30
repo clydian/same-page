@@ -5,7 +5,7 @@ import { seedPracticeMusicXml, signInPracticeFixture } from './musicxml-fixture.
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('both tools publish a range, reuse the source group and rename it without touching rankings', { timeout: 120_000 }, async t => {
-  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false });
+  const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, secondScore: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch();
   t.after(() => browser.close());
@@ -14,6 +14,9 @@ test('both tools publish a range, reuse the source group and rename it without t
   const { request } = context;
   await signInPracticeFixture(fixture, request);
   const { id: attachmentId } = await seedPracticeMusicXml(fixture, request, 'export-001.xml');
+  const { scores } = await (await request.get(`${origin}/api/choirs/${choirId}/bootstrap`)).json();
+  const other = scores.find(score => score.id !== scoreId);
+  const summerFile = await seedPracticeMusicXml({ ...fixture, scoreId: other.id }, request, 'summer.xml');
   const recipient = await browser.newContext({ locale: 'zh-CN', serviceWorkers: 'block' });
   await signInPracticeFixture(fixture, recipient.request, accounts[1]);
   const member = await recipient.newPage();
@@ -78,18 +81,13 @@ test('both tools publish a range, reuse the source group and rename it without t
     assert.deepEqual(await board(), before);
     const { questions } = await (await request.get(base + '/questions')).json();
     assert.deepEqual(questions.map(q => [q.title, q.version, q.attachmentId]), [['第二段', 1, attachmentId]]);
-    await button('新建题目').click();
-    await page.locator('select[name="score"]').selectOption(scoreId);
-    await next();
-    await expect(page.getByLabel('所属曲目')).toHaveValue(question.piece.id);
-    await expect(page.getByLabel('所属曲目').locator('option:checked')).toHaveText('春日练习');
-
     // A previous piece's ranking must not open every piece in the catalog.
     const another = await request.put(base + '/questions/' + crypto.randomUUID(), {
-      headers, data: { title: '开头', first: 0, last: 1, expectedVersion: null, scoreId, attachmentId,
-        revision: question.revision, tracks: [0], destination: { name: '夏日练习' } },
+      headers, data: { title: '开头', first: 0, last: 1, expectedVersion: null, scoreId: other.id, attachmentId: summerFile.id,
+        revision: 1, tracks: [0], destination: { name: '夏日练习' } },
     });
     assert.equal(another.status(), 200, await another.text());
+    const { question: summerQuestion } = await another.json();
     await open();
     const spring = page.locator('.piece-heading h2 button').filter({ hasText: '春日练习' });
     const summer = page.locator('.piece-heading h2 button').filter({ hasText: '夏日练习' });
@@ -102,12 +100,32 @@ test('both tools publish a range, reuse the source group and rename it without t
     });
     await button('分享题目').click();
     const shared = await page.evaluate(() => window.shared);
-    assert.deepEqual(shared, { url: `${origin}/app/choirs/${choirId}/${kind}?question=${(await another.json()).question.id}` });
+    assert.deepEqual(shared, { url: `${origin}/app/choirs/${choirId}/${kind}?question=${summerQuestion.id}` });
     await member.goto(shared.url);
     await expect(member.locator('.challenge-workspace h1')).toHaveText('开头');
     await expect(member.locator(kind === 'rhythm' ? '.rhythm-run' : '.challenge-run')).toBeVisible();
     await button('返回题目列表').click();
     await expect(spring).toHaveAttribute('aria-expanded', 'false');
     await expect(summer).toHaveAttribute('aria-expanded', 'true');
+
+    await button('新建题目').click();
+    await page.locator('select[name="score"]').selectOption(scoreId);
+    await next();
+    const piece = page.getByLabel('所属曲目');
+    await expect(piece).toHaveValue(question.piece.id);
+    await expect(piece.locator('option:checked')).toHaveText('春日练习');
+    // Reaffirm spring explicitly, then replace its source before publishing.
+    await piece.selectOption('none');
+    await piece.selectOption(question.piece.id);
+    await title.fill('尾句');
+    await back();
+    await page.locator('select[name="score"]').selectOption(other.id);
+    await next();
+    await expect(piece).toHaveValue(summerQuestion.piece.id);
+    await expect(title).toHaveValue('尾句');
+    await piece.selectOption(question.piece.id);
+    await back();
+    await next();
+    await expect(piece).toHaveValue(question.piece.id);
   }
 });

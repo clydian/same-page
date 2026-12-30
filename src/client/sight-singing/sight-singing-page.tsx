@@ -871,16 +871,20 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
     const visit = loaded.document?.visits[index];
     return visit?.visit ? t('sight.measureVisit', { measure: visit.number, visit: visit.visit }) : t('sight.measureNumber', { measure: visit?.number ?? index + 1 });
   };
-  const resetRange = () => { setVoiceChoice(''); setFirst(0); setLastChoice(undefined); setBeats({}); feedback.dismiss(); };
+  const resetForSourceChange = () => {
+    // A draft's piece choice belongs to the previous source. Published questions keep their grouping.
+    if (!saved) setDestination(undefined);
+    setVoiceChoice(''); setFirst(0); setLastChoice(undefined); setBeats({}); feedback.dismiss();
+  };
   const changeSourceMode = (mode: SourceMode) => {
-    setSourceMode(mode); resetRange(); setInvalidUpload(false); setUpload(null);
+    setSourceMode(mode); resetForSourceChange(); setInvalidUpload(false); setUpload(null);
     if (mode === 'saved' && saved) {
       setFirst(saved.first); setLastChoice(saved.last);
       setBeats({ firstBeat: saved.firstBeat, lastBeat: saved.lastBeat });
     }
   };
   const changeUpload = (file: File | null) => {
-    setUpload(null); setInvalidUpload(false); resetRange();
+    setUpload(null); setInvalidUpload(false); resetForSourceChange();
     if (!file) return;
     if (!attachmentNameSchema.safeParse(file.name).success || attachmentFormat(file.name)?.kind !== 'musicxml'
         || file.size === 0 || file.size > SIGHT_SINGING_SCORE_MAX_BYTES) { setInvalidUpload(true); return; }
@@ -1160,7 +1164,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
           {sourceMode === 'library' && <>
             <div className="challenge-form-field">
               <label htmlFor={`${id}-score`}>{t('sight.score')}</label>
-              <select id={`${id}-score`} name="score" value={score?.id ?? ''} disabled={saving} required onChange={event => { setScoreId(event.target.value); setFileChoice(''); resetRange(); }}>
+              <select id={`${id}-score`} name="score" value={score?.id ?? ''} disabled={saving} required onChange={event => { setScoreId(event.target.value); setFileChoice(''); resetForSourceChange(); }}>
                 <option value="">{t('sight.chooseScore')}</option>
                 {candidates.map(item => <option key={item.id} value={item.id}>{item.fileName}</option>)}
               </select>
@@ -1168,7 +1172,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
             </div>
             {status === 'ready' && <div className="challenge-form-field">
               <label htmlFor={`${id}-files`}>{t('musicXmlScore')}</label>
-              <select id={`${id}-files`} name="attachment" value={attachment ? fileKey(attachment) : ''} disabled={saving} required onChange={event => { setFileChoice(event.target.value); resetRange(); }}>
+              <select id={`${id}-files`} name="attachment" value={attachment ? fileKey(attachment) : ''} disabled={saving} required onChange={event => { setFileChoice(event.target.value); resetForSourceChange(); }}>
                 <option value="">{t(files.length ? 'sight.chooseFile' : 'sight.noFiles')}</option>
                 {files.map(file => <option key={file.id} value={fileKey(file)}>{file.source === 'generated' ? t('generatedBadge') : file.name}</option>)}
               </select>
