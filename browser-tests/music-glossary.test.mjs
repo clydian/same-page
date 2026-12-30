@@ -2,7 +2,7 @@ import test from "node:test";
 import { chromium, devices, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
 
-test("Tools opens the music glossary on its first offline visit", { timeout: 90_000 }, async t => {
+test("Tools opens the cached glossary offline and recovers an interrupted first import", { timeout: 90_000 }, async t => {
   const fixture = await startStorageFixture();
   t.after(() => fixture.stop());
   const browser = await chromium.launch();
@@ -24,4 +24,18 @@ test("Tools opens the music glossary on its first offline visit", { timeout: 90_
   await expect(page).toHaveURL(/\/tools\/music-glossary$/);
   await search.fill("rall. al Fine");
   await expect(titles).toHaveText(["Fine", "rallentando"]);
+
+  // Without a controlling worker a short outage can poison the document's
+  // module map. Returning to Tools and trying again must be enough.
+  const fresh = await browser.newPage({ locale: "zh-CN", serviceWorkers: "block" });
+  await fresh.goto(`${fixture.origin}/tools`);
+  const entry = fresh.getByRole("link", { name: "音乐术语", exact: true });
+  await expect(entry).toBeVisible();
+  await fresh.context().setOffline(true);
+  await entry.click();
+  await expect(fresh.getByRole("alert")).toContainText("音乐术语");
+  await fresh.getByRole("button", { name: "返回", exact: true }).click();
+  await fresh.context().setOffline(false);
+  await entry.click();
+  await expect(fresh.getByRole("searchbox")).toBeVisible();
 });

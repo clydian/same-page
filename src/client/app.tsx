@@ -10,9 +10,9 @@ import { InstallProvider } from "./install/install-provider";
 import { LogoutProvider } from "./auth/logout";
 import { NavigationProvider } from "./navigation/navigation";
 import { OrdinaryPage } from "./components/ordinary-page";
-import { PreloadedRoute, RouteContent } from "./components/route-content";
-import { lazy, useLayoutEffect, useState } from "react";
-import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useMatch, useParams } from "react-router-dom";
+import { PreloadedRoute, RouteContent, RouteFeedback } from "./components/route-content";
+import { lazy, useEffect, useLayoutEffect, useState, type ComponentType } from "react";
+import { createBrowserRouter, RouterProvider, Outlet, Route, Routes, useLocation, useMatch, useNavigationType, useParams } from "react-router-dom";
 
 import { appLaunchPath } from "./pwa-navigation";
 import { isPublicJoinPage } from "../shared/app-shell-permissions";
@@ -29,6 +29,23 @@ import WorkspacePage from "./routes/workspace-page";
 import DriveManagementPage, { MembershipManagementPage, SharedLayerManagementPage } from "./routes/drive-management-route";
 import { libraryRoute } from "./score-library/library-route";
 
+// A failed import sticks to both React.lazy and the browser's module map.
+// Only a new visit from the tools list can retry it in a fresh document.
+// Keep the decision outside Suspense so a rejected first load never reloads.
+function musicToolRoute(load: () => Promise<{ default: ComponentType }>) {
+  let failed = false;
+  const Page = lazy(() => load().catch(error => {
+    failed = true;
+    throw error;
+  }));
+  return function MusicToolRoute() {
+    const navigation = useNavigationType();
+    const [retry] = useState(() => failed && navigation === "PUSH" && navigator.onLine);
+    useEffect(() => { if (retry) window.location.reload(); }, [retry]);
+    return retry ? <RouteFeedback /> : <RouteContent><Page /></RouteContent>;
+  };
+}
+
 const DriveEntryPage = lazy(() => import("./drive-entry/drive-entry-page"));
 const ProductIntroPage = lazy(() => import("./routes/product-intro-page").then(module => ({ default: module.ProductIntroPage })));
 const AdminPage = lazy(() => import('./admin/admin-page'));
@@ -37,11 +54,11 @@ const AboutPage = lazy(() => import("./routes/about-page"));
 const AppearancePage = lazy(() => import("./routes/appearance-page"));
 const PublicPractice = lazy(() => import("./sight-singing/public-practice"));
 const SightSingingPage = lazy(() => import("./sight-singing/sight-singing-page"));
-const PitchMonitorPage = lazy(() => import("./pitch-monitor/pitch-monitor-page"));
-const MusicGlossaryPage = lazy(() => import("./music-glossary/music-glossary-page"));
-const MetronomePage = lazy(() => import("./metronome/metronome-page"));
+const PitchMonitorRoute = musicToolRoute(() => import("./pitch-monitor/pitch-monitor-page"));
+const MusicGlossaryRoute = musicToolRoute(() => import("./music-glossary/music-glossary-page"));
+const MetronomeRoute = musicToolRoute(() => import("./metronome/metronome-page"));
 const TranscriptionPage = lazy(() => import("./transcription/transcription-page"));
-const PianoPage = lazy(() => import("./piano/piano-page"));
+const PianoRoute = musicToolRoute(() => import("./piano/piano-page"));
 const PersonalSettingsPage = lazy(() => import("./routes/personal-settings-page"));
 const LeaveDrivePage = lazy(() => import("./routes/leave-drive-page"));
 const UserLifecyclePage = lazy(() => import("./routes/user-lifecycle-page"));
@@ -96,8 +113,8 @@ export function AppRoutes() {
                 element={<RouteContent><WorkspacePage page={page} pianoLink={pianoLink} /></RouteContent>} />))}
             </Route>
             {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/tools`} path={`${scope}/tools`}>
-              <Route path="metronome" element={<RouteContent><MetronomePage /></RouteContent>} />
-              <Route path="music-glossary" element={<RouteContent><MusicGlossaryPage /></RouteContent>} />
+              <Route path="metronome" element={<MetronomeRoute />} />
+              <Route path="music-glossary" element={<MusicGlossaryRoute />} />
             </Route>)}
             {["", "/choirs/:choirId"].map(scope => <Route
               key={`${scope}/mine/product`} path={`${scope}/mine/product`} element={<RouteContent><ProductIntroPage /></RouteContent>} />)}
@@ -133,9 +150,9 @@ export function AppRoutes() {
           </Route>
           {/* Only edge-to-edge views own their insets outside the ordinary layout. */}
           {["", "/choirs/:choirId"].map(scope => <Route key={scope} path={`${scope}/tools/pitch-monitor`}
-            element={<RouteContent><PitchMonitorPage /></RouteContent>} />)}
+            element={<PitchMonitorRoute />} />)}
           {["", "/choirs/:choirId"].map(scope => <Route key={`${scope}/piano`} path={`${scope}/tools/piano`}
-            element={<RouteContent><PianoPage /></RouteContent>} />)}
+            element={<PianoRoute />} />)}
           <Route
             path="/choirs/:choirId/scores/:scoreId"
             element={<PreloadedRoute key={location.pathname} route={readerRoute} />}
