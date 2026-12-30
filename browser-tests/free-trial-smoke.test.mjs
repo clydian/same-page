@@ -27,7 +27,20 @@ test("real Worker: create trial, upload and rename a score, clear trash and clos
   await page.getByLabel("云盘名称",{exact:true}).fill("周末排练");
   await page.getByLabel("你在云盘内的显示名").fill("指挥");
   await page.getByRole("button",{name:"免费创建",exact:true}).click();
-  await page.getByRole("button", { name: "稍后设置", exact: true }).click();
+  // Lose only the committed reply. Setup must reach invitations without another write.
+  await page.getByText("自定义", { exact: true }).click();
+  await page.getByRole("textbox", { name: "共享层 1 名称", exact: true }).fill(" 弦乐 ");
+  const writes = [];
+  await page.route("**/initial-layers", async route => {
+    const response = await route.fetch();
+    writes.push(response.status());
+    if (response.status() === 204) await route.abort();
+    else await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "下一步", exact: true }).click();
+  await expect(page.getByRole("button", { name: "复制邀请链接", exact: true })).toBeVisible();
+  assert.deepEqual(writes, [204]);
+  await page.getByRole("button", { name: "完成", exact: true }).click();
   await expect(page.getByRole("heading",{name:"周末排练",exact:true})).toBeVisible();
   const driveId = new URL(page.url()).pathname.split("/").at(-1);
   await page.getByRole("button",{name:"上传第一份 PDF",exact:true}).click();

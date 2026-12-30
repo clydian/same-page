@@ -70,6 +70,10 @@ it("only applies initial layer setup to an untouched drive and keeps the slots o
   expect((await setup({ layers: [{ ...layers[0], slot: "E" }] })).status).toBe(400);
   expect((await setup({ layers })).status).toBe(204);
   expect((await setup({ layers })).status).toBe(409);
+  const changedAccount = await call(`/choirs/${drive}/shared-layers`, {
+    headers: { cookie, "x-same-page-owner-user-id": crypto.randomUUID() },
+  });
+  expect(changedAccount.status).toBe(403);
   const { results } = await env.DB.prepare("SELECT slot, name, default_color FROM choir_shared_layer_settings WHERE choir_id = ? ORDER BY sort_order")
     .bind(drive).all();
   expect(results).toEqual(layers.map(layer => ({ slot: expect.any(String), name: layer.name.trim(), default_color: layer.defaultColor })));

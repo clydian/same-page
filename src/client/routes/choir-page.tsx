@@ -521,7 +521,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
       {exportScore && <Suspense fallback={<LibraryTaskLoading title={t("sharePdf")} size="tall" onClose={closeExportDialog} />}><LibraryExportDialog key={`${exportScore.id}:${userId}`} score={exportScore} experience={choir.isPreviewEntry === true} localUserId={userId ?? null} authenticatedUserId={identity.authenticatedUserId} onClose={closeExportDialog} /></Suspense>}
       {setupOpen && writable && !access.retained && capabilities.isOwner && identity.authenticatedUserId &&
         can("configureLayers") && can("manageInvites") && choir.guestAdmissionMode === "invite" &&
-        <Suspense fallback={null}><DriveSetup choirId={choirId} choirName={choir.name}
+        <Suspense fallback={null}><DriveSetup key={`${choirId}:${identity.authenticatedUserId}`} choirId={choirId} choirName={choir.name}
           userId={identity.authenticatedUserId} onClose={() => setSetupOpen(false)} /></Suspense>}
       {visible("uploadFiles") && <UploadFab disabled={!online || Boolean(access.local)} onPress={openUpload} />}
 
