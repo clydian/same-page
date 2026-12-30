@@ -1,4 +1,10 @@
 {
+  "pdfFollow": "Segui PDF",
+  "pdfChecking": "Cerco le battute…",
+  "pdfUnavailable": "Corrispondenza incerta",
+  "pdfConfirm": "Stessa edizione · Segui",
+  "pdfGap": "Battuta non trovata",
+  "pdfStop": "Interrompi",
   "piano": {
     "title": "Pianoforte",
     "settings": "Impostazioni del pianoforte",

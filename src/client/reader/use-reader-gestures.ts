@@ -56,7 +56,7 @@ export function useReaderGestures({
   twoFingerOnly?: boolean;
   zoom: number;
   onZoomChange(value: number): void;
-  onTap(): void;
+  onTap(point: Point): void;
   onDismiss?(): void;
   onEdgeTap?(direction: "previous" | "next"): void;
   pageTurn?: PageTurnGesture;
@@ -105,7 +105,7 @@ export function useReaderGestures({
         if (x < bounds.width * PAGE_TAP_EDGE_FRACTION) { onEdgeTap("previous"); return; }
         if (x >= bounds.width * (1 - PAGE_TAP_EDGE_FRACTION)) { onEdgeTap("next"); return; }
       }
-      onTap();
+      onTap(point);
     },
     onDouble: zoomHandoff.doubleTap,
   });

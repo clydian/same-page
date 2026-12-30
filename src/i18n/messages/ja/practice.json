@@ -1,4 +1,10 @@
 {
+  "pdfFollow": "原譜を追従",
+  "pdfChecking": "小節を検索中…",
+  "pdfUnavailable": "原譜と一致しません",
+  "pdfConfirm": "同じ版と確認して追従",
+  "pdfGap": "小節の位置が不明",
+  "pdfStop": "追従を停止",
   "piano": {
     "title": "ピアノ",
     "settings": "ピアノ設定",

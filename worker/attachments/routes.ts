@@ -12,7 +12,7 @@ import { AttachmentError, saveAttachmentFile } from "./storage";
 
 export const attachmentRoutes = new Hono<AppEnvironment>();
 const base = "/choirs/:choirId/scores/:scoreId/attachments";
-const publicColumns = `a.id, a.score_id AS scoreId, a.name, a.kind, a.source, a.url, a.revision, a.updated_at AS updatedAt,
+const publicColumns = `a.id, a.score_id AS scoreId, a.name, a.kind, a.source, a.source_pdf_version_id AS sourcePdfVersionId, a.url, a.revision, a.updated_at AS updatedAt,
   a.trash_expires_at AS trashExpiresAt, s.file_name AS scoreName, COALESCE(f.size_bytes, 0) AS sizeBytes`;
 const readyFileJoin = `LEFT JOIN score_attachment_files f ON f.id = a.current_file_id AND f.state = 'ready' AND f.purged_at IS NULL`;
 const readableAttachments = `FROM score_attachments a JOIN scores s ON s.id = a.score_id ${readyFileJoin}

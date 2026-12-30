@@ -1,4 +1,10 @@
 {
+  "pdfFollow": "Suivre le PDF",
+  "pdfChecking": "Repérage en cours…",
+  "pdfUnavailable": "Correspondance incertaine",
+  "pdfConfirm": "Même édition · Suivre",
+  "pdfGap": "Mesure non localisée",
+  "pdfStop": "Arrêter le suivi",
   "piano": {
     "title": "Piano",
     "settings": "Réglages du piano",

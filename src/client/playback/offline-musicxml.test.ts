@@ -7,7 +7,7 @@ import { clearLocalFiles } from '../offline/local-files';
 import { captureAttachmentDirectoryWrite } from '../score-library/attachments/attachment-directory';
 import { beginLogout } from '../auth/logout-fence';
 import { clearPrivateLocalDataAfterLogout } from '../auth/logout-local-data';
-import { captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
+import { pdfMapCache, captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
 import { resetNavigation } from '../settings/navigation-events';
 import type { PlaybackSource } from './playback-store';
 import { offlinePlayerAssetsReady, prepareOfflinePlayerAssets } from './offline-player-assets';
@@ -149,4 +149,21 @@ it('checks all MusicXML identity fences in a single IndexedDB snapshot', async (
   } finally {
     transactions.mockRestore();
   }
+});
+
+it('retains geometry only with the exact local XML and PDF version', async () => {
+  const access = await captureMusicXmlAccess(source, signal());
+  await access.save(bytes);
+  const record = await musicXmlFiles({ ownerKey: 'user:one' }).first();
+  const digest = JSON.parse(record!.value).sha256;
+  const boxes = [{ page: 1, left: .1, right: .6, top: .2, bottom: .3 }];
+  await pdfMapCache(source, digest, signal(), boxes);
+  await access.save(bytes);
+  expect(await pdfMapCache(source, digest, signal())).toEqual(boxes);
+  const replacement = { ...source, score: { ...source.score, currentVersion: { ...source.score.currentVersion, id: 'v2' } } };
+  expect(await pdfMapCache(replacement, digest, signal())).toBeUndefined();
+  expect(await pdfMapCache(source, 'other', signal())).toBeUndefined();
+  await revokeOfflineMusicXml(source);
+  expect(await pdfMapCache(source, digest, signal(), boxes)).toBeUndefined();
+  expect(await musicXmlFiles({ ownerKey: 'user:one' }).count()).toBe(0);
 });

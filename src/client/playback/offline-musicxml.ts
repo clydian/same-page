@@ -60,7 +60,15 @@ async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal)
         await assertCurrent();
         taskSignal?.throwIfAborted();
         const key = keyFor(source, workspace.ownerKey);
-        await localDatabase.system.put({ key, value: JSON.stringify({ sha256, scoreName: source.score.fileName }), blob });
+        const existing = await localDatabase.system.get(key);
+        let pdfMap;
+        if (existing) {
+          try {
+            const saved = JSON.parse(existing.value);
+            if (saved.sha256 === sha256) pdfMap = saved.pdfMap;
+          } catch { /* A valid download repairs invalid local metadata. */ }
+        }
+        await localDatabase.system.put({ key, value: JSON.stringify({ sha256, scoreName: source.score.fileName, pdfMap }), blob });
         await musicXmlFiles({ ...workspace, attachmentId: source.attachment.id }).filter(record => record.key !== key).delete();
         await assertCurrent(); // Roll back if cancellation/navigation arrived during the writes.
         taskSignal?.throwIfAborted();
@@ -109,4 +117,26 @@ export async function prepareOfflineMusicXml(source: PlaybackSource, save: () =>
   // private read still checks directory/PDF authority, raw SHA and all fences.
   const read = await captureOfflineMusicXmlRead(source, signal ?? new AbortController().signal);
   if (!read || !await read()) throw new Error('offline_musicxml_incomplete');
+}
+
+// Optional geometry lives with the already-authorized XML, so access revocation,
+// replacement and logout remove both. Never create an offline file here.
+export async function pdfMapCache(source: PlaybackSource, digest: string, signal: AbortSignal, boxes?: unknown) {
+  const { workspace, assertCurrent } = await captureLocalMusicXml(source, signal);
+  const key = keyFor(source, workspace.ownerKey);
+  await assertCurrent();
+  return withLocalWorkspaceTransaction(workspace, boxes ? 'rw' : 'r', [], async () => {
+    const record = await localDatabase.system.get(key);
+    if (!record?.blob) return;
+    const meta = JSON.parse(record.value);
+    if (meta.sha256 !== digest) return;
+    const pdf = source.score.currentVersion;
+    const identity = JSON.stringify([1, pdf.id, pdf.sha256, source.attachment.sourcePdfVersionId]);
+    if (boxes) {
+      await assertCurrent();
+      await localDatabase.system.update(key, { value: JSON.stringify({ ...meta, pdfMap: { identity, boxes } }) });
+    }
+    await assertCurrent();
+    return meta.pdfMap?.identity === identity ? meta.pdfMap.boxes as unknown : undefined;
+  });
 }

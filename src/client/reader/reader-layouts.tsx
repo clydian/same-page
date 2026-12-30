@@ -50,6 +50,8 @@ import type { ToolStyle } from "../annotations/tool-style";
 export interface AnnotationPageProps {
   layers: AnnotationLayerSummary[];
   annotations: LocalAnnotationRecord[];
+  playingBox?: import('../playback/pdf-geometry').MeasureBox | null;
+  seekPdf?(page: number, x: number, y: number): void;
   editing: boolean;
   onPencilStart?(): void;
   tool: AnnotationTool;
@@ -160,7 +162,11 @@ export function PageLayout({
     isObjectGestureActive: () => noteInteraction.current?.ownsObjectGesture() ?? false,
     zoom,
     onZoomChange,
-    onTap: onToggleChrome,
+    onTap: point => {
+      const bounds = annotationProps.seekPdf && containerRef.current?.querySelector('[data-page-turn-current] .annotated-pdf-page')?.getBoundingClientRect();
+      if (bounds) annotationProps.seekPdf?.(currentPage, (point.x - bounds.left) / bounds.width, (point.y - bounds.top) / bounds.height);
+      else onToggleChrome();
+    },
     onDismiss,
     onEdgeTap: !annotationProps.editing && zoom <= 1 + FIT_ZOOM_TOLERANCE ? requestPage : undefined,
     tapEnabled: pager.phase === "idle",
@@ -603,6 +609,7 @@ function AnnotatedPdfPage({
   maxPixels?: number;
   mode?: "continuous";
 }) {
+  const box = annotationProps.playingBox;
   const resolvedAspectRatio = usePdfPageAspectRatio(
     document,
     pageNumber,
@@ -635,6 +642,10 @@ function AnnotatedPdfPage({
         maxPixels={maxPixels}
         mode={mode}
       />
+      {box?.page === pageNumber && !annotationProps.editing && <div aria-hidden="true" className="pdf-playing-box" style={{
+        left: box.left * 100 + '%', top: box.top * 100 + '%',
+        width: (box.right - box.left) * 100 + '%', height: (box.bottom - box.top) * 100 + '%',
+      }} />}
       <Suspense fallback={null}>
         <AnnotationOverlay
           {...annotationProps}
