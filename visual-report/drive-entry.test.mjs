@@ -39,13 +39,19 @@ test(`chromium: first-join and direct library entry use existing product flows`,
     const waitForRememberedDrive = () => expect.poll(() => page.evaluate(
       () => Object.keys(localStorage).some(key => key.startsWith("same-page:last-drive:") && localStorage.getItem(key) === "visual-choir"),
     )).toBe(true);
-    await page.goto(`${app.origin}/app`);
-    await expect(page.getByRole("heading", { name: "先加入你的云盘", exact: true })).toBeVisible();
+    // The first-join form depends on a confirmed empty membership directory.
+    const [directory] = await Promise.all([
+      page.waitForResponse(`${app.origin}/api/choirs`),
+      page.goto(`${app.origin}/app`),
+    ]);
+    assert.equal(await directory.finished(), null);
+    const invite = page.getByRole("textbox", { name: "邀请码", exact: true });
+    await expect(invite).toBeEditable();
     assert.equal(new URL(page.url()).pathname, "/app/drives");
     await expect(page.getByRole("button", { name: "扫一扫", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "从相册识别", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "进入云盘", exact: true })).toBeDisabled();
-    await page.getByRole("textbox", { name: "邀请码", exact: true }).fill("abcd-efgh");
+    await invite.fill("abcd-efgh");
     await page.getByRole("button", { name: "进入云盘", exact: true }).click();
     await expect(page.getByRole("heading", { name: "加入「受邀云盘」", exact: true })).toBeVisible();
     assert.deepEqual(admission, { admission: "invite", joinCode: "ABCDEFGH" });

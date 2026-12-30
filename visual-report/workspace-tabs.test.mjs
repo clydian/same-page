@@ -33,9 +33,9 @@ for (const [name, engine, viewport] of [
   });
   // Vite loads each route after navigation. Start the rendering assertion
   // once that route has received its fixture, even on a cold dev server.
-  async function navigateWithData(path, navigate) {
+  async function navigateWithData(path, navigate, drive = primary) {
     const [response] = await Promise.all([
-      page.waitForResponse(response => new URL(response.url()).pathname === `/api${primary}/${path}`),
+      page.waitForResponse(response => new URL(response.url()).pathname === `/api${drive}/${path}`),
       navigate(),
     ]);
     expect(response.ok()).toBe(true);
@@ -139,12 +139,20 @@ for (const [name, engine, viewport] of [
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(500);
   await expect(tab("文件")).toHaveAttribute("aria-current", "page");
 
-  await page.goto(app.origin + "/choirs/visual-preview-choir/tools");
+  const preview = "/choirs/visual-preview-choir";
+  const previewStart = requestLog.length;
+  await page.goto(app.origin + preview + "/tools");
   await expect(tab("工具")).toHaveAttribute("aria-current", "page");
-  await expect(challenge).toBeVisible();
-  await challenge.click();
-  await expect(page.getByText("视唱练习仅对当前云盘成员开放。", { exact: true })).toBeVisible();
+  // A direct drive URL checks membership even when the sample offers public practice.
+  await navigateWithData("bootstrap", () => challenge.click(), preview);
+  const join = page.getByRole("status").getByRole("link", { name: "加入云盘" });
+  await expect(join).toHaveAttribute("href", "/app/drives?join=1");
   await expect(page.getByRole("button", { name: "新建题目", exact: true })).toHaveCount(0);
+  await page.goBack();
+  await rhythm.click();
+  await expect(page).toHaveURL(app.origin + "/app" + preview + "/rhythm");
+  await expect(join).toBeVisible();
+
   const guest = await browser.newPage({ viewport, serviceWorkers: "block", locale: "zh-CN" });
   await guest.route("**/api/**", route => {
     const pathname = new URL(route.request().url()).pathname;
@@ -174,5 +182,5 @@ for (const [name, engine, viewport] of [
     await expect(drive).toHaveCount(0);
     expect(await edges(settings)).toEqual(workspaceEdges);
   }
-  expect(new Set(requestLog.filter(pathname => pathname.endsWith("/sight-singing/questions")))).toEqual(new Set([`/api${primary}/sight-singing/questions`]));
+  expect(requestLog.slice(previewStart).filter(path => /\/(sight-singing|rhythm)\/(questions|leaderboard)\b/.test(path))).toEqual([]);
 });

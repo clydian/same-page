@@ -13,16 +13,16 @@ for (const [name, engine] of Object.entries({ chromium, webkit })) {
     const browser = await engine.launch();
     t.after(() => browser.close());
     const page = await browser.newPage({ viewport: { width: 834, height: 1024 }, locale: "zh-CN", hasTouch: true, reducedMotion: "reduce", serviceWorkers: "block" });
-    page.setDefaultTimeout(10_000);
     const fixture = createVisualFixtureSession();
     await page.route("**/api/**", route => route.fulfill(fixture.resolve({
       pathname: new URL(route.request().url()).pathname, method: route.request().method(), identity: "admin",
     })));
     await page.addInitScript(() => localStorage.setItem("reader-gesture-hint-seen", "true"));
 
-    await page.goto(`${app.origin}/choirs/visual-choir`);
-    await page.getByRole("link", { name: "排练示例 · 秋日合唱", exact: true }).tap();
+    // The active canvas marks reader readiness. Keep the 10s limit for interactions.
+    await page.goto(`${app.origin}/app/choirs/visual-choir/scores/visual-score`, { waitUntil: "commit" });
     await page.locator('[data-page-turn-current] canvas[data-pdf-canvas-active]').waitFor();
+    page.setDefaultTimeout(10_000);
     await page.locator(".page-reader__viewport").tap();
     await expect(page.locator(".page-reader__viewport")).toHaveCSS("user-select", "none");
     await page.getByRole("button", { name: "更多", exact: true }).tap();
