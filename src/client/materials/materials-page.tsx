@@ -120,7 +120,11 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       onFresh: showDirectory,
     }).then(result => {
       if (published || controller.signal.aborted || (writable && !active())) return;
-      if (result) showDirectory(result);
+      if (result && "pathsOnly" in result) {
+        setDirectory(undefined);
+        setPreview(result);
+        setLoadIssue(null);
+      } else if (result) showDirectory(result);
       else {
         setPreview(undefined);
         directories.delete(folderId);

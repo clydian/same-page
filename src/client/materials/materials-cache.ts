@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { applyOrder } from "./material-order";
 import { materialDirectorySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import { networkFailure } from "../../shared/read-transport";
@@ -12,8 +13,11 @@ import { loadMaterials, materialFilePath, MaterialRequestError, materialOwnerHea
 const maxCachedBytes = 100 * 1024 * 1024;
 const revision = (entry: MaterialEntry) => JSON.stringify([entry.updatedAt, entry.sizeBytes]);
 
+// Local pointers are separate from the server listing and expire on its next refresh.
+const cachedDirectorySchema = materialDirectorySchema.extend({ setlistPaths: z.array(z.uuid()).optional() });
+
 function parseDirectory(value?: string) {
-  try { return value ? materialDirectorySchema.parse(JSON.parse(value)) : undefined; }
+  try { return value ? cachedDirectorySchema.parse(JSON.parse(value)) : undefined; }
   catch { return undefined; }
 }
 
@@ -167,6 +171,49 @@ async function readWithMaterialCache<T>(
   }
 }
 
+// Only a fresh setlist can establish a path missing from a previously read
+// parent. Never promote its breadcrumbs to editable directory entries.
+async function rememberSetlistPath(owner: string, choirId: string, path: MaterialDirectory["ancestors"]) {
+  const setlist = path.at(-1);
+  if (!setlist?.isSetlist) return;
+  const keys = path.map((_, i) => materialDirectoryKey(owner, choirId, path[i - 1]?.id));
+  const parents = await localDatabase.system.bulkGet(keys);
+  for (const [i, row] of parents.entries()) {
+    const parent = parseDirectory(row?.value);
+    if (!parent || parent.items.some(item => item.id === path[i].id)) continue;
+    const ids = parent.setlistPaths ?? [];
+    if (ids.includes(setlist.id)) continue;
+    await localDatabase.system.put({ key: keys[i], value: JSON.stringify({ ...parent, setlistPaths: [...ids, setlist.id] }) });
+  }
+}
+
+async function restoreDirectory(owner: string, choirId: string, folderId?: string) {
+  const key = materialDirectoryKey(owner, choirId, folderId);
+  const saved = parseDirectory((await localDatabase.system.get(key))?.value);
+  if (saved && !saved.setlistPaths?.length) return saved;
+  // Without a parent listing, even older deep links can supply breadcrumbs.
+  const rows = saved?.setlistPaths
+    ? await localDatabase.system.bulkGet(saved.setlistPaths.map(id => materialDirectoryKey(owner, choirId, id)))
+    : await materialDirectories(owner, choirId).toArray();
+  const children = new Map<string, MaterialEntry>();
+  let ancestors: MaterialDirectory["ancestors"] = [];
+  for (const row of rows) {
+    const path = parseDirectory(row?.value)?.ancestors;
+    if (!path?.at(-1)?.isSetlist) continue;
+    const parent = folderId ? path.findIndex(folder => folder.id === folderId) : -1;
+    if (folderId && parent < 0) continue;
+    const child = path[parent + 1];
+    if (!child || children.has(child.id) || saved?.items.some(item => item.id === child.id)) continue;
+    ancestors = path.slice(0, parent + 1);
+    children.set(child.id, {
+      ...child, kind: "folder", parentId: folderId ?? null,
+      text: null, scoreId: null, url: null, sizeBytes: 0, updatedAt: 0,
+    });
+  }
+  if (!children.size) return saved;
+  return { pathsOnly: true, ancestors: saved?.ancestors ?? ancestors, items: [...(saved?.items ?? []), ...children.values()] };
+}
+
 export function readMaterialDirectory(
   userId: string, choirId: string, folderId: string | undefined, online: boolean, signal: AbortSignal,
   { requireFresh = false, preview, onFresh, current }: {
@@ -176,7 +223,7 @@ export function readMaterialDirectory(
     current?: MaterialDirectory;
   } = {},
 ) {
-  const restore = async (owner: string) => parseDirectory((await localDatabase.system.get(materialDirectoryKey(owner, choirId, folderId)))?.value);
+  const restore = (owner: string) => restoreDirectory(owner, choirId, folderId);
   return readWithMaterialCache(userId, choirId, { kind: "folder", id: folderId }, online, signal, {
     restore: async owner => requireFresh ? null : current ?? await restore(owner),
     load: async cache => {
@@ -220,6 +267,7 @@ export function readMaterialDirectory(
         }
         await forgetMaterialEntries(cache.owner, choirId, removedIds, revisedIds);
         await localDatabase.system.put({ key, value: JSON.stringify(fresh) });
+        await rememberSetlistPath(cache.owner, choirId, fresh.ancestors);
       });
       return fresh;
     },
