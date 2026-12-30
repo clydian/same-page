@@ -6,14 +6,17 @@ export interface PlaybackSource { attachment: ScoreAttachment; score: ScoreSumma
 let source: PlaybackSource | null = null;
 let generation = 0;
 export type PlaybackView = 'pdf' | 'xml' | 'compare';
-let view: PlaybackView = 'pdf';
+// A scrub shows XML temporarily without ending the reader’s PDF follow session.
+type ReaderView = PlaybackView | 'pdf-scrub';
+let view: ReaderView = 'pdf';
 const listeners = new Set<() => void>();
 const viewListeners = new Set<() => void>();
 export const playbackViewStore = {
-  getSnapshot: () => view,
+  getReaderSnapshot: () => view,
+  getSnapshot: (): PlaybackView => view === 'pdf-scrub' ? 'xml' : view,
   subscribe(listener: () => void) { viewListeners.add(listener); return () => { viewListeners.delete(listener); }; },
 };
-export function setPlaybackView(next: PlaybackView) {
+export function setPlaybackView(next: ReaderView) {
   if (next !== 'pdf' && source?.attachment.kind !== 'musicxml') return;
   view = next;
   viewListeners.forEach(listener => listener());

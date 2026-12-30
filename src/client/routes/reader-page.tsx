@@ -143,11 +143,11 @@ function ReaderPageContent() {
   const identity = useApplicationIdentity();
   const opening = useReaderWorkspace({ choirId, scoreId, experience, identity });
   const playback = useSyncExternalStore(playbackStore.subscribe, playbackStore.getSnapshot);
-  const playbackView = useSyncExternalStore(playbackViewStore.subscribe, playbackViewStore.getSnapshot);
+  const playbackView = useSyncExternalStore(playbackViewStore.subscribe, playbackViewStore.getReaderSnapshot);
   const practicing = playback?.choirId === choirId && playback.score.id === scoreId;
   const xmlPracticing = practicing && playback.attachment.kind === 'musicxml';
   const comparing = practicing && playbackView === 'compare';
-  const showingPlayback = practicing && playbackView === 'xml';
+  const showingPlayback = practicing && (playbackView === 'xml' || playbackView === 'pdf-scrub');
   const workspace = opening.state.status === "ready" ? opening.state.workspace : null;
   const navigation = useAppNavigation();
   const [fitRequest, setFitRequest] = useState(0);
@@ -320,7 +320,7 @@ function ReaderPageContent() {
   }), [editor, currentPage, showHistory, t]);
   const signInToAnnotate = loginHref(scorePath, { page: currentPage, action: "annotate" });
   const presentation = useReaderPresentation(reader.presentation, document, currentPage, editing);
-  const follow = usePdfFollow(xmlPracticing && !editing && playbackView === 'pdf' &&
+  const follow = usePdfFollow(xmlPracticing && !editing && (playbackView === 'pdf' || playbackView === 'pdf-scrub') &&
     playback.score.currentVersion.id === score?.currentVersion.id && playback.score.currentVersion.sha256 === score.currentVersion.sha256
     ? playback : null, document, zoom <= 1 + FIT_ZOOM_TOLERANCE);
   const pager = usePagedReader({

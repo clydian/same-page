@@ -4,7 +4,6 @@ import { useAppearance } from "../appearance/appearance-context";
 import {
   useEffect,
   useId,
-  useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
@@ -109,7 +108,6 @@ export function MusicXmlPractice({
   const visual = useNotationPinch(viewport, session, view !== "pdf" && !error);
   useNotationToolbarClearance(viewport, session, !embedded && view !== "pdf", view);
   const [lastFocus, setLastFocus] = useState<{ session: PlayerSession | null; id: number } | null>(null);
-  const scrubFromPdf = useRef(false);
   const [loopPreviewing, setLoopPreviewing] = useState(false);
   useEffect(() => {
     onReady?.(state.status === "ready" && !error);
@@ -200,11 +198,14 @@ export function MusicXmlPractice({
           max: state.loop?.end ?? Math.max(0, state.measures.length - 1),
           disabled: !ready,
           label: (value) => formatMeasure(state.measures[value], t("preparing")),
-          seek: (value) => { scrubFromPdf.current = false; session?.seek(value); },
+          seek: (value) => {
+            if (!embedded && playbackViewStore.getReaderSnapshot() === "pdf-scrub") setPlaybackView("xml");
+            session?.seek(value);
+          },
           preview: (value) => {
-            if (value !== null && view === "pdf") { scrubFromPdf.current = true; setPlaybackView("xml"); }
+            if (value !== null && view === "pdf") setPlaybackView("pdf-scrub");
             session?.previewMeasure(value);
-            if (value === null && scrubFromPdf.current) { scrubFromPdf.current = false; setPlaybackView("pdf"); }
+            if (value === null && !embedded && playbackViewStore.getReaderSnapshot() === "pdf-scrub") setPlaybackView("pdf");
           },
         }}
         tempo={state.tempo}
