@@ -872,8 +872,11 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
     return visit?.visit ? t('sight.measureVisit', { measure: visit.number, visit: visit.visit }) : t('sight.measureNumber', { measure: visit?.number ?? index + 1 });
   };
   const resetForSourceChange = () => {
-    // A draft's piece choice belongs to the previous source. Published questions keep their grouping.
-    if (!saved) setDestination(undefined);
+    // Match the new source again without discarding the question title or regrouping a published question.
+    if (!saved) {
+      setDestination(undefined);
+      setPieceName(undefined);
+    }
     setVoiceChoice(''); setFirst(0); setLastChoice(undefined); setBeats({}); feedback.dismiss();
   };
   const changeSourceMode = (mode: SourceMode) => {
