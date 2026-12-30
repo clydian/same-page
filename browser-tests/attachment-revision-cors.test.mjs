@@ -21,8 +21,19 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(account),
     })).status, { email: fixture.accounts[0].email, password: fixture.accounts[0].password }), 200);
     const library = `${origins.direct}/choirs/${fixture.choirId}`;
-    await page.goto(library);
-    await expect(page.locator('.file-row__open').first()).toBeVisible();
+    // On a cold dev navigation the library module can still be loading at window.load.
+    // Time the row assertion from the authenticated list response, not document load.
+    const [bootstrap] = await Promise.all([
+      page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return response.request().method() === 'GET' && url.origin === origins.direct &&
+          url.pathname === `/api/_entry/direct/choirs/${fixture.choirId}/bootstrap`;
+      }),
+      page.goto(library),
+    ]);
+    assert.equal(bootstrap.status(), 200);
+    assert.equal(await bootstrap.finished(), null);
+    await expect(page.getByRole('link', { name: '本地链路测试', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(async () => {
       const { connections } = await import('/src/client/connection/connection.ts');
       return connections.routes.every(route => connections.getSnapshot().identity[route] === 'ready');
