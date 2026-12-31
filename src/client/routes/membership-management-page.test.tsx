@@ -276,11 +276,11 @@ it("shows suspended grants in both views without claiming current edit access", 
     : Response.json({ capabilities, actorId: "owner", memberships: [granted] })));
   render(page());
   fireEvent.click(await screen.findByRole("button", { name: "小花" }));
-  expect(screen.getByText("Soprano（暂停编辑）")).toBeVisible();
+  expect(screen.getByText("Soprano（共享层未启用）")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "返回成员名单" }));
   expect(screen.queryByText("已移除成员")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "按权限找人" }));
   fireEvent.change(screen.getByLabelText("选择权限"), { target: { value: "layer:S" } });
-  expect(within(screen.getByRole("region", { name: "已授权，暂停编辑" })).getByText("小花")).toBeVisible();
+  expect(within(screen.getByRole("region", { name: "已授权（共享层未启用）" })).getByText("小花")).toBeVisible();
   expect(screen.queryByRole("region", { name: "可以操作" })).not.toBeInTheDocument();
 });
