@@ -24,7 +24,7 @@ export function usePianoDisplay() {
   function open(event: MouseEvent<HTMLAnchorElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (session.current) return;
-    session.current = { target: event.currentTarget.pathname, from: key, top: window.scrollY, release: enterDisplay() };
+    session.current = { target: event.currentTarget.pathname, from: key, top: window.scrollY, release: lockLandscape() };
   }
 
   return { ref: link, onClick: open };
@@ -32,49 +32,31 @@ export function usePianoDisplay() {
 
 export type PianoLink = ReturnType<typeof usePianoDisplay>;
 
-function enterDisplay() {
-  if (document.fullscreenElement) return () => {};
-  const root = document.documentElement;
+// Some installed apps can lock directly. If the browser requires fullscreen,
+// let the keyboard follow the long edge in CSS without invoking browser UI.
+function lockLandscape() {
+  const orientation = screen.orientation;
+  if (document.fullscreenElement || !orientation?.lock || !orientation.unlock ||
+    !matchMedia('(pointer: coarse)').matches) return () => {};
   let closed = false;
-  let fullscreen = false;
   let locked = false;
 
   function release() {
     closed = true;
     window.removeEventListener('pagehide', release);
-    document.removeEventListener('fullscreenchange', changed);
-    if (locked) {
-      locked = false;
-      try { screen.orientation.unlock(); } catch { /* Already released by the browser. */ }
-    }
-    if (fullscreen && document.fullscreenElement === root) void document.exitFullscreen().catch(() => {});
-    fullscreen = false;
-  }
-
-  function changed() {
-    // The browser can leave fullscreen independently of history navigation.
-    if (fullscreen && document.fullscreenElement !== root) release();
+    if (!locked) return;
+    locked = false;
+    try { orientation.unlock(); } catch { /* Already released by the browser. */ }
   }
 
   async function enter() {
-    // A fullscreen app window may have no Fullscreen API element.
-    if (!matchMedia('(display-mode: fullscreen)').matches && document.fullscreenEnabled && root.requestFullscreen) {
-      try {
-        await root.requestFullscreen({ navigationUI: 'hide' });
-        fullscreen = document.fullscreenElement === root;
-      } catch { /* The keyboard already fits the available viewport. */ }
-    }
-    if (closed) return release();
-    if (!screen.orientation?.lock || !screen.orientation.unlock ||
-      !matchMedia('(pointer: coarse)').matches) return;
     try {
-      await screen.orientation.lock('landscape');
+      await orientation.lock('landscape');
       locked = true;
       if (closed) release();
-    } catch { /* Orientation is optional, including in installed apps. */ }
+    } catch { /* The rotated layout needs no orientation lock. */ }
   }
 
-  document.addEventListener('fullscreenchange', changed);
   window.addEventListener('pagehide', release);
   void enter();
   return release;

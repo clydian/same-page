@@ -53,7 +53,6 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await context.setOffline(true);
       await page.getByRole('navigation', { name: '主导航' }).getByRole('link', { name: '工具', exact: true }).tap();
       await page.evaluate(() => {
-        document.documentElement.requestFullscreen = async () => { throw new TypeError('Denied'); };
         screen.orientation.lock = undefined;
       });
       await page.getByRole('link', { name: '钢琴', exact: true }).tap();
@@ -184,7 +183,7 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
     } finally { await context.close(); }
   });
 
-  await t.test('leaving fullscreen keeps the piano playable until history goes back', async () => {
+  await t.test('a denied orientation lock keeps the piano playable without requesting fullscreen', async () => {
     const page = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 360, height: 450 }, locale: 'zh-CN' });
     try {
       await page.addInitScript(measurePiano);
@@ -194,11 +193,18 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await link.scrollIntoViewIfNeeded();
       const top = await page.evaluate(() => scrollY);
       assert.ok(top > 0);
+      await page.evaluate(() => {
+        window.displayRequests = [];
+        document.documentElement.requestFullscreen = async () => { window.displayRequests.push('fullscreen'); };
+        screen.orientation.lock = async mode => {
+          window.displayRequests.push(mode);
+          throw new DOMException('Fullscreen required', 'SecurityError');
+        };
+      });
       await link.tap();
-      await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
       const c = page.getByRole('button', { name: 'C4', exact: true });
       await expect(c).toBeVisible();
-      await page.evaluate(() => document.exitFullscreen());
+      assert.deepEqual(await page.evaluate(() => window.displayRequests), ['landscape']);
       await c.tap({ timeout: 5000 });
       await expect.poll(async () => (await frequencies(page, 261.63))[0],
         { intervals: [10, 20, 30, 50] }).toBeGreaterThan(-58);
@@ -218,7 +224,6 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await page.goto(`${fixture.origin}/choirs/${fixture.choirId}/tools?experience=1`);
       await page.getByRole('link', { name: '钢琴', exact: true }).tap();
       await expect(page).toHaveURL(/\/tools\/piano\?experience=1$/);
-      await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
       const layout = page.getByRole('button', { name: '键盘布局', exact: true });
       await expect(layout).toHaveAccessibleDescription('双排');
       const lower = page.getByRole('group', { name: /^下排琴键/ });
@@ -294,7 +299,7 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
 
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [cPoint] });
       await expect(c).toHaveAttribute('data-active', 'true');
-      // Chromium disallows resizing the host window in fullscreen. Rotate the emulated device.
+      // Rotate the emulated device while a key is held.
       const tablet = devices['iPad Pro 11'];
       await touch.send('Emulation.setDeviceMetricsOverride', {
         ...tablet.viewport, deviceScaleFactor: tablet.deviceScaleFactor, mobile: true,
