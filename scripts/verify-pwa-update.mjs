@@ -165,28 +165,26 @@ try {
   await remaining.close();
   await stillRunning.close();
   const restarted = await automatic.newPage();
-  await restarted.goto(`${origin}/app/about`, { waitUntil: "domcontentloaded" });
-  assert.equal(await restarted.evaluate(() => document.documentElement.dataset.buildId), buildIds.second,
-    "a prepared update must apply automatically after all old windows exit");
-  // WebKit can open B from the network while releasing the last A client,
-  // or still report "activating" after B has served the navigation. Wait for
-  // B to occupy the active slot, then verify control on the next navigation.
-  await restarted.waitForFunction(async expected => {
-    const registration = await navigator.serviceWorker.getRegistration();
+  // Closing a page does not drain the old worker's in-flight events. Reopening
+  // /app/ too early can create a new A client and block natural activation.
+  // Observe from outside the scope so the app cannot trigger a live handover.
+  await restarted.goto(origin + "/test-outside");
+  await expect.poll(() => restarted.evaluate(async () => {
+    const registration = await navigator.serviceWorker.getRegistration("/app/");
     const active = registration?.active;
-    if (!active || registration.waiting) return false;
+    if (active?.state !== "activated" || registration.waiting) return "pending";
     return new Promise(resolve => {
       const channel = new MessageChannel();
       const timeout = setTimeout(() => { channel.port1.close(); resolve(false); }, 1000);
       channel.port1.onmessage = event => {
         clearTimeout(timeout);
         channel.port1.close();
-        resolve(event.data?.buildId === expected);
+        resolve(event.data?.buildId);
       };
       active.postMessage({ type: "SAME_PAGE_SHELL_IDENTITY" }, [channel.port2]);
     });
-  }, buildIds.second, { timeout: 30_000 });
-  await restarted.reload({ waitUntil: "domcontentloaded" });
+  }), { timeout: 30_000, message: "B must activate after all A windows exit" }).toBe(buildIds.second);
+  await restarted.goto(`${origin}/app/about`, { waitUntil: "domcontentloaded" });
   await restarted.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   assert.equal(await restarted.evaluate(() => document.documentElement.dataset.buildId), buildIds.second);
   const controllerBuild = await restarted.evaluate(() => new Promise((resolve, reject) => {
@@ -502,6 +500,11 @@ async function waitForImage(illustration, animated) {
 async function serveRequest(request, response, root) {
   try {
     const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+    if (requestUrl.pathname === "/test-outside") {
+      response.setHeader("Content-Type", "text/html");
+      response.end("<!doctype html>");
+      return;
+    }
     if (requestUrl.pathname === "/test-activation-gate") {
       await activationGate; response.end("ready"); return;
     }

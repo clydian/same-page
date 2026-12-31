@@ -49,7 +49,14 @@ try {
         body: 'data: {"type":"text-delta","id":"1","delta":"先看预备拍"}\n\n',
       });
     }
-    if (body.question === "如何起拍") await resumeRetry.promise;
+    if (body.question === "如何起拍") {
+      await resumeRetry.promise;
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: 'data: {"type":"text-delta","id":"1","delta":"先看"}\n\n' +
+          'data: {"type":"data-result","data":{"status":502,"data":{"category":"timeout"}}}\n\n',
+      });
+    }
     if (body.question === "新草稿" && ++attempts !== 2)
       return route.fulfill({
         json: {
@@ -229,6 +236,8 @@ try {
   await expect(dialog.getByText("先看预备拍")).toBeVisible();
   resumeRetry.resolve();
   await expect(dialog.getByText("回答超时")).toBeVisible();
+  // The second stream only repeated a prefix before timing out.
+  await expect(dialog.getByText("先看预备拍", { exact: true })).toBeVisible();
   await input.fill("取消授权");
   revoked = true;
   await input.press("Enter");

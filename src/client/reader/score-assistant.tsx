@@ -427,7 +427,7 @@ export default function ScoreAssistant(
     };
     moving.current = true;
     if (!retained) update(turn);
-    // Keep the visible text and exit snapshot until the retry supplies its own text.
+    // The visible text also feeds Stop, failed turns and the exit snapshot.
     receivedText.current = previous?.partial ?? "";
     stream(receivedText.current);
     if (!previous) edit("");
@@ -457,9 +457,13 @@ export default function ScoreAssistant(
         (text) => {
           if (active.current !== controller) return;
           if (capture) capture.record.firstTextMs ??= capture.elapsed();
+          const offset = received.length;
           received += text;
           if (received.length > answerBuffer) throw Error("limit");
           if (retained) return;
+          // A retry can replay the same opening and disconnect again. Keep the longer
+          // text until the new stream diverges or extends it, comparing only this chunk.
+          if (received.length <= receivedText.current.length && receivedText.current.startsWith(text, offset)) return;
           receivedText.current = received;
           if (!frame)
             frame = requestAnimationFrame(() => {
@@ -532,7 +536,7 @@ export default function ScoreAssistant(
                 ? e.message
                 : reason;
       if (record) record.outcome = failed;
-      update({ ...turn, partial: received || previous?.partial, failed });
+      update({ ...turn, partial: receivedText.current || undefined, failed });
       if (e instanceof QuotaError) balance(e.quota);
       else {
         balance(undefined);
