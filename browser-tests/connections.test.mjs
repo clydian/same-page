@@ -266,28 +266,28 @@ test('chromium: folder deletion acknowledges a real cross-origin backup receipt'
   const page = await signIn(context, fixture.accounts[0]);
   const library = `${origins.direct}/app/choirs/${fixture.choirId}`;
 
+  await page.goto(library);
+  const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
+  await expect.poll(async () => (await snapshot()).identity.backup, { timeout: 15000 }).toBe('ready');
   const root = crypto.randomUUID();
-  const path = '/api/_entry/direct/choirs/' + fixture.choirId + '/materials';
+  const path = '/api/choirs/' + fixture.choirId + '/materials';
   for (const item of [
     { id: root, parentId: null, kind: 'folder', name: '合排' },
     { id: crypto.randomUUID(), parentId: root, kind: 'text', name: '时间', text: '周二' },
     { id: crypto.randomUUID(), parentId: null, kind: 'folder', name: '保留' },
   ]) {
-    assert.equal(await page.evaluate(async ({path, owner, item}) => (await fetch(path, {
+    assert.equal(await page.evaluate(async ({path, owner, item}) => (await (await import('/src/client/materials/materials-api.ts')).requestMaterial(path, {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': owner }, body: JSON.stringify(item),
     })).status, {path, owner: fixture.accounts[0].id, item}), 201);
   }
-  await page.goto(library);
-  const snapshot = () => page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.getSnapshot());
-  await expect.poll(async () => (await snapshot()).identity.backup, { timeout: 15000 }).toBe('ready');
-  network.readFault = (entry, path) => entry === 'direct' && path.endsWith('/bootstrap') && 502;
+  network.readFault = (entry, path) => entry === 'direct' && path.endsWith('/bootstrap') && 'truncate';
   await page.reload();
   await expect.poll(async () => (await snapshot()).active, { timeout: 15000 }).toBe('backup');
   await page.getByRole('link', { name: '资料', exact: true }).click();
   await page.getByRole('button', { name: '合排 的操作', exact: true }).click();
   await page.getByRole('menuitem', { name: '删除', exact: true }).click();
   await expect(page.locator('.setlist-score-names li')).toHaveCount(1);
-  const response = page.waitForResponse(r => r.request().method() === 'DELETE' && r.url().endsWith('/' + root + '/tree'));
+  const response = page.waitForResponse(r => r.request().method() === 'DELETE' && new URL(r.url()).pathname.endsWith('/' + root + '/tree'));
   await page.getByRole('button', { name: '删除', exact: true }).click();
   const receipt = await response;
   assert.equal(new URL(receipt.url()).origin, origins.backup);
