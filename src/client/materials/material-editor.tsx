@@ -117,12 +117,12 @@ export function MaterialScorePicker({ setlist, scores, items, folderId, busy, wr
   // Keep the same request ID across retries, even if the response was lost.
   const [selected, setSelected] = useState(new Map<string, string>());
   const existing = new Map<string, number>();
-  const saved = new Set<string>();
+  const saved = new Map<string, string>();
   for (const item of items) if (item.kind === "score" && item.scoreId) {
     existing.set(item.scoreId, (existing.get(item.scoreId) ?? 0) + 1);
-    saved.add(item.id);
+    saved.set(item.id, item.scoreId);
   }
-  const confirmed = (scoreId: string, id: string) => setlist ? saved.has(id) : existing.has(scoreId);
+  const confirmed = (scoreId: string, id: string) => setlist ? saved.get(id) === scoreId : existing.has(scoreId);
   const available = new Map(scores.map(score => [score.id, score]));
   const pending = [...selected].filter(([id, ref]) => available.has(id) && !confirmed(id, ref));
   const query = scoreFileNameKey(search.trim());
@@ -161,7 +161,8 @@ export function MaterialScorePicker({ setlist, scores, items, folderId, busy, wr
         {matches.map((score, index) => {
           const count = existing.get(score.id) ?? 0;
           const added = count > 0 && !setlist;
-          const chosen = selected.has(score.id) && !saved.has(selected.get(score.id)!);
+          const ref = selected.get(score.id);
+          const chosen = !!ref && !confirmed(score.id, ref);
           return <label key={score.id}>
             <input type="checkbox" disabled={busy || added || !writable} checked={added || chosen}
               onChange={event => {

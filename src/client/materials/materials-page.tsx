@@ -322,8 +322,14 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     } catch (error) {
       if (controller.signal.aborted) return;
       setIssue(error instanceof Error ? error : new Error());
+      if (removedIds) {
+        // A disconnect can hide a committed removal. Only a fresh read can confirm it.
+        const fresh = await refreshDirectory(controller.signal);
+        if (fresh && !fresh.items.some(item => removedIds.includes(item.id))) show(null);
+        return;
+      }
       // A conflicting edit refreshes on explicit reload or close, keeping the draft in place.
-      if (addingScores || removedIds || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
+      if (addingScores || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
         setAttempt(value => value + 1);
       }
     } finally {
@@ -474,7 +480,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             }} items={hasActions && <>
               {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}><Download aria-hidden="true" />{t("attachmentListDownload")}</MenuItem>}
               {canRename(item) && item.kind !== "score" && <MenuItem id="edit"><Pencil aria-hidden="true" />{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
-              {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{setlist ? t("materials.removeMusic") : reader("delete")}</MenuItem>}
+              {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{reader("delete")}</MenuItem>}
             </>}>
               {openMenu => actions ? <>{actions.link}{actions.controls}</>
                 : item.kind === "folder" ? <FileOpenLink className="file-row__open" onClick={onFolderOpen} to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
@@ -508,7 +514,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             <span>{setlist && `${items.indexOf(item) + 1}. `}{displayName(item, scoresById)}</span>
           </label>)}
         </div>
-        {message && <p role="alert">{message}</p>}
+        {message && <p role="alert">{errors?.status === 403 ? t("apiCurrentlyThereNoOperation") : message}</p>}
         <div className="material-actions">
           <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
           <Button className="primary-button" isDisabled={busy || !directory || !available || !canDelete || !selecting.length ||
@@ -546,12 +552,12 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       refreshDirectory={refreshDirectory} items={items} scores={scoresById} writable={writable} onClose={() => show(null)} />}
     {task?.action === "remove" && task.entry.isSetlist && <DeleteSetlistDialog userId={userId} choirId={choirId} entry={task.entry}
       busy={busy} writable={trash} error={message} onClose={() => show(null)} onSave={mutate} />}
-    {task?.action === "remove" && !task.entry.isSetlist && <LibraryTaskDialog title={setlist ? t("materials.removeMusic") : reader("delete")} busy={busy} onClose={() => show(null)}>
+    {task?.action === "remove" && !task.entry.isSetlist && <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={() => show(null)}>
       <p>{t(task.entry.kind === "folder" ? "materials.deleteFolder" : task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
       {message && <p role="alert">{message}</p>}
       <div className="material-actions">
         <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
-        <Button className="primary-button" isDisabled={busy || !canDelete} onPress={() => void mutate({ suffix: `/${task.entry.id}`, method: "DELETE" })}>{setlist ? t("materials.removeMusic") : reader("delete")}</Button>
+        <Button className="primary-button" isDisabled={busy || !canDelete} onPress={() => void mutate({ suffix: `/${task.entry.id}`, method: "DELETE" })}>{reader("delete")}</Button>
       </div>
     </LibraryTaskDialog>}
     {task?.action === "view" && (task.entry.kind === "file"
