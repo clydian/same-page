@@ -1249,6 +1249,41 @@ function publishVersion(choirId: string, scoreId: string, versionId: string, coo
   });
 }
 
+it("confirms the entire folder snapshot and restores nested materials without deleting the score", async () => {
+  const { adminCookie, choirId } = await createAdminChoir();
+  const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
+  const score = await upload(choirId, adminCookie, "A.pdf", createMinimalPdf(200, 200));
+  const headers = { cookie: adminCookie, "x-same-page-owner-user-id": owner!, "content-type": "application/json" };
+  const path = `/api/choirs/${choirId}/materials`;
+  const request = (method: string, suffix: string, body?: object) =>
+    callWorker(path + suffix, { method, headers, body: JSON.stringify(body) });
+  const root = crypto.randomUUID(), sub = crypto.randomUUID();
+  const add = async (item: object) => expect((await request("POST", "", item)).status).toBe(201);
+  await add({ id: root, kind: "folder", name: "资料", parentId: null });
+  await add({ id: sub, kind: "folder", name: "排练", parentId: root });
+  await add({ id: crypto.randomUUID(), kind: "score", scoreId: score.id, parentId: sub });
+  const preview = async () => {
+    const response = await request("GET", "/" + root + "/removal");
+    const items = await response.json<{ id: string; parentId: string | null; updatedAt: number }[]>();
+    return { requestId: crypto.randomUUID(), previous: items.map(row => [row.id, row.parentId, row.updatedAt]) };
+  };
+  const stale = await preview();
+  await add({ id: crypto.randomUUID(), kind: "text", text: "test", name: "新增", parentId: sub });
+  const remove = async (body: object) => (await request("DELETE", "/" + root + "/tree", body)).status;
+  expect(await remove(stale)).toBe(409);
+  const fresh = await preview();
+  expect(fresh.previous).toHaveLength(4);
+  expect(await remove(fresh)).toBe(204);
+  expect(await remove(fresh)).toBe(204);
+  expect((await request("GET", "?folder=" + sub)).status).toBe(404);
+  expect((await request("DELETE", "/" + sub)).status).toBe(409);
+  expect(await env.DB.prepare("SELECT id FROM scores WHERE id = ? AND trashed_at IS NULL").bind(score.id).first()).toEqual({ id: score.id });
+  const [folder] = await (await request("GET", "/removed")).json<{ updatedAt: number }[]>();
+  expect((await request("POST", "/" + root + "/restore", folder)).status).toBe(204);
+  expect((await preview()).previous).toHaveLength(4);
+  expect(await remove(fresh)).toBe(409);
+});
+
 it("limits a setlist arranger to lists and their references, including after revocation", async () => {
   const { adminCookie, choirId, joinCode } = await createAdminChoir();
   const score = await upload(choirId, adminCookie, "A.pdf", createMinimalPdf(200, 200));
@@ -1272,6 +1307,8 @@ it("limits a setlist arranger to lists and their references, including after rev
   expect(await write("POST", "", { parentId, id: b, kind: "score", scoreId: score.id })).toBe(201);
   expect(await write("PUT", "/order", { parentId, previous: [a, b], order: [b, a] })).toBe(204);
   expect(await write("DELETE", "/" + a)).toBe(204);
+  expect(await write("GET", "/" + parentId + "/removal")).toBe(403);
+  expect(await write("DELETE", "/" + parentId + "/tree", {})).toBe(403);
   expect(await write("DELETE", "/" + parentId + "?setlist=1")).toBe(403);
   expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}`, { method: "DELETE", headers: { cookie } })).status).toBe(403);
   await env.DB.prepare("UPDATE memberships SET arrange_setlists = 0 WHERE id = ?").bind(membership.id).run();
