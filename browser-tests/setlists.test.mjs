@@ -110,6 +110,9 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await button("添加 1 份").click();
   await expect(names).toHaveText([b, a, b]);
   await capture(page, "after-repeat");
+  await button("添加乐谱").click();
+  await capture(page, "count");
+  await button("取消").click();
   const removeScores = async indexes => {
     await button("选择移除").click();
     for (const index of indexes) await page.getByRole("dialog").getByRole("checkbox").nth(index).check();
@@ -151,6 +154,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await button("选择移除").click();
   await page.getByRole("dialog").getByRole("checkbox").first().check();
   await capture(page, "folder-remove");
+  await page.route(api + "/remove-scores", route => route.abort(), { times: 1 });
+  await button("移除 1 项").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+  await capture(page, "weak");
   await button("移除 1 项").click();
   await expect(names).toHaveCount(2);
   const target = (await (await context.request.get(api)).json()).items.find(item => item.id === parentId);
@@ -167,7 +174,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
 
 test("main screenshots", { timeout: 160000 }, async t => {
   const cwd = mkdtempSync(path.join(tmpdir(), "setlist-base-"));
-  const archive = execFileSync("git", ["archive", "HEAD^1"], { maxBuffer: 300000000 });
+  const archive = execFileSync("git", ["-c", `safe.directory=${process.cwd()}`, "archive", "HEAD^1"], { maxBuffer: 300000000 });
   execFileSync("tar", ["-x", "-C", cwd], { input: archive });
   symlinkSync(path.resolve("node_modules"), path.join(cwd, "node_modules"));
   execFileSync("npm", ["run", "copy:native-source"], { cwd });
