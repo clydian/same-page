@@ -31,7 +31,7 @@ import { sortMaterials, type MaterialsSortPreference } from "./materials-view-st
 import { MaterialOrderControls } from "./material-order-controls";
 import { useMaterialOrder } from "./use-material-order";
 import { SetlistOfflineDialog, DeleteSetlistDialog } from "./setlist-dialogs";
-import { DeleteFolderDialog, RemovedFoldersDialog } from "./folder-removal";
+import { DeleteFolderDialog } from "./folder-removal";
 import "./materials.css";
 
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
@@ -43,7 +43,7 @@ const kindOptions = [
   { kind: "link", Icon: Link2 },
   { kind: "score", Icon: FileStack },
 ] as const;
-type Task = { action: "choose" | "removed" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
+type Task = { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
 export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
@@ -264,7 +264,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     return { entry, created };
   }
 
-  async function mutate({ suffix, method, body, entryId, scoreIds, onSaved }: MaterialWrite) {
+  async function mutate({ suffix, method, body, entryId, scoreIds, onSaved, removalId }: MaterialWrite & { removalId?: string }) {
     const addingScores = task?.action === "add" && task.kind === "score";
     if (operation.current || !writable || (addingScores && !canAdd)) return;
     const controller = operation.current = new AbortController();
@@ -279,6 +279,9 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         method, body, signal: controller.signal,
         headers: { "X-Same-Page-Owner-User-Id": userId, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
       });
+      if (removalId && (response.status !== 204 || response.headers.get("X-Same-Page-Removal-Id") !== removalId)) {
+        throw new Error("unconfirmed_removal");
+      }
       // Legacy Workers return 204 or just an id. A missing receipt never
       // turns an accepted write into a retry or invents a local revision.
       const receipt = (entryId || scoreIds) && response.status !== 204 ? await response.json().catch(() => null) : null;
@@ -333,7 +336,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       if (controller.signal.aborted) return;
       setIssue(error instanceof Error ? error : new Error());
       // A conflicting edit refreshes on explicit reload or close, keeping the draft in place.
-      if (addingScores || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
+      if (removalId || addingScores || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
         setAttempt(value => value + 1);
       }
     } finally {
@@ -509,8 +512,6 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
           </li> : <li className="file-row material-row" key={item.id}>{row}</li>;
         })}
       </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : setlist ? "materials.emptySetlist" : "materials.empty")}</p>)}
-      {!folderId && trash && directory && <Button className="material-folder-done" isDisabled={busy}
-        onPress={() => show({ action: "removed" })}>{t("materials.removedFolders")}</Button>}
     </main>
     {!setlist && (upload || arrange) && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show(upload ? { action: "choose" } : { action: "add", kind: "folder", isSetlist: true })} />}
     {task?.action === "choose" && upload && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
@@ -539,11 +540,9 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       refreshDirectory={refreshDirectory} items={items} scores={scoresById} writable={writable} onClose={() => show(null)} />}
     {task?.action === "remove" && task.entry.isSetlist && <DeleteSetlistDialog userId={userId} choirId={choirId} entry={task.entry}
       busy={busy} writable={trash} error={message} onClose={() => show(null)} onSave={mutate} />}
-    {task?.action === "removed" && <RemovedFoldersDialog userId={userId} choirId={choirId}
-      busy={busy} writable={trash} error={message} onClose={() => show(null)} onSave={mutate} />}
     {task?.action === "remove" && task.entry.kind === "folder" && !task.entry.isSetlist &&
       <DeleteFolderDialog key={task.entry.id} userId={userId} choirId={choirId} entry={task.entry} scores={scoresById}
-        busy={busy} writable={trash} error={message} onClose={() => show(null)} onSave={mutate} />}
+        busy={busy} writable={trash} error={issue && t(errors?.status === 403 ? "apiCurrentlyThereNoOperation" : "materials.removalUnknown")} onClose={() => show(null)} onSave={mutate} />}
     {task?.action === "remove" && task.entry.kind !== "folder" && <LibraryTaskDialog title={setlist ? t("materials.removeMusic") : reader("delete")} busy={busy} onClose={() => show(null)}>
       <p>{t(task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
       {message && <p role="alert">{message}</p>}

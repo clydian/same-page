@@ -1,3 +1,4 @@
+import { drainObjectDeletionQueue } from "./storage/object-deletion-queue";
 import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../src/shared/drive-permissions";
 import { PDF_UPLOAD_RECOVERY_MS } from "../src/shared/pdf-uploads";
 import { scoreVersionHistorySchema } from "../src/shared/scores";
@@ -1249,7 +1250,7 @@ function publishVersion(choirId: string, scoreId: string, versionId: string, coo
   });
 }
 
-it("confirms the entire folder snapshot and restores nested materials without deleting the score", async () => {
+it("deletes exactly the confirmed tree and queues only its files", async () => {
   const { adminCookie, choirId } = await createAdminChoir();
   const owner = await env.DB.prepare("SELECT user_id FROM memberships WHERE choir_id = ?").bind(choirId).first<string>("user_id");
   const score = await upload(choirId, adminCookie, "A.pdf", createMinimalPdf(200, 200));
@@ -1264,31 +1265,43 @@ it("confirms the entire folder snapshot and restores nested materials without de
   await add({ id: crypto.randomUUID(), kind: "score", scoreId: score.id, parentId: sub });
   const preview = async () => {
     const response = await request("GET", "/" + root + "/removal");
-    const items = await response.json<{ id: string; parentId: string | null; updatedAt: number }[]>();
-    return { requestId: crypto.randomUUID(), previous: items.map(row => [row.id, row.parentId, row.updatedAt]) };
+    const items = await response.json<{ id: string; parentId: string | null; updatedAt: number; kind: string; scoreId: string | null; isSetlist: number }[]>();
+    return { requestId: crypto.randomUUID(), previous: items.map(row => [row.id, row.parentId, row.updatedAt, row.kind, row.scoreId, row.isSetlist]) };
   };
+  const used = () => env.DB.prepare("SELECT storage_used_bytes FROM choirs WHERE id = ?").bind(choirId).first<number>("storage_used_bytes");
+  const initial = (await used())!;
+  const file = async (parent: string | null) => {
+    const id = crypto.randomUUID();
+    const contents = new TextEncoder().encode("abc");
+    expect((await callWorker(path + "/file/" + id + "?name=test.txt" + (parent ? "&folder=" + parent : ""), {
+      method: "PUT", body: contents,
+      headers: { ...headers, "content-type": "application/octet-stream", "content-length": "3" },
+    })).status).toBe(201);
+    return (await env.DB.prepare("SELECT object_key FROM drive_materials WHERE choir_id = ? AND id = ?")
+      .bind(choirId, id).first<string>("object_key"))!;
+  };
+  const outside = await file(null);
+  const first = await file(root);
   const stale = await preview();
-  const file = "/file/" + crypto.randomUUID();
-  const contents = new TextEncoder().encode("Rehearsal");
-  expect((await callWorker(path + file + "?name=notes.txt&folder=" + sub, {
-    method: "PUT", body: contents,
-    headers: { ...headers, "content-type": "application/octet-stream", "content-length": String(contents.byteLength) },
-  })).status).toBe(201);
-  const remove = async (body: object) => (await request("DELETE", "/" + root + "/tree", body)).status;
-  expect(await remove(stale)).toBe(409);
+  const second = await file(sub);
+  const remove = (body: object) => request("DELETE", "/" + root + "/tree", body);
+  expect((await remove(stale)).status).toBe(409);
+  expect(await used()).toBe(initial + 9);
   const fresh = await preview();
-  expect(fresh.previous).toHaveLength(4);
-  expect(await remove(fresh)).toBe(204);
-  expect(await remove(fresh)).toBe(204);
+  expect(fresh.previous).toHaveLength(5);
+  const response = await remove(fresh);
+  expect(response.status).toBe(204);
+  expect(response.headers.get("X-Same-Page-Removal-Id")).toBe(fresh.requestId);
+  expect((await remove(fresh)).status).toBe(409);
   expect((await request("GET", "?folder=" + sub)).status).toBe(404);
-  expect((await request("DELETE", "/" + sub)).status).toBe(409);
-  expect((await request("GET", file)).status).toBe(404);
+  expect(await used()).toBe(initial + 3);
+  const queued = await env.DB.prepare("SELECT object_key FROM score_object_deletions").all<{ object_key: string }>();
+  expect(queued.results.map(row => row.object_key).sort()).toEqual([first, second].sort());
+  const pdf = await env.DB.prepare("SELECT object_key FROM score_versions WHERE id = ?").bind(score.versionId).first<string>("object_key");
+  await drainObjectDeletionQueue(env.DB, env.SCORES_BUCKET);
+  for (const key of [first, second]) expect(await env.SCORES_BUCKET.head(key)).toBeNull();
+  for (const key of [outside, pdf!]) expect(await env.SCORES_BUCKET.head(key)).not.toBeNull();
   expect(await env.DB.prepare("SELECT id FROM scores WHERE id = ? AND trashed_at IS NULL").bind(score.id).first()).toEqual({ id: score.id });
-  const [folder] = await (await request("GET", "/removed")).json<{ updatedAt: number }[]>();
-  expect((await request("POST", "/" + root + "/restore", folder)).status).toBe(204);
-  expect((await preview()).previous).toHaveLength(4);
-  expect(await (await request("GET", file)).text()).toBe("Rehearsal");
-  expect(await remove(fresh)).toBe(409);
 });
 
 it("limits a setlist arranger to lists and their references, including after revocation", async () => {

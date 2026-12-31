@@ -8,11 +8,10 @@ import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 import type { MaterialWrite } from "./material-editor";
 import { materialOwnerHeader, materialsPath, requestMaterial } from "./materials-api";
 
-type Folder = Pick<MaterialEntry, "id" | "name" | "updatedAt">;
-type Item = Folder & Pick<MaterialEntry, "kind" | "parentId" | "scoreId"> & { isSetlist: number };
+type Item = Pick<MaterialEntry, "id" | "name" | "updatedAt" | "kind" | "parentId" | "scoreId"> & { isSetlist: number };
 type Props = {
   userId: string; choirId: string; busy: boolean; writable: boolean; error: string | null;
-  onSave(write: MaterialWrite): Promise<void>; onClose(): void;
+  onSave(write: MaterialWrite & { removalId: string }): Promise<void>; onClose(): void;
 };
 
 function useFolders<T>(userId: string, path: string) {
@@ -55,30 +54,15 @@ export function DeleteFolderDialog({ userId, choirId, entry, scores, busy, writa
         <p>{t("materials.deleteTree", { name: entry.name, count: contents.length })}</p>
         <ul className="setlist-score-names" style={{ maxHeight: "36vh", overflowY: "auto" }} tabIndex={0}>{contents.map(({ item, path }) =>
           <li key={item.id}><small>{item.isSetlist ? t("materials.setlist") : t(`materials.kind.${item.kind}`)}</small> {path}</li>)}</ul>
-        <p>{t("materials.recoveryHint")}</p>
+        {contents.some(({ item }) => item.kind === "score") && <p>{t("materials.keepOriginals")}</p>}
       </>}
     {error && <p role="alert">{error}</p>}
     <div className="material-actions">
       <Button className="secondary-button" isDisabled={busy} onPress={onClose}>{t("cancel")}</Button>
-      <Button className="primary-button" isDisabled={!valid || busy || !writable} onPress={() => rows && void onSave({
-        method: "DELETE", suffix: `/${entry.id}/tree`,
-        body: JSON.stringify({ requestId, previous: rows.map(row => [row.id, row.parentId, row.updatedAt]) }),
+      <Button className="primary-button" isDisabled={!valid || busy || !writable || !!error} onPress={() => rows && void onSave({
+        method: "DELETE", removalId: requestId, suffix: `/${entry.id}/tree`,
+        body: JSON.stringify({ requestId, previous: rows.map(row => [row.id, row.parentId, row.updatedAt, row.kind, row.scoreId, row.isSetlist]) }),
       })}>{reader("delete")}</Button>
     </div>
-  </LibraryTaskDialog>;
-}
-
-export function RemovedFoldersDialog({ userId, choirId, busy, writable, error, onSave, onClose }: Props) {
-  const t = useMessages("library");
-  const rows = useFolders<Folder>(userId, "/api" + materialsPath(choirId) + "/removed");
-  return <LibraryTaskDialog title={t("materials.removedFolders")} busy={busy} onClose={onClose}>
-    {!rows?.length ? <p role="status">{t(rows ? "materials.empty" : rows === null ? "materials.loadFailed" : "materials.loading")}</p> :
-      <ul className="setlist-score-names" style={{ maxHeight: "36vh", overflowY: "auto" }}>{rows.map(row => <li key={row.id}>
-        {row.name} · {new Date(row.updatedAt).toLocaleString()} <Button className="secondary-button" isDisabled={!writable || busy}
-          onPress={() => void onSave({ method: "POST", suffix: `/${row.id}/restore`, body: JSON.stringify({ updatedAt: row.updatedAt }) })}>
-          {t("materials.restoreFolder")}</Button>
-      </li>)}</ul>}
-    {error && <p role="alert">{error}</p>}
-    <div className="material-actions"><Button className="secondary-button" isDisabled={busy} onPress={onClose}>{t("close")}</Button></div>
   </LibraryTaskDialog>;
 }
