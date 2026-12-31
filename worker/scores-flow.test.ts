@@ -1268,7 +1268,12 @@ it("confirms the entire folder snapshot and restores nested materials without de
     return { requestId: crypto.randomUUID(), previous: items.map(row => [row.id, row.parentId, row.updatedAt]) };
   };
   const stale = await preview();
-  await add({ id: crypto.randomUUID(), kind: "text", text: "test", name: "新增", parentId: sub });
+  const file = "/file/" + crypto.randomUUID();
+  const contents = new TextEncoder().encode("Rehearsal");
+  expect((await callWorker(path + file + "?name=notes.txt&folder=" + sub, {
+    method: "PUT", body: contents,
+    headers: { ...headers, "content-type": "application/octet-stream", "content-length": String(contents.byteLength) },
+  })).status).toBe(201);
   const remove = async (body: object) => (await request("DELETE", "/" + root + "/tree", body)).status;
   expect(await remove(stale)).toBe(409);
   const fresh = await preview();
@@ -1277,10 +1282,12 @@ it("confirms the entire folder snapshot and restores nested materials without de
   expect(await remove(fresh)).toBe(204);
   expect((await request("GET", "?folder=" + sub)).status).toBe(404);
   expect((await request("DELETE", "/" + sub)).status).toBe(409);
+  expect((await request("GET", file)).status).toBe(404);
   expect(await env.DB.prepare("SELECT id FROM scores WHERE id = ? AND trashed_at IS NULL").bind(score.id).first()).toEqual({ id: score.id });
   const [folder] = await (await request("GET", "/removed")).json<{ updatedAt: number }[]>();
   expect((await request("POST", "/" + root + "/restore", folder)).status).toBe(204);
   expect((await preview()).previous).toHaveLength(4);
+  expect(await (await request("GET", file)).text()).toBe("Rehearsal");
   expect(await remove(fresh)).toBe(409);
 });
 

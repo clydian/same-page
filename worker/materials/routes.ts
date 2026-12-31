@@ -272,9 +272,11 @@ materialsRoutes.patch(`${root}/:id`, async context => {
 // Both preview and commit walk the same tree, including pending uploads.
 // File permissions apply drive-wide. Never allow the setlist-only fallback.
 const folderTree = `WITH RECURSIVE tree AS MATERIALIZED (
-  SELECT * FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder'
+  SELECT id, parent_id, name, kind, score_id, is_setlist, updated_at, ready
+  FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder'
     AND is_setlist = 0 AND archived_root IS NULL
-  UNION ALL SELECT m.* FROM drive_materials m JOIN tree t ON m.parent_id = t.id
+  UNION ALL SELECT m.id, m.parent_id, m.name, m.kind, m.score_id, m.is_setlist, m.updated_at, m.ready
+  FROM drive_materials m JOIN tree t ON m.parent_id = t.id
     WHERE m.choir_id = ?1 AND m.archived_root IS NULL
 )`;
 
@@ -301,7 +303,8 @@ materialsRoutes.delete(`${root}/:id/tree`, async context => {
   const { previous, requestId } = input.data;
   const db = context.env.DB;
   if (previous.length === 1) {
-    const [, parent, version] = previous[0];
+    const [target, parent, version] = previous[0];
+    if (target !== id) return context.json({ error: "material_conflict" }, 409);
     const empty = await db.prepare(`DELETE FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND parent_id IS ?3
       AND updated_at = ?4 AND kind = 'folder' AND is_setlist = 0 AND archived_root IS NULL
       AND NOT EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND parent_id = ?2)
@@ -315,7 +318,7 @@ materialsRoutes.delete(`${root}/:id/tree`, async context => {
       AND (SELECT json_group_array(json_array(id, parent_id, updated_at))
         FROM (SELECT * FROM tree ORDER BY id)) = ?3
       AND ${operationPredicate("trashFiles")}
-  ) UPDATE drive_materials SET archived_root = ?2, archive_request = ?5,
+  ) UPDATE drive_materials SET archived_root = ?2, archive_request = CASE WHEN id = ?2 THEN ?5 END,
       parent_id = CASE WHEN id = ?2 THEN NULL ELSE parent_id END, updated_at = MAX(updated_at + 1, ?6)
     WHERE choir_id = ?1 AND id IN confirmed`)
     .bind(choirId, id, JSON.stringify(previous), writer.id, requestId, Date.now()).run();
