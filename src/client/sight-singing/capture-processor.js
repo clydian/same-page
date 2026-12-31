@@ -11,6 +11,7 @@ class SightSingingCapture extends AudioWorkletProcessor {
     this.position = -beatFrames * beats - countOffset;
     this.startFrame = startFrame;
     this.count = 0;
+    this.finished = false;
     this.recordFrom = recordFrom;
     this.chunkFrames = chunkFrames;
     this.chunk = new Float32Array(chunkFrames);
@@ -22,6 +23,9 @@ class SightSingingCapture extends AudioWorkletProcessor {
   }
 
   process(inputs) {
+    // A connected microphone can drive another quantum before the UI disconnects
+    // the node. The final packet has already transferred ownership of its buffer.
+    if (this.finished) return false;
     const input = inputs[0]?.[0];
     if (!input) return true;
     const offset = this.startFrame === undefined ? 0 : Math.max(0, this.startFrame - currentFrame);
@@ -40,7 +44,10 @@ class SightSingingCapture extends AudioWorkletProcessor {
         if (this.used === this.chunk.length || done) {
           const samples = this.used === this.chunk.length ? this.chunk : this.chunk.slice(0, this.used);
           this.port.postMessage({ samples, done }, [samples.buffer]);
-          if (done) return false;
+          if (done) {
+            this.finished = true;
+            return false;
+          }
           this.chunk = new Float32Array(this.chunkFrames);
           this.used = 0;
         }

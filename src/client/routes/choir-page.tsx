@@ -28,6 +28,7 @@ import { IdentityNotice } from "../auth/local-entry";
 import { useLiveQuery } from "dexie-react-hooks";
 import { FileUp, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import { FileRowMenu } from "../score-library/file-row-menu";
+import { usePlaybackEntries } from "../playback/use-playback-entries";
 import { ScorePlaybackIcon } from "../playback/score-playback-icon";
 import { ScorePlaybackPicker } from "../playback/score-playback-picker";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
@@ -94,7 +95,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const [openedScoreId, setOpenedScoreId] = useReturnState<string | null>(`opened-score:${cacheOwner}:${choirId}`, null);
   const t = useMessages("library");
   const entry = useMessages("entry");
-  const practice = useMessages("practice");
   const common = useMessages("common");
   const system = useMessages("system");
   const navigate = useNavigate(), location = useLocation();
@@ -146,6 +146,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     });
     return () => cancelAnimationFrame(frame);
   }, [playbackSelection, exportSelection]);
+  const [materialActions, setMaterialActions] = useState<HTMLSpanElement | null>(null);
   const [materialDirectory, setMaterialDirectory] = useState<MaterialDirectory>();
   const inSetlist = materialDirectory?.ancestors.at(-1)?.isSetlist;
   const { search: materialSearch, setSearch: setMaterialSearch, remember: rememberMaterials } =
@@ -199,8 +200,11 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const rowScores = materials && access.kind === "opened"
     ? access.result.scores.filter(score => referenceIds.has(score.id)) : visibleScores;
   const attachmentsEnabled = online && access.kind === "opened" && !access.local && !access.retained && (!materials || writable);
-  const scoresWithAttachments = rowScores.filter(score => (score.attachmentCount ?? 0) > 0);
-  const attachments = useLibraryAttachmentPresentation(choirId, scoresWithAttachments, expandedScoreIds, attachmentsEnabled, `${cacheOwner}:${presentationSessionId ?? "guest"}:${attachmentGeneration}:${access.kind === "opened" && access.retained ? "revoked" : "accessible"}`, access.kind === "opened" && !access.retained ? cacheOwner : undefined);
+  const scoresWithAttachments = rowScores.filter(score => score.attachmentCount !== 0);
+  const attachmentOwner = opened && !opened.retained ? cacheOwner : undefined;
+  const attachments = useLibraryAttachmentPresentation(choirId, scoresWithAttachments, expandedScoreIds, attachmentsEnabled,
+    `${cacheOwner}:${presentationSessionId ?? "guest"}:${attachmentGeneration}:${opened?.retained ? "revoked" : "accessible"}`, attachmentOwner);
+  const playbackEntry = usePlaybackEntries(scoresWithAttachments, attachments.metadata, attachmentOwner, presentationSessionId, opened?.choir?.isPreviewEntry);
   const [scoreAction, setScoreAction] = useState<ScoreActionSelection | null>(null);
   const refresh = () => {
     // Authentication changes cause useDriveLibrary to acquire/reload the now
@@ -333,6 +337,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
     showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
     section={events ? "events" : materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? fromTop<string>(setMaterialSearch) : updateSearch}
+    actions={materials && !folderId && <span className="material-root-actions" ref={setMaterialActions} />}
     sortControl={materials
       ? !inSetlist && <MaterialsSortControl view={materialSort} disabled={loading || !member || editingMaterialOrder}
           onSort={fromTop(updateMaterialsSort)} onDirection={fromTop(updateMaterialsDirection)} />
@@ -393,14 +398,15 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const playbackDialog = playbackScore && playbackSelection && <ScorePlaybackPicker
       key={`${playbackSelection.sessionId}:${playbackScore.id}`}
       source={{ score: playbackScore, choirId, ownerKey: cacheOwner, sessionId: playbackSelection.sessionId, experience: choir.isPreviewEntry === true }}
+      directory={playbackEntry(playbackScore).directory}
+      shared={attachments.refreshingFor(playbackScore.id) ? attachments.metadata : undefined}
       availability={playbackAvailability} canUpload={can("uploadFiles") && !access.retained}
       onClose={closePlaybackPicker} onChanged={attachmentChanged}
       onPlay={playFromLibrary} />;
   const scoreActions = (score: ScoreSummary, content?: ReactNode, rowId = score.id) => {
     const expanded = expandedScoreIds.has(score.id) && (!content || expandedRows.get(score.id) === rowId);
     const presentation = attachments.forScore(score);
-    const playable = attachments.canPlay(score);
-    const playLabel = playable ? t("playScore") : practice("playScoreEmpty");
+    const entry = playbackEntry(score);
     const openPlayback = (trigger: HTMLButtonElement | null) =>
       setPlaybackSelection({ scoreId: score.id, sessionId: presentationSessionId, trigger });
     const name = scoreDisplayName(score.fileName);
@@ -418,10 +424,10 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
           setAttachmentReveal(expanding ? { scoreId: score.id, scope: revealScope, scrollY: window.scrollY } : undefined);
           setExpandedScoreIds(current => { const next = new Set(current); if (expanding) next.add(score.id); else next.delete(score.id); return next; });
         }} />
-      <button type="button" className="file-row__play" aria-label={playLabel} aria-description={name} title={playLabel}
+      <button type="button" className="file-row__play" aria-label={entry.label} aria-description={name + " · " + entry.hint} title={entry.hint}
         disabled={playbackAvailability === "unavailable" || score.choirId !== choirId}
         onClick={event => openPlayback(event.currentTarget)}>
-        <ScorePlaybackIcon playable={playable} />
+        <ScorePlaybackIcon {...entry} />
       </button>
       <div className="file-row__offline"><OfflineScoreControl experience={choir.isPreviewEntry === true} score={score} authenticatedUserId={userId ?? null} authenticatedSessionId={identity.authenticatedSessionId} disabled={session.isPending || localFilesOnly} onUnavailable={explainDownload} onOnlineOpen={() => {
         beforeScoreOpen(score);
@@ -447,7 +453,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   if (materials && userId) {
     return <><DrivePage choirId={choirId} insideFiles connectionHelp={connectionHelp} header={editingMaterialOrder && inSetlist ? false : header}>
       <FeedbackMessage feedback={feedback} />
-      <MaterialsView key={materialViewKey} sessionId={presentationSessionId}
+      <MaterialsView key={materialViewKey} rootActions={materialActions} sessionId={presentationSessionId}
         choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
         sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
         onManualOrderSaved={() => updateMaterialsSort("manual")}

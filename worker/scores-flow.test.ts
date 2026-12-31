@@ -4,17 +4,14 @@ import { scoreVersionHistorySchema } from "../src/shared/scores";
 import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
 import { createExecutionContext, createScheduledController, waitOnExecutionContext } from "cloudflare:test";
-import { eq } from "drizzle-orm";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
-import { createAuthDatabase } from "./db/auth-database";
-import { user } from "./db/auth-schema.generated";
 import { cleanupPendingMaterials } from "./materials/routes";
 import { cleanupScoreStorage } from "./scores/cleanup";
-import { cookieFrom, registerWithPassword } from "./test/auth";
+import { cookieFrom, registerWithPassword, seedSession } from "./test/auth";
 
 const network = setupNetwork();
 let deliveredOtp = "";
@@ -62,13 +59,16 @@ describe("PDF file library and delivery", () => {
     const pdf = createMinimalPdf(400, 600);
     async function failThenRetry(path: string, existingBytes: number) {
       const id = crypto.randomUUID();
-      const send = () => callWorker(path, uploadRequest(pdf, adminCookie, "重试.pdf", 1, id));
-      const put = vi.spyOn(env.SCORES_BUCKET, "put").mockRejectedValueOnce(new Error("transfer interrupted"));
-      try {
-        expect((await send()).status).toBe(500);
-      } finally {
-        put.mockRestore();
-      }
+      const send = (bindings = env) => callWorker(path, uploadRequest(pdf, adminCookie, "重试.pdf", 1, id), bindings);
+      // A timed-out request may outlive this test. Never patch the shared bucket.
+      const put = vi.fn().mockRejectedValue(new Error("transfer interrupted"));
+      const failingBucket = new Proxy(env.SCORES_BUCKET, { get(target, key) {
+        if (key === "put") return put;
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      } });
+      expect((await send({ ...env, SCORES_BUCKET: failingBucket })).status).toBe(500);
+      expect(put).toHaveBeenCalledOnce();
       expect((await callWorker(`${path}/uploads/${id}`, { headers: { cookie: adminCookie } })).status).toBe(404);
       expect(await env.DB.prepare("SELECT storage_used_bytes FROM choirs WHERE id = ?").bind(choirId)
         .first("storage_used_bytes")).toBe(existingBytes);
@@ -1156,22 +1156,15 @@ function renameScore(choirId: string, scoreId: string, cookie: string, fileName:
 }
 
 async function createAdminChoir() {
-  const email = "score-admin@example.test";
-  const registration = await registerWithPassword({
-    callWorker,
-    email,
-    latestOtp: () => deliveredOtp,
-  });
-  const database = createAuthDatabase(env.DB);
-  const admin = await database.query.user.findFirst({ where: eq(user.email, email) });
+  const { cookie: adminCookie, userId } = await seedSession("score-admin@example.test");
   const provisioned = await provisionChoir({
     binding: env.DB,
-    ownerUserId: admin!.id,
+    ownerUserId: userId,
     ownerDisplayName: "管理员",
     inviteSecret: env.INVITE_SECRET,
   });
   return {
-    adminCookie: registration.cookie,
+    adminCookie,
     choirId: provisioned.choirId,
     joinCode: provisioned.joinCode,
   };

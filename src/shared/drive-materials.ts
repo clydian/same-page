@@ -15,6 +15,7 @@ export const materialCreateSchema = z.discriminatedUnion("kind", [
   z.object({ id: z.uuid(), parentId: z.uuid().nullable(), kind: z.literal("score"), scoreId: materialScoreId }),
 ]);
 export const materialScoresSchema = z.object({
+  append: z.literal(true).optional(),
   parentId: z.uuid().nullable(),
   references: z.array(z.object({ id: z.uuid(), scoreId: materialScoreId })).min(1).max(MAX_MATERIAL_ITEMS),
 }).refine(({ references }) => new Set(references.map(row => row.id)).size === references.length &&

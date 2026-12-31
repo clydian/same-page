@@ -7,7 +7,7 @@ import { clearLocalFiles } from '../offline/local-files';
 import { captureAttachmentDirectoryWrite } from '../score-library/attachments/attachment-directory';
 import { beginLogout } from '../auth/logout-fence';
 import { clearPrivateLocalDataAfterLogout } from '../auth/logout-local-data';
-import { pdfMapCache, captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
+import { hasOfflineVersion, pdfMapCache, captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
 import { resetNavigation } from '../settings/navigation-events';
 import type { PlaybackSource } from './playback-store';
 import { offlinePlayerAssetsReady, prepareOfflinePlayerAssets } from './offline-player-assets';
@@ -34,6 +34,19 @@ it('persists original XML/MXL bytes across memory lifetimes, isolates revision a
  await localDatabase.system.put({...record,blob:new NodeBlob([new Uint8Array([0,0,0,0])]) as Blob});
  expect(await readOfflineMusicXml(source)).toBeNull();
 });
+it('requires one intact current XML from the matching directory, even if another is missing', async () => {
+  const other = { ...source.attachment, id: 'other' };
+  const versions = [other, source.attachment];
+  const workspace = createLocalWorkspace('user:one' as never, 'drive', 'score');
+  const save = await captureAttachmentDirectoryWrite(workspace);
+  await save(source.score, versions, signal());
+  expect(await hasOfflineVersion(source, versions)).toBe(false);
+  await (await captureMusicXmlAccess(source, signal())).save(bytes);
+  expect(await hasOfflineVersion(source, versions)).toBe(true);
+  await save(source.score, [other, { ...source.attachment, revision: 2 }], signal());
+  expect(await hasOfflineVersion(source, versions)).toBe(false);
+});
+
 it('rejects late writes after file cleanup, denial, navigation reset and switching away and back',async()=>{
  for (const invalidate of [
   () => clearLocalFiles({ownerKey:'user:one' as never}),

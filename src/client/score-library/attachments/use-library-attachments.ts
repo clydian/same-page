@@ -10,7 +10,7 @@ const MAX_SCORES = 100;
 type ScoreRevision = [string, number, number | null];
 const scoreRevision = (score: ScoreSummary): ScoreRevision => [score.id, score.updatedAt, score.attachmentCount ?? null];
 type Entry = { revision: string; items: ScoreAttachment[]; readAt: number; attempt: number };
-type Snapshot = { key: string; entries: Map<string, Entry>; failed: boolean; refreshing: boolean };
+type Snapshot = { key: string; entries: Map<string, Entry>; failed: boolean | "denied"; refreshing: boolean };
 
 // Cloud reads belong to one mounted drive view and access generation. The
 // separately persisted directory is display metadata, never online authority.
@@ -22,7 +22,7 @@ class AttachmentMetadata {
   private snapshot: Snapshot = { key: "", entries: new Map(), failed: false, refreshing: false };
   getSnapshot = () => this.snapshot;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
-  private publish(key: string, failed: boolean, refreshing: boolean) {
+  private publish(key: string, failed: boolean | "denied", refreshing: boolean) {
     this.snapshot = { key, entries: new Map(this.entries), failed, refreshing };
     this.listeners.forEach(listener => listener());
   }
@@ -78,26 +78,30 @@ class AttachmentMetadata {
       if (requested.length) this.publish(key, false, false);
     })().catch((error: unknown) => {
       if (abort.signal.aborted) return;
-      if (isSettingsReadDenied(error)) this.entries.clear();
-      this.publish(key, true, false);
+      const denied = isSettingsReadDenied(error);
+      if (denied) this.entries.clear();
+      this.publish(key, denied ? "denied" : true, false);
     });
     return () => abort.abort();
   }
 }
 
-export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], active: boolean, generation: string, owner?: string, { includeEmpty = false } = {}) {
+export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], active: boolean, generation: string, owner?: string, { includeEmpty = false, restore = scores } = {}) {
   const resource = useMemo(() => new AttachmentMetadata(choirId, generation, owner), [choirId, generation, owner]);
   const snapshot = useSyncExternalStore(resource.subscribe, resource.getSnapshot);
   const [attempt, setAttempt] = useState(0);
   const scoreKey = JSON.stringify(scores.filter(score => includeEmpty || (score.attachmentCount ?? 0) > 0).map(scoreRevision));
   const key = JSON.stringify([owner ?? null, generation, scoreKey, attempt]);
+  // Collapsed rows may consult saved directories without expanding the cloud batch.
+  const localKey = JSON.stringify(restore.filter(score => includeEmpty || score.attachmentCount !== 0).map(scoreRevision));
+  const scope = JSON.stringify([owner, choirId, generation, localKey]);
   useEffect(() => {
     if (active) return resource.load(scoreKey, attempt);
     resource.pause();
   }, [resource, scoreKey, attempt, active]);
   const restored = useLiveQuery(async () => {
     const entries = new Map<string, Entry>();
-    if (owner) for (const row of JSON.parse(scoreKey) as ScoreRevision[]) {
+    if (owner) for (const row of JSON.parse(localKey) as ScoreRevision[]) {
       const score = { id: row[0], updatedAt: row[1], attachmentCount: row[2] ?? undefined };
       const workspace = await attachmentWorkspace(owner, choirId, row[0]).catch(() => null);
       // A retained PDF has no attachment counters. Its saved list can still
@@ -105,15 +109,18 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
       const items = workspace ? await readAttachmentDirectory(workspace, score, score.attachmentCount === undefined).catch(() => null) : null;
       if (items) entries.set(row[0], { revision: JSON.stringify(row), items, readAt: 0, attempt: -1 });
     }
-    return { key, entries };
-  }, [owner, choirId, key]);
+    return { scope, entries };
+  }, [owner, choirId, scope, localKey]);
   const current = active && snapshot.key === key ? snapshot : undefined;
   const visible = new Map<string, Entry>();
-  for (const row of JSON.parse(scoreKey) as ScoreRevision[]) {
-    const cached = snapshot.entries.get(row[0]) ?? (restored?.key === key ? restored.entries.get(row[0]) : undefined);
-    if (cached?.revision === JSON.stringify(row)) visible.set(row[0], cached);
+  for (const row of JSON.parse(localKey) as ScoreRevision[]) {
+    if (current?.failed === "denied") break;
+    const revision = JSON.stringify(row);
+    const fresh = snapshot.entries.get(row[0]);
+    const cached = fresh?.revision === revision ? fresh : restored?.scope === scope ? restored.entries.get(row[0]) : undefined;
+    if (cached?.revision === revision) visible.set(row[0], cached);
   }
-  const statusFor = (scoreId: string) => visible.has(scoreId) ? "ready" : !active ? owner && restored?.key !== key ? "loading" : "unavailable" : current?.failed ? "error" : "loading";
+  const statusFor = (scoreId: string) => visible.has(scoreId) ? "ready" : !active ? owner && restored?.scope !== scope ? "loading" : "unavailable" : current?.failed ? "error" : "loading";
   let allItems: ScoreAttachment[] | undefined;
   return {
     get items() { return allItems ??= [...visible.values()].flatMap(entry => entry.items); },
@@ -121,7 +128,7 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
     statusFor,
     loading: active && scores.some(score => (score.attachmentCount ?? 0) > 0 && statusFor(score.id) === "loading"),
     pending: active && (!current || current.refreshing),
-    refreshing: current?.refreshing ?? false, error: current?.failed ?? false,
+    refreshing: current?.refreshing ?? false, error: Boolean(current?.failed), denied: current?.failed === "denied",
     confirm: (previous: ScoreSummary, score: ScoreSummary, attachment: ScoreAttachment) => {
       resource.confirm(previous, score, attachment);
       setAttempt(value => value + 1);

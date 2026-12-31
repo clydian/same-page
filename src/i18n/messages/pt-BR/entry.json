@@ -529,13 +529,13 @@
       "intro": "Membros conectados podem reunir avisos, o link do local e partituras em uma pasta.",
       "reference": {
         "title": "Criar um programa",
-        "step1": "Se você tiver permissão para enviar arquivos, abra “Arquivos → Materiais”.",
+        "step1": "Abra Arquivos → Materiais.",
         "step2": "Adicionar material → Novo repertório",
         "step3": "Digite o nome do concerto.",
         "step4": "Selecione “Salvar”.",
-        "step5": "Adicionar partituras",
-        "step6": "Adicione as partituras na ordem de apresentação. Para o bis, escolha Adicionar novamente.",
-        "step7": "Com permissão para editar, escolha Reordenar. Arraste uma alça ou toque em duas e confirme."
+        "step5": "Toque em + no canto inferior direito.",
+        "step6": "Selecione as partituras em ordem e toque em Adicionar. Você pode adicionar a mesma partitura várias vezes.",
+        "step7": "Escolha ⋯ → Reordenar. Arraste uma alça ou toque em duas e confirme."
       },
       "merge": {
         "title": "Exportar o programa",

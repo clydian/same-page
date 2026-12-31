@@ -529,13 +529,13 @@
       "intro": "Sign in to the Drive as a member. Open Materials to find notices, links and score references.",
       "reference": {
         "title": "Make a concert set list",
-        "step1": "If you have upload permission, open Files → Materials.",
+        "step1": "Open Files → Materials.",
         "step2": "Add material → New setlist",
         "step3": "Enter the concert name.",
         "step4": "Select Save.",
-        "step5": "Add scores",
-        "step6": "Select scores in concert order and tap Add. For an encore, choose Add again from the score menu.",
-        "step7": "With edit permission, tap Reorder. Drag a handle or tap two handles, then tap Done."
+        "step5": "Tap + at the bottom right.",
+        "step6": "Select scores in order and tap Add. You can add the same score more than once.",
+        "step7": "Choose ⋯ → Reorder. Drag a handle or tap two handles, then tap Done."
       },
       "merge": {
         "title": "Make one PDF for the concert",

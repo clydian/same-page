@@ -1,3 +1,4 @@
+import type { ScoreAttachment } from '../../shared/attachments';
 import { musicXmlFiles } from '../platform/musicxml-files';
 import { localDatabase } from '../platform/local-database';
 import { captureOfflineFileFence } from '../offline/preparation-tasks';
@@ -139,4 +140,19 @@ export async function pdfMapCache(source: PlaybackSource, digest: string, signal
     await assertCurrent();
     return meta.pdfMap?.identity === identity ? meta.pdfMap.boxes as unknown : undefined;
   });
+}
+
+// Skip PDF verification for absent originals. The list checks the public shell once.
+export async function hasOfflineVersion(source: Omit<PlaybackSource, 'attachment'>, versions: ScoreAttachment[]) {
+  const signal = new AbortController().signal;
+  for (const attachment of versions) {
+    const candidate = { ...source, attachment };
+    try {
+      const workspace = await playbackWorkspace(candidate);
+      if (!await localDatabase.system.get(keyFor(candidate, workspace.ownerKey))) continue;
+      const read = await captureOfflineMusicXmlRead(candidate, signal);
+      if (read && await read()) return true;
+    } catch { /* A missing or damaged copy does not rule out other versions. */ }
+  }
+  return false;
 }

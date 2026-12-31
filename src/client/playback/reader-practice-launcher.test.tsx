@@ -35,13 +35,20 @@ it('keeps the reader entry visible and loads the directory only when opened', as
   expect(screen.queryByRole('button', { name: '上传 MusicXML 或 MXL 附件' })).toBeNull();
 });
 
-it('offers the existing MusicXML upload form to accounts with upload permission', async () => {
-  fetchMock.mockResolvedValueOnce(Response.json({ attachments: [] }));
-  render(<ReaderPracticeLauncher {...props} source={{ ...source, score: { ...score, attachmentCount: 0 } }} canUpload open />);
+it('offers upload for a known empty summary while the directory request stalls', async () => {
+  fetchMock.mockReturnValueOnce(new Promise<Response>(() => {}));
+  render(<ReaderPracticeLauncher {...props} source={{ ...source, score: { ...score, musicXmlCount: 0 } }} canUpload open />);
   const upload = await screen.findByRole('button', { name: '上传 MusicXML 或 MXL 附件' });
   fireEvent.click(upload);
   expect(screen.getByRole('dialog', { name: '添加可播放乐谱' })).toBeVisible();
   expect(screen.getByLabelText('选择附件文件')).toHaveAttribute('accept', '.musicxml,.xml,.mxl');
+});
+
+it('withdraws upload when a background read confirms access was revoked', async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ error: 'forbidden' }, { status: 403 }));
+  render(<ReaderPracticeLauncher {...props} source={{ ...source, score: { ...score, musicXmlCount: 0 } }} canUpload open />);
+  expect(await screen.findByText('暂时无法读取练习谱。')).toBeVisible();
+  expect(screen.queryByRole('button', { name: '上传 MusicXML 或 MXL 附件' })).toBeNull();
 });
 
 it('opens a single playable file directly after retrying a directory error', async () => {
