@@ -529,13 +529,13 @@
       "intro": "Les membres connectés peuvent réunir l’annonce, le lien vers la salle et les partitions dans un dossier.",
       "reference": {
         "title": "Créer un programme",
-        "step1": "Si vous pouvez importer des fichiers, ouvrez “Fichiers → Ressources”.",
+        "step1": "Ouvrez Fichiers → Ressources.",
         "step2": "Ajouter une ressource → Nouvelle setlist",
         "step3": "Saisissez le nom du concert.",
         "step4": "Sélectionnez “Enregistrer”.",
-        "step5": "Ajouter des partitions",
-        "step6": "Ajoutez les partitions dans l’ordre du concert. Pour un rappel, rouvrez la sélection et cochez une partition déjà ajoutée.",
-        "step7": "Avec le droit de modification, choisissez Réordonner. Faites glisser une poignée ou touchez deux poignées, puis validez."
+        "step5": "Touchez + en bas à droite.",
+        "step6": "Cochez les partitions dans l’ordre et touchez Ajouter. Vous pouvez ajouter plusieurs fois la même partition.",
+        "step7": "Choisissez ⋯ → Modifier l’ordre. Faites glisser une poignée ou touchez deux poignées, puis validez."
       },
       "merge": {
         "title": "Exporter le programme",

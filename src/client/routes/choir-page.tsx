@@ -144,6 +144,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     });
     return () => cancelAnimationFrame(frame);
   }, [playbackSelection, exportSelection]);
+  const [materialActions, setMaterialActions] = useState<HTMLSpanElement | null>(null);
   const [materialDirectory, setMaterialDirectory] = useState<MaterialDirectory>();
   const inSetlist = materialDirectory?.ancestors.at(-1)?.isSetlist;
   const { search: materialSearch, setSearch: setMaterialSearch, remember: rememberMaterials } =
@@ -331,6 +332,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
     showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
     section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? fromTop<string>(setMaterialSearch) : updateSearch}
+    actions={materials && !folderId && <span className="material-root-actions" ref={setMaterialActions} />}
     sortControl={materials
       ? !inSetlist && <MaterialsSortControl view={materialSort} disabled={loading || !member || editingMaterialOrder}
           onSort={fromTop(updateMaterialsSort)} onDirection={fromTop(updateMaterialsDirection)} />
@@ -438,7 +440,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   if (materials && userId) {
     return <><DrivePage choirId={choirId} insideFiles connectionHelp={connectionHelp} header={editingMaterialOrder && inSetlist ? false : header}>
       <FeedbackMessage feedback={feedback} />
-      <MaterialsView key={materialViewKey} sessionId={presentationSessionId}
+      <MaterialsView key={materialViewKey} rootActions={materialActions} sessionId={presentationSessionId}
         choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
         sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
         onManualOrderSaved={() => updateMaterialsSort("manual")}

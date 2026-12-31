@@ -1,8 +1,9 @@
 import {
-  ArrowDown, ArrowUp, ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, ListMusic, Plus, MoreHorizontal, Pencil, Trash2, Upload,
+  ArrowDown, ArrowUp, ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, ListMusic, ListChecks, MoreHorizontal, Pencil, Trash2, Upload,
 } from "lucide-react";
 import { lazy, Suspense, type ReactNode, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
+import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { isMaterialPdf, materialEntrySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
@@ -45,8 +46,9 @@ const kindOptions = [
 type Task = { action: "removeScores"; ids: string[] } | { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
-export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
+export function MaterialsView({ rootActions, choirId, folderId, userId, sessionId, directories, search, sort, reordering,
   onReorderingChange, onManualOrderSaved, writable, capabilities, canArrangeSetlists, scores, scoreActions, onFolderOpen, onDirectoryChange }: {
+  rootActions?: HTMLElement | null;
   choirId: string; folderId?: string; userId: string; sessionId: string | null; directories: Map<string | undefined, MaterialDirectory>; search: string;
   sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
   scoreActions(score: ScoreSummary, content: ReactNode, rowId: string): { controls: ReactNode; rows: ReactNode; link: ReactNode };
@@ -380,6 +382,8 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   const shownItems = order.items ?? (setlist || (reordering && canReorder)
     ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById)));
   const removable = shownItems.filter(item => item.kind === "score");
+  const canSelect = directory && canDelete && removable.length > 0;
+  const selectScores = () => show({ action: "removeScores", ids: [] });
   const selecting = task?.action === "removeScores" ? task.ids : null;
   const removeLabel = t(setlist ? "materials.removeMusic" : "materials.removeReferences");
   const backgroundFailure = displayed && (loadIssue === 0 || (loadIssue !== null && loadIssue >= 500));
@@ -410,34 +414,32 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         </nav>
         {currentFolder && directory && (reordering
           ? <Button ref={folderControl} className="material-folder-done" isDisabled={busy} onPress={() => changeReordering(false)}>{reader("done")}</Button>
-          : (canReorder || pdfs.length > 0) && <MenuTrigger>
-            <Button ref={setlist ? undefined : folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
+          : (canSelect || canReorder || pdfs.length > 0) && <MenuTrigger>
+            <Button ref={folderControl} className="file-menu-button material-folder-menu-trigger" aria-label={t("materials.folderActions")} isDisabled={busy}>
               <MoreHorizontal size={20} aria-hidden="true" />
             </Button>
             <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
               <Menu aria-label={t("materials.folderActions")} onAction={action => {
-                if (action === "order") changeReordering(true);
+                if (action === "select") selectScores();
+                if (action === "order") {
+                  if (setlist) order.start(items);
+                  else changeReordering(true);
+                }
                 if (action === "offline") show({ action: "offline" });
                 if (action === "export") show({ action: "export" });
               }}>
+                {canSelect && <MenuItem id="select"><ListChecks size={17} aria-hidden="true" />{t(setlist ? "materials.select" : "materials.selectScore")}</MenuItem>}
+                {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
                 {setlist && writable && items.length > 0 && <MenuItem id="offline"><Download size={17} aria-hidden="true" />{t("materials.saveAll")}</MenuItem>}
-                {!setlist && canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
                 {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}
               </Menu>
             </Popover>
           </MenuTrigger>)}
       </div>}
-      {!reordering && (setlist || (directory && canDelete && removable.length > 0)) && <div className="setlist-tools">
-        {setlist && <>
-        <small>{t("materials.setlistCount", { count: items.length })}</small>
-        {directory && canAdd && <Button className="material-folder-done" isDisabled={busy} onPress={() => show({ action: "add", kind: "score" })}>
-          <Plus size={17} aria-hidden="true" />{t("materials.addMusic")}</Button>}
-        {directory && canReorder && <Button className="material-folder-done" ref={folderControl} isDisabled={busy}
-          onPress={() => order.start(items)}>{t("materials.arrange")}</Button>}
-        </>}
-        {directory && canDelete && removable.length > 0 && <Button className="material-folder-done" isDisabled={busy}
-          onPress={() => show({ action: "removeScores", ids: [] })}>{t("materials.selectRemove")}</Button>}
-      </div>}
+      {!folderId && rootActions && canSelect && createPortal(
+        <Button className="file-menu-button" aria-label={t("materials.selectScore")} isDisabled={busy} onPress={selectScores}>
+          <ListChecks size={20} aria-hidden="true" />
+        </Button>, rootActions)}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
@@ -502,7 +504,9 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         })}
       </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : setlist ? "materials.emptySetlist" : "materials.empty")}</p>)}
     </main>
-    {!setlist && (upload || arrange) && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show(upload ? { action: "choose" } : { action: "add", kind: "folder", isSetlist: true })} />}
+    {!reordering && (upload || arrange) && available && directory && <FloatingAddButton className="upload-fab"
+      label={t(setlist ? "materials.addMusic" : "materials.new")} disabled={busy}
+      onPress={() => show(setlist ? { action: "add", kind: "score" } : upload ? { action: "choose" } : { action: "add", kind: "folder", isSetlist: true })} />}
     {selecting && <LibraryTaskDialog size="tall" title={removeLabel} busy={busy} onClose={() => show(null)}>
       <div className="material-form material-score-picker">
         <p>{t("materials.referenceHint")}</p>

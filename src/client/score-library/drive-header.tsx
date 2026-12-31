@@ -12,12 +12,12 @@ function preventReselect(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 export function DriveHeader({ choirId, choirName, search, onSearch, loading = false,
-  sortControl, showMaterials = false, section = "scores",
+  sortControl, actions, showMaterials = false, section = "scores",
 }: {
   choirId: string; choirName: string; search: string;
   onSearch: (value: string) => void;
   loading?: boolean; showMaterials?: boolean; section?: "scores" | "materials";
-  sortControl?: ReactNode;
+  sortControl?: ReactNode; actions?: ReactNode;
 }) {
   const t = useMessages("library");
   const { pathname, state } = useLocation();
@@ -42,6 +42,7 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
           <Input type="search" placeholder={searchLabel} />
         </TextField>
       </Form>
+      {actions}
     </div>
   </header>;
 }

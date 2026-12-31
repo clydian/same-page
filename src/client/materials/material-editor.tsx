@@ -184,7 +184,6 @@ export function MaterialScorePicker({ setlist, scores, items, folderId, busy, wr
         })}
         {!matches.length && <p role="status">{scores.length ? t("scoreSearchNoMatch", { search }) : t("materials.noScores")}</p>}
       </div>
-      {setlist && pending.length > 0 && <small>{t("materials.appendHint")}</small>}
       {overLimit ? <p role="alert">{t("materials.scoreLimit", { count: remaining })}</p>
         : error && pending.length > 0 && <p role="alert">{error}</p>}
       <div className="material-actions">
