@@ -45,15 +45,32 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   });
   assert.equal(invalid.status(), 409);
   const viewer = await login(member);
+  const memberPage = await viewer.newPage();
+  await memberPage.goto(page.url());
+  await expect(memberPage.getByRole("button", { name: "文件夹操作" })).toBeVisible();
+  await expect(memberPage.getByRole("button", { name: "添加乐谱" })).toHaveCount(0);
+  await memberPage.getByRole("button", { name: "文件夹操作" }).click();
+  await expect(memberPage.getByRole("menuitem", { name: "合并导出 PDF" })).toBeVisible();
+  await expect(memberPage.getByRole("menuitem", { name: /选择|调整顺序/ })).toHaveCount(0);
+  await memberPage.close();
   const denied = await viewer.request.put(api + "/order", {
     headers: { "x-same-page-owner-user-id": member.id },
     data: { parentId, previous: baseline, order: [...baseline].reverse() },
   });
   assert.equal(denied.status(), 403);
 
+  assert.equal((await viewer.request.post(api + "/remove-scores", {
+    headers: { "x-same-page-owner-user-id": member.id }, data: { parentId, ids: baseline },
+  })).status(), 403);
+  assert.equal((await context.request.post(api + "/remove-scores", {
+    headers, data: { parentId, ids: [baseline[0], crypto.randomUUID()] },
+  })).status(), 409);
+  assert.deepEqual((await listing()).map(item => item.id), baseline);
+
   let writes = 0;
   page.on("request", request => { if (request.url() === api + "/order") writes++; });
-  await button("调整曲序").click();
+  await button("文件夹操作").click();
+  await menu("调整顺序").click();
   const grips = page.locator(".material-grip");
   await grips.first().dragTo(grips.last());
   await expect(names).toHaveText([b, a]);
@@ -64,11 +81,44 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
     await route.abort();
   }, { times: 1 });
   await button("完成").click();
-  await expect(button("调整曲序")).toBeVisible();
+  await expect(button("文件夹操作")).toBeVisible();
   assert.equal(writes, 1);
   assert.deepEqual((await listing()).map(item => item.id), [...baseline].reverse());
-  await button(b + " 的操作").click();
-  await menu("再添加一次").click();
+  await expect(button(b + " 的操作")).toHaveCount(0);
+  await button("添加乐谱").click();
+  const existing = page.getByRole("checkbox", { name: b + " · 已添加" });
+  await expect(existing).not.toBeChecked();
+  await existing.check();
+  await page.route(api + "/scores", async route => {
+    const first = await route.fetch();
+    assert.deepEqual(await (await route.fetch()).json(), await first.json());
+    await route.abort();
+  }, { times: 1 });
+  await button("添加 1 份").click();
+  await expect(names).toHaveText([b, a, b]);
+  const removeScores = async indexes => {
+    await button("文件夹操作").click();
+    await menu("选择").click();
+    for (const index of indexes) await page.getByRole("dialog").getByRole("checkbox").nth(index).check();
+    await button(`移除 ${indexes.length} 项`).click();
+  };
+  await removeScores([0]);
+  await expect(names).toHaveText([a, b]);
+  assert.notEqual((await listing())[1].id, baseline[1]);
+  await page.route(api + "/remove-scores", async route => {
+    assert.equal((await route.fetch()).status(), 200);
+    await route.abort();
+  }, { times: 1 });
+  await removeScores([0, 1]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(names).toHaveCount(0);
+  await button("添加乐谱").click();
+  for (const name of [b, a]) await page.getByRole("checkbox", { name }).check();
+  await button("添加 2 份").click();
+  await expect(names).toHaveText([b, a]);
+  await button("添加乐谱").click();
+  await existing.check();
+  await button("添加 1 份").click();
   await expect(names).toHaveText([b, a, b]);
   await button("文件夹操作").click();
   await menu("保存全部乐谱供离线使用").click();
@@ -77,7 +127,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await context.setOffline(true);
   await page.reload();
   await expect(names).toHaveText([b, a, b]);
-  await expect(button("调整曲序")).toHaveCount(0);
+  await expect(button("添加乐谱")).toHaveCount(0);
   await names.first().click();
   await expect(page.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
 

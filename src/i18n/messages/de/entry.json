@@ -529,13 +529,13 @@
       "intro": "Angemeldete Mitglieder können Konzertinfos, den Link zum Saal und Partituren in einem Ordner sammeln.",
       "reference": {
         "title": "Konzertprogramm erstellen",
-        "step1": "Öffne mit Uploadrecht “Dateien → Materialien”.",
+        "step1": "Öffne Dateien → Materialien.",
         "step2": "Material hinzufügen → Neue Setlist",
         "step3": "Gib den Konzertnamen ein.",
         "step4": "Wähle “Speichern”.",
-        "step5": "Noten hinzufügen",
-        "step6": "Noten in Konzertreihenfolge auswählen und hinzufügen. Für eine Zugabe „Erneut hinzufügen“ wählen.",
-        "step7": "Mit Bearbeitungsrecht „Umordnen“ wählen. Einen Griff ziehen oder zwei Griffe antippen und bestätigen."
+        "step5": "Unten rechts auf + tippen.",
+        "step6": "Noten der Reihe nach auswählen und hinzufügen. Dieselben Noten können mehrfach hinzugefügt werden.",
+        "step7": "⋯ → Reihenfolge ändern wählen. Einen Griff ziehen oder zwei Griffe antippen und bestätigen."
       },
       "merge": {
         "title": "Programm als PDF exportieren",

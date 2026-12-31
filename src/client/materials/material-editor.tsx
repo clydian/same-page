@@ -8,7 +8,7 @@ import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 
 export type MaterialKind = MaterialEntry["kind"];
 
-export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; entryId?: string; scoreIds?: string[]; onSaved?(): void };
+export type MaterialWrite = { suffix: string; method: string; body?: BodyInit; entryId?: string; references?: { id: string; scoreId: string }[]; removedIds?: string[]; onSaved?(): void };
 
 type Props = {
   kind: MaterialKind;
@@ -116,16 +116,22 @@ export function MaterialScorePicker({ setlist, scores, items, folderId, busy, wr
   const list = useRef<HTMLDivElement>(null);
   // Keep the same request ID across retries, even if the response was lost.
   const [selected, setSelected] = useState(new Map<string, string>());
-  const existing = new Set(items.filter(item => item.kind === "score").map(item => item.scoreId));
+  const existing = new Map<string, number>();
+  const saved = new Map<string, string>();
+  for (const item of items) if (item.kind === "score" && item.scoreId) {
+    existing.set(item.scoreId, (existing.get(item.scoreId) ?? 0) + 1);
+    saved.set(item.id, item.scoreId);
+  }
+  const confirmed = (scoreId: string, id: string) => setlist ? saved.get(id) === scoreId : existing.has(scoreId);
   const available = new Map(scores.map(score => [score.id, score]));
-  const pending = [...selected].filter(([id]) => available.has(id) && !existing.has(id));
+  const pending = [...selected].filter(([id, ref]) => available.has(id) && !confirmed(id, ref));
   const query = scoreFileNameKey(search.trim());
   const reviewing = review && pending.length > 0;
   const matches = reviewing ? pending.map(([id]) => available.get(id)!) : scores.filter(score => scoreFileNameKey(score.fileName).includes(query))
     .sort((a, b) => a.fileName.localeCompare(b.fileName));
 
   // A refresh after a lost response can confirm the entire selection.
-  const recovered = !!error && selected.size > 0 && [...selected.keys()].every(id => existing.has(id));
+  const recovered = !!error && selected.size > 0 && [...selected].every(([id, ref]) => confirmed(id, ref));
   useEffect(() => {
     if (recovered && !busy) onClose();
   }, [recovered, busy, onClose]);
@@ -136,8 +142,8 @@ export function MaterialScorePicker({ setlist, scores, items, folderId, busy, wr
     if (!writable || busy || !pending.length || overLimit) return;
     const references = pending.map(([scoreId, id]) => ({ scoreId, id }));
     void onSave({
-      suffix: "/scores", method: "POST", scoreIds: references.map(row => row.scoreId),
-      body: JSON.stringify({ parentId: folderId ?? null, references }),
+      suffix: "/scores", method: "POST", references,
+      body: JSON.stringify({ parentId: folderId ?? null, references, append: setlist || undefined }),
     });
   }
 
@@ -153,9 +159,12 @@ export function MaterialScorePicker({ setlist, scores, items, folderId, busy, wr
         value={search} onChange={event => setSearch(event.target.value)} disabled={busy} />}
       <div key={reviewing ? "review" : "all"} ref={list} className="material-score-list" role="group" aria-label={t("materials.selectScore")}>
         {matches.map((score, index) => {
-          const added = existing.has(score.id);
+          const count = existing.get(score.id) ?? 0;
+          const added = count > 0 && !setlist;
+          const ref = selected.get(score.id);
+          const chosen = !!ref && !confirmed(score.id, ref);
           return <label key={score.id}>
-            <input type="checkbox" disabled={busy || added || !writable} checked={added || selected.has(score.id)}
+            <input type="checkbox" disabled={busy || added || !writable} checked={added || chosen}
               onChange={event => {
                 const next = new Map(selected);
                 if (event.target.checked) next.set(score.id, crypto.randomUUID());
@@ -168,14 +177,13 @@ export function MaterialScorePicker({ setlist, scores, items, folderId, busy, wr
                 }
                 setSelected(next);
               }} />
-            <span>{scoreDisplayName(score.fileName)}</span>
-            {(reviewing || setlist && !added && selected.has(score.id)) && <small aria-hidden="true">{reviewing ? index + 1 : pending.findIndex(([id]) => id === score.id) + 1}</small>}
+            <span>{scoreDisplayName(score.fileName)}{setlist && count > 0 && <small> · {t("materials.inFolder")}{count > 1 && ` ×${count}`}</small>}</span>
+            {(reviewing || setlist && chosen) && <small aria-hidden="true">{reviewing ? index + 1 : pending.findIndex(([id]) => id === score.id) + 1}</small>}
             {added && <small>{t("materials.inFolder")}</small>}
           </label>;
         })}
         {!matches.length && <p role="status">{scores.length ? t("scoreSearchNoMatch", { search }) : t("materials.noScores")}</p>}
       </div>
-      {setlist && pending.length > 0 && <small>{t("materials.appendHint")}</small>}
       {overLimit ? <p role="alert">{t("materials.scoreLimit", { count: remaining })}</p>
         : error && pending.length > 0 && <p role="alert">{error}</p>}
       <div className="material-actions">

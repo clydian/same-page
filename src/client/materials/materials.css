@@ -342,14 +342,8 @@
 }
 
 .material-create-option small { display: block; color: var(--muted); font-weight: 400; }
-.setlist-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  padding-inline-start: .5rem;
-}
-.setlist-tools small { color: var(--muted); margin-inline-end: auto; }
-.setlist-tools button { display: inline-flex; align-items: center; gap: .25rem; }
+.material-root-actions:empty { display: none; }
+.material-root-actions .file-menu-button { position: static; width: 44px; height: 44px; }
 .setlist-score-names { overflow-wrap: anywhere; }
 .setlist-number { flex: none; min-width: 1.75rem; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
 .material-order-header small { flex-basis: 100%; color: var(--muted); }
