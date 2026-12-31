@@ -173,7 +173,13 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await bar.getByRole('button',{name:'暂停',exact:true}).click();
  await selectPracticeView(page,'原始 PDF');
+ // This fixture lacks print widths. Its completed PDF check belongs to the
+ // same follow session as a matched highlight and must survive cancellation.
+ await page.getByRole('button',{name:'原谱跟随',exact:true}).click();
+ const checkedPdf=page.getByRole('button',{name:'无法匹配原谱',exact:true});
+ await expect(checkedPdf).toBeVisible();
  await start();await page.mouse.move(target,y,{steps:6});await expect(page.locator('.practice-notation')).toHaveAttribute('data-visible','true');await page.keyboard.press('Escape');await page.mouse.up();await expect(page.locator('.practice-notation')).toHaveAttribute('aria-hidden','true');
+ await expect(checkedPdf).toBeVisible();
  await start();await page.mouse.move(target-40,y,{steps:6});await page.mouse.up();await expect(page.locator('.practice-notation')).toHaveAttribute('data-visible','true');
  // Natural playback leaves the page still until the next full system needs room.
  await page.setViewportSize({width:390,height:600});

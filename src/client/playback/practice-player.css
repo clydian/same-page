@@ -484,4 +484,10 @@
 }
 .reader-shell .pdf-follow[aria-pressed=true] { background: var(--ui-accent-fill, #365747); color: var(--ui-on-accent, #fff); }
 .pdf-follow:focus-visible { outline: 2px solid var(--ui-accent, #769787); outline-offset: 2px; }
-.pdf-playing-box { position: absolute; inset: auto; pointer-events: none; background: #18b8992b; box-shadow: inset 0 0 0 2px #00856edb; border-radius: 4px; }
+.pdf-playing-box { position: absolute; inset: auto; pointer-events: none; }
+.pdf-playing-box::before {
+  content: "";
+  position: absolute;
+  inset: -20% -12%;
+  background: radial-gradient(ellipse closest-side, #18b89942 35%, #18b89926 68%, transparent);
+}
