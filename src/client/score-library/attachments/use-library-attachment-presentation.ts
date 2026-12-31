@@ -1,17 +1,17 @@
 import type { ScoreSummary } from '../../../shared/scores';
 import type { ScoreAttachment } from '../../../shared/attachments';
 import { visibleAttachmentCount } from '../../../shared/scores';
-import { hasPlayback } from '../../playback/score-playback';
 import { useLibraryAttachments } from './use-library-attachments';
 
 // Legacy summaries need their saved directory even while collapsed. Resolving
 // presentation never rewrites a summary, cache revision, or access decision.
 export function useLibraryAttachmentPresentation(choirId: string, scores: ScoreSummary[], expanded: Set<string>, active: boolean, generation: string, owner?: string) {
   const requested = scores.filter(score => expanded.has(score.id) || score.hasGeneratedXml === undefined);
-  const metadata = useLibraryAttachments(choirId, requested, active, generation, owner);
+  const metadata = useLibraryAttachments(choirId, requested, active, generation, owner, { restore: scores });
   return {
     retry: metadata.retry,
-    canPlay: (score: ScoreSummary) => hasPlayback(score, metadata.statusFor(score.id) === 'ready' ? metadata.itemsFor(score.id) : undefined),
+    metadata,
+    refreshingFor: (id: string) => active && requested.some(score => score.id === id && score.attachmentCount),
     confirm: metadata.confirm,
     forScore(score: ScoreSummary) {
       const status = metadata.statusFor(score.id);

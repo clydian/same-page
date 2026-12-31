@@ -1,7 +1,7 @@
 import { useMessages } from '../../i18n';
 import { useEffect, useRef } from 'react';
 import { ReaderToolButton } from '../reader/reader-tool-button';
-import { hasPlayback } from './score-playback';
+import { usePlaybackEntries } from './use-playback-entries';
 import { ScorePlaybackIcon } from './score-playback-icon';
 import { useLibraryAttachments } from '../score-library/attachments/use-library-attachments';
 import { AttachmentModule } from '../score-library/attachments/attachment-module';
@@ -28,9 +28,9 @@ export function ReaderPracticeLauncher({ open, onOpenChange, ...picker }: Omit<S
   const { score, choirId, ownerKey, sessionId } = picker.source;
   const available = picker.availability !== 'unavailable' && score.choirId === choirId;
   // A restored PDF may lack counters. Only consult this account's saved directory.
-  const saved = useLibraryAttachments(choirId, available && score.musicXmlCount === undefined ? [score] : [],
+  const saved = useLibraryAttachments(choirId, available && score.attachmentCount !== 0 ? [score] : [],
     false, String(sessionId), ownerKey.replace(/^experience:/, ''), { includeEmpty: true });
-  const playable = hasPlayback(score, saved.statusFor(score.id) === 'ready' ? saved.items : undefined);
+  const entry = usePlaybackEntries([score], saved, available ? ownerKey : undefined, sessionId, picker.source.experience)(score);
   const trigger = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
   useEffect(() => {
@@ -47,12 +47,12 @@ export function ReaderPracticeLauncher({ open, onOpenChange, ...picker }: Omit<S
   };
   return <>
     <div className="reader-playback-entries">
-      <ReaderToolButton placement="left" ref={trigger} className="reader-playback-entry" aria-label={playable ? library('playScore') : t('playScoreEmpty')}
+      <ReaderToolButton placement="left" ref={trigger} className="reader-playback-entry" aria-label={entry.label} hint={entry.hint} aria-description={entry.hint}
         isDisabled={!available} aria-expanded={open} onPress={() => onOpenChange(!open)}>
-        <ScorePlaybackIcon playable={playable} />
+        <ScorePlaybackIcon {...entry} />
       </ReaderToolButton>
     </div>
-    <AttachmentModule load={loadPicker} props={{ ...picker, open, onClose }}
+    <AttachmentModule load={loadPicker} props={{ ...picker, directory: entry.directory, open, onClose }}
       fallback={open && <span role="status">{t('readingPracticeScores')}</span>}
       failure={open && <LibraryTaskDialog title={library('playScore')} size="compact" onClose={onClose}>
         <p role="alert">{t('listUnavailable')}</p>

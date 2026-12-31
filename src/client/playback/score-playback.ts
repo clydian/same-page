@@ -12,6 +12,8 @@ export function playbackVersions(score: ScoreSummary, directory: readonly ScoreA
 
 // A matching directory supersedes the summary. Neither guarantees offline readiness.
 export function hasPlayback(score: ScoreSummary, directory?: readonly ScoreAttachment[]) {
-  return directory ? playbackVersions(score, directory).length > 0
-    : (score.musicXmlCount ?? 0) > 0 || score.hasGeneratedXml === true;
+  if (directory) return playbackVersions(score, directory).length > 0;
+  if (score.hasGeneratedXml || (score.musicXmlCount ?? 0) > 0) return true;
+  if (score.musicXmlCount === 0 || score.attachmentCount === 0) return false;
+  return undefined;
 }
