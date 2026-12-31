@@ -10,10 +10,18 @@ it("keeps the draft on its original revision until the editor is explicitly reop
     rsvp: true, attendance: false, resources: [], invite: null, people: [], cancelled: 0, completed: 0,
   };
   const save = vi.fn().mockResolvedValue(false), close = vi.fn();
-  const form = (current: DriveEvent) => <Editor event={current} disabled={false} save={save} close={close}
-    data={{ events: [current], members: [], resources: [], actor: "owner", take: true, edit: true }} />;
+  const later = { ...event, id: "later", starts: event.starts + 604800000, ends: event.ends + 604800000 };
+  const form = (current: DriveEvent, next = later) => <Editor event={current} disabled={false} save={save} close={close}
+    data={{ events: [current, next], members: [], resources: [], actor: "owner", take: true, edit: true }} />;
   const view = render(form(event));
   fireEvent.change(screen.getByLabelText("说明"), { target: { value: "Draft" } });
+  const future = screen.getByLabelText("本次及以后");
+  fireEvent.click(future);
+  view.rerender(form(event, { ...later, revision: 1, place: "B" }));
+  expect(screen.getByRole("button", { name: "保存" })).toBeDisabled();
+  expect(screen.getByLabelText("说明")).toHaveValue("Draft");
+  fireEvent.click(future);
+  expect(screen.getByRole("button", { name: "保存" })).toBeEnabled();
   const updated = { ...event, revision: 1, place: "B" };
   view.rerender(form(updated));
   expect(screen.getByLabelText("说明")).toHaveValue("Draft");

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { fromAbsolute, parseDateTime } from "@internationalized/date";
 import { presets, type DriveEvent, type Schedule, type Details, type Occurrence } from "../../shared/events";
 import { categoryLabel, useLabels } from "./labels";
+import { laterRevisions } from "./series";
 import { day } from "./report";
 function clock(ms: number, zone: string) {
   return fromAbsolute(ms, zone).toString().slice(11, 16);
@@ -16,14 +17,18 @@ export function Editor({
   event?: DriveEvent;
   data: Schedule;
   disabled: boolean;
-  save: (body: unknown) => Promise<boolean>;
+  save: (body: { action: string; [key: string]: unknown }) => Promise<boolean>;
   close: (id?: string) => void;
 }) {
   const t = useLabels();
   // Background reads must never advance an open form's optimistic lock.
   const [event] = useState(latest);
   const zone = event?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const stale = latest?.id !== event?.id || latest?.revision !== event?.revision;
+  const current = event ? laterRevisions(event, data.events) : [];
+  const [following] = useState(current);
+  const [future, setFuture] = useState(false);
+  const stale = latest?.id !== event?.id || latest?.revision !== event?.revision ||
+    (future && JSON.stringify(current) !== JSON.stringify(following));
   const [series] = useState(() => crypto.randomUUID());
   const [weekly, repeat] = useState(false),
     [all, setAll] = useState(!event?.invite),
@@ -88,7 +93,7 @@ export function Editor({
     if (
       await save(
         event
-          ? { action: "edit", id: event.id, revision: event.revision, details, slot: slots[0], future: form.has("future") }
+          ? { action: "edit", id: event.id, revision: event.revision, details, slot: slots[0], future, following: future ? following : undefined }
           : { action: "create", series, details, slots },
       )
     )
@@ -210,9 +215,9 @@ export function Editor({
           </div>
         </details>
       )}
-      {event && data.events.some((e) => e.series === event.series && e.starts > event.starts) && (
+      {following.length > 0 && (
         <label>
-          <input type="checkbox" name="future" />
+          <input type="checkbox" name="future" checked={future} onChange={(e) => setFuture(e.target.checked)} />
           {t.later}
         </label>
       )}

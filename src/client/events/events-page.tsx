@@ -4,6 +4,7 @@ import { marks, replies, type DriveEvent } from "../../shared/events";
 import { useSchedule } from "./use-schedule";
 import { Editor } from "./editor";
 import { Statistics } from "./statistics";
+import { laterRevisions } from "./series";
 import { categoryKey } from "./report";
 import { categoryLabel, useLabels } from "./labels";
 import { readerHref } from "../reader/reader-entry";
@@ -41,7 +42,7 @@ export default function Events({
   const { data, queue, issue, refresh, busy, mark, save, forget, conflicts } = useSchedule(userId, choirId, writable);
   const [category, filter] = useState(""),
     [search, find] = useState(""),
-    [future, setFuture] = useState(false);
+    [cancelBatch, setCancelBatch] = useState<{ id: string; revision: number; following: ReturnType<typeof laterRevisions> }>();
   const [editing, edit] = useState<string>(),
     [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -52,7 +53,7 @@ export default function Events({
   if (previous !== eventId) {
     setPrevious(eventId);
     find("");
-    setFuture(false);
+    setCancelBatch(undefined);
     edit(undefined);
   }
   useEffect(() => {
@@ -188,6 +189,7 @@ export default function Events({
   const mine = e.people.find((p) => p.member === actor);
   const started = e.starts <= now;
   const change = { id: e.id, revision: e.revision };
+  const following = laterRevisions(e, events, now);
   const pending = queue.filter((q) => q.id === e.id);
   const people = e.people.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
   return (
@@ -341,14 +343,16 @@ export default function Events({
           <button
             disabled={disabled || !!pending.length}
             onClick={() => {
-              if (window.confirm(t.confirm)) void save({ ...change, action: "cancel", future });
+              if (!window.confirm(t.confirm)) return;
+              void save({ ...(cancelBatch ?? change), action: "cancel", future: !!cancelBatch });
+              setCancelBatch(undefined);
             }}
           >
             {t.cancel}
           </button>
-          {events.some((other) => other.series === e.series && other.starts > e.starts && !other.cancelled) && (
+          {(cancelBatch || following.length > 0) && (
             <label>
-              <input type="checkbox" checked={future} onChange={(a) => setFuture(a.target.checked)} />
+              <input type="checkbox" checked={!!cancelBatch} onChange={(a) => setCancelBatch(a.target.checked ? { ...change, following } : undefined)} />
               {t.later}
             </label>
           )}

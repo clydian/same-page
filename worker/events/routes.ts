@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { marks, presets, replies, type Participant, type Schedule, type Resource, type Person } from "../../src/shared/events";
+import { marks, presets, replies, type Details, type Participant, type Schedule, type Resource, type Person } from "../../src/shared/events";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
 import { limitDriveMutation } from "../security/drive-rate-limit";
@@ -10,6 +10,7 @@ const root = "/choirs/:choirId/events";
 const id = z.string().min(1).max(255);
 const revision = z.int().nonnegative();
 const change = z.object({ id, revision });
+const batch = change.extend({ future: z.boolean(), following: z.array(change).max(52).optional() });
 const slot = z
   .object({ starts: z.int(), ends: z.int() })
   .refine((v) => v.starts > 0 && v.ends > v.starts && v.ends < 8640000000000000);
@@ -37,8 +38,8 @@ const details = z.object({
 });
 const request = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), series: z.uuid(), details, slots: z.array(slot).min(1).max(53) }),
-  change.extend({ action: z.literal("edit"), details, slot, future: z.boolean() }),
-  change.extend({ action: z.literal("cancel"), future: z.boolean() }),
+  batch.extend({ action: z.literal("edit"), details, slot }),
+  batch.extend({ action: z.literal("cancel") }),
   change.extend({ action: z.literal("reply"), reply: z.enum(replies).nullable() }),
   change.extend({
     action: z.literal("mark"),
@@ -107,6 +108,38 @@ eventRoutes.get(root, async (c) => {
   return c.json(result);
 });
 
+// The caller's base CTE checks the anchor revision. Verify the exact remaining
+// set in the same statement so a changed, moved or cancelled exception aborts it all.
+const checkedSeries = (snapshot: "?5" | "?9") => `,
+ later AS MATERIALIZED (
+   SELECT d.id,d.revision FROM drive_events d JOIN base b USING(choir_id,series)
+   WHERE ${snapshot} IS NOT NULL AND d.starts>b.starts AND d.starts>?6 AND NOT d.cancelled
+ ), targets AS MATERIALIZED (
+   SELECT id FROM (SELECT id FROM base UNION ALL SELECT id FROM later)
+   WHERE ${snapshot} IS NULL OR (
+     (SELECT count(*) FROM later)=json_array_length(${snapshot})
+     AND NOT EXISTS (SELECT id,revision FROM later EXCEPT
+       SELECT value->>'$.id',value->>'$.revision' FROM json_each(${snapshot})))
+ )`;
+
+// Only propagate changed fields. A later occurrence may have a different room,
+// invitation list, or other exception even after the administrator refreshes.
+function changes(original: Details, next: Details) {
+  const patch: Record<string, unknown> = {};
+  for (const key of ["title", "place", "note", "rsvp", "attendance"] as const) {
+    if (original[key] !== next[key]) patch[key] = next[key];
+  }
+  // Checkbox order follows the current directory, not the saved selection.
+  for (const key of ["invite", "resources"] as const) {
+    if (JSON.stringify(original[key]?.slice().sort()) !== JSON.stringify(next[key]?.slice().sort())) patch[key] = next[key];
+  }
+  if (original.category !== next.category || original.preset !== next.preset) {
+    patch.category = next.category;
+    patch.preset = next.preset ?? null;
+  }
+  return JSON.stringify(patch);
+}
+
 eventRoutes.post(root, async (c) => {
   const p = await resolveContextPrincipal(c);
   if (p?.kind !== "user" || p.userId !== c.req.header("X-Same-Page-Owner-User-Id")) return c.json({ error: "login" }, 401);
@@ -128,6 +161,7 @@ eventRoutes.post(root, async (c) => {
  AND NOT EXISTS (SELECT 1 FROM json_each(?3,'$.resources') i WHERE NOT EXISTS
  (SELECT 1 FROM drive_materials d WHERE d.choir_id=?1 AND d.id=i.value AND d.ready=1))`;
   const eligible = `FROM drive_events e JOIN actor a USING(choir_id) WHERE e.id=?3 AND e.revision=?4 AND NOT e.cancelled`;
+  if ("future" in x && x.future && !x.following) return c.json({ error: "event_conflict" }, 409);
   let result;
   switch (x.action) {
     case "create": {
@@ -143,39 +177,40 @@ eventRoutes.post(root, async (c) => {
       break;
     }
     case "edit": {
-      // Shift future instances together. Never rewrite historical dates or eligibility.
+      const original = await db.prepare(auth + `
+ SELECT e.starts,e.details FROM drive_events e JOIN actor a USING(choir_id)
+ WHERE a.edit AND e.id=?3 AND e.revision=?4`).bind(drive, p.userId, x.id, x.revision)
+        .first<{ starts: number; details: string }>();
+      if (!original) return c.json({ error: "event_conflict" }, 409);
+      // JSON Merge Patch removes nulls. Restore explicit invite:null for the all-member roster.
       result = await run(
         `, base AS MATERIALIZED (SELECT e.* FROM drive_events e JOIN actor a USING(choir_id)
  WHERE a.edit AND e.id=?4 AND e.revision=?5 AND NOT e.cancelled AND e.starts>?6 AND ${refs})
- UPDATE drive_events AS d SET details=json_set(?3,
-   '$.zone', d.details->>'$.zone',
+ ${checkedSeries("?9")}
+ UPDATE drive_events AS d SET details=json_set(json_patch(d.details,?3),
+   '$.invite', json(coalesce(?3->'$.invite', d.details->'$.invite')),
    '$.ends', CASE WHEN ?7=0 AND ?8=(SELECT (details->>'$.ends')-starts FROM base)
      THEN d.details->>'$.ends' ELSE starts+?7+?8 END),
  starts=starts+?7,revision=revision+1
- WHERE EXISTS(SELECT 1 FROM base b WHERE d.id=b.id OR (?9 AND d.series=b.series AND d.starts>b.starts AND NOT d.cancelled))
- AND starts+?7>?6 AND d.choir_id=?1`,
-        JSON.stringify(x.details),
+ WHERE id IN (SELECT id FROM targets) AND starts+?7>?6`,
+        changes(JSON.parse(original.details), x.details),
         x.id,
         x.revision,
         now,
-        x.slot.starts -
-          ((await db
-            .prepare("SELECT starts FROM drive_events WHERE id=? AND choir_id=?")
-            .bind(x.id, drive)
-            .first<number>("starts")) ?? 0),
+        x.slot.starts - original.starts,
         x.slot.ends - x.slot.starts,
-        Number(x.future),
+        x.future ? JSON.stringify(x.following) : null,
       );
       break;
     }
     case "cancel":
       result = await run(
         `, base AS MATERIALIZED (SELECT e.* ${eligible} AND a.edit)
- UPDATE drive_events AS d SET cancelled=1,revision=revision+1 WHERE EXISTS
- (SELECT 1 FROM base b WHERE d.id=b.id OR (?5 AND d.choir_id=?1 AND d.series=b.series AND d.starts>b.starts AND d.starts>?6 AND NOT d.cancelled))`,
+ ${checkedSeries("?5")}
+ UPDATE drive_events SET cancelled=1,revision=revision+1 WHERE id IN (SELECT id FROM targets)`,
         x.id,
         x.revision,
-        Number(x.future),
+        x.future ? JSON.stringify(x.following) : null,
         now,
       );
       break;

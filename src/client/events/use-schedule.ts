@@ -216,7 +216,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
       if (!writable || !(await save(change))) setIssue("storage");
     }
   }
-  async function save(body: unknown) {
+  async function save(body: { action: string; [key: string]: unknown }) {
     if (!writable || busy) return false;
     setBusy(true);
     try {
@@ -224,7 +224,9 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
       refresh();
       return true;
     } catch (error) {
-      setIssue(error instanceof Error && error.message === "conflict" ? "conflict" : "failed");
+      const conflict = error instanceof Error && error.message === "conflict";
+      setIssue(conflict ? "conflict" : "failed");
+      if (conflict && body.action === "edit") refresh();
       return false;
     } finally {
       setBusy(false);

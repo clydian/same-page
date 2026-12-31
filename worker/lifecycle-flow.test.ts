@@ -546,15 +546,27 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  expect((await send(member,create)).status).toBe(409);
  expect((await send(owner,create)).status).toBe(204);
  const event={id:series+"-0",revision:0};
- // An older editor submits its own zone. Keep each occurrence's calendar and duration.
- await env.DB.prepare("UPDATE drive_events SET details=json_set(details,'$.zone','Asia/Shanghai','$.ends',?) WHERE id=?")
-   .bind(starts+604920000,series+"-1").run();
- expect((await send(owner,{...event,action:"edit",slot:create.slots[0],future:true,
-   details:{...details,title:"Renamed",zone:"America/Los_Angeles"}})).status).toBe(204);
+ const later={id:series+"-1",revision:0};
+ const batch={...event,action:"edit",slot:create.slots[0],future:true,following:[later],
+   details:{...details,title:"Renamed",zone:"America/Los_Angeles"}};
+ await env.DB.prepare("UPDATE drive_events SET details=json_set(details,'$.zone','Asia/Shanghai') WHERE id=?")
+   .bind(later.id).run();
+ const exception={...later,action:"edit",slot:{...create.slots[1],ends:starts+604920000},future:false,
+   details:{...details,place:"Room B",invite:[target]}};
+ expect((await send(owner,exception)).status).toBe(204);
+ expect((await send(owner,batch)).status).toBe(409);
+ expect((await send(owner,{...batch,following:[]})).status).toBe(409);
+ expect((await send(owner,{...batch,details:{...details,place:"Room C"}})).status).toBe(409);
+ expect((await send(owner,{...event,action:"cancel",future:true,following:[later]})).status).toBe(409);
  expect((await read()).events).toMatchObject([
-   {...create.slots[0],zone:"UTC",title:"Renamed"},
-   {starts:starts+604800000,ends:starts+604920000,zone:"Asia/Shanghai",title:"Renamed"},
+   {revision:0,title:"Meeting",cancelled:0}, {revision:1,place:"Room B",cancelled:0},
  ]);
+ expect((await send(owner,{...batch,following:[{...later,revision:1}]})).status).toBe(204);
+ expect((await read()).events).toMatchObject([
+   {...create.slots[0],zone:"UTC",title:"Renamed",invite:null},
+   {...exception.slot,zone:"Asia/Shanghai",title:"Renamed",place:"Room B",invite:[target]},
+ ]);
+ expect((await send(owner,{...exception,revision:2,details:{...exception.details,invite:null}})).status).toBe(204);
  event.revision++;
  expect((await read(member)).events[0].people).toHaveLength(1);
  expect((await send(member,{...event,action:"reply",reply:"yes"})).status).toBe(204);
