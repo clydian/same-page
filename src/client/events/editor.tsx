@@ -1,0 +1,197 @@
+import { useState, type FormEvent } from "react";
+import type { DriveEvent, Schedule, Details, Occurrence } from "../../shared/events";
+import { useLabels } from "./labels";
+import { day } from "./report";
+const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+export function Editor({
+  event,
+  data,
+  disabled,
+  save,
+  close,
+}: {
+  event?: DriveEvent;
+  data: Schedule;
+  disabled: boolean;
+  save: (body: unknown) => Promise<boolean>;
+  close: (id?: string) => void;
+}) {
+  const t = useLabels();
+  const [series] = useState(() => crypto.randomUUID());
+  const [weekly, repeat] = useState(false),
+    [all, setAll] = useState(!event?.invite),
+    [error, setError] = useState(false);
+  const [start] = useState(() => event?.starts ?? Math.ceil((Date.now() + 60000) / 3600000) * 3600000);
+  const end = event?.ends ?? Math.min(start + 3600000, new Date(start).setHours(23, 59));
+  const categories = [
+    ...new Set([...data.events.map((e) => e.category), t.rehearsal, t.concert, t.meeting, t.exchange, t.other]),
+  ];
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const get = (key: string) => String(form.get(key) ?? "").trim();
+    const invite = all ? null : form.getAll("people").map(String);
+    const details: Details = {
+      title: get("title"),
+      category: get("category"),
+      place: get("place"),
+      note: get("note"),
+      rsvp: form.has("rsvp"),
+      attendance: form.has("attendance"),
+      invite,
+      resources: form.getAll("resource").map(String),
+      zone,
+    };
+    const date = get("date");
+    const a = new Date(date + "T" + get("start")),
+      b = new Date(date + "T" + get("end"));
+    const slots: Occurrence[] = [];
+    const until = weekly ? get("until") : date;
+    while (day(a.getTime(), zone) <= until && slots.length <= 53) {
+      slots.push({ starts: a.getTime(), ends: b.getTime() });
+      a.setDate(a.getDate() + 7);
+      b.setDate(b.getDate() + 7);
+    }
+    if (
+      !details.title ||
+      !details.category ||
+      invite?.length === 0 ||
+      !slots.length ||
+      slots.length > 53 ||
+      slots.some((s) => s.starts >= s.ends) ||
+      details.resources.length > 40
+    ) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    if (
+      await save(
+        event
+          ? { action: "edit", id: event.id, revision: event.revision, details, slot: slots[0], future: form.has("future") }
+          : { action: "create", series, details, slots },
+      )
+    )
+      close(event?.id ?? series + "-0");
+  }
+  return (
+    <form className="ev-editor" onSubmit={(e) => void submit(e)}>
+      <div className="ev-bar">
+        <button type="button" onClick={() => close()}>
+          ‹ {t.back}
+        </button>
+        <h1>{event ? t.edit : t.create}</h1>
+        <button disabled={disabled} className="ev-primary">
+          {t.save}
+        </button>
+      </div>
+      {error && <p role="alert">{t.invalid}</p>}
+      <div className="ev-fields">
+        <label>
+          {t.name}
+          <input name="title" required maxLength={140} defaultValue={event?.title} />
+        </label>
+        <label>
+          {t.category}
+          <input
+            name="category"
+            list="categories"
+            required
+            maxLength={48}
+            placeholder={t.other}
+            defaultValue={event?.category}
+          />
+        </label>
+        <datalist id="categories">
+          {categories.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      </div>
+      <div className="ev-times">
+        <label>
+          {t.date}
+          <input type="date" required name="date" defaultValue={day(start, zone)} />
+        </label>
+        <label>
+          {t.start}
+          <input type="time" name="start" required defaultValue={clock(start)} />
+        </label>
+        <label>
+          {t.end}
+          <input type="time" name="end" required defaultValue={clock(end)} />
+        </label>
+      </div>
+      {!event && (
+        <div className="ev-bar">
+          <label>
+            <input type="checkbox" checked={weekly} onChange={(e) => repeat(e.target.checked)} />
+            {t.weekly}
+          </label>
+          {weekly && (
+            <label>
+              {t.until}
+              <input type="date" name="until" required />
+            </label>
+          )}
+        </div>
+      )}
+      <label>
+        {t.place}
+        <input name="place" maxLength={200} defaultValue={event?.place} />
+      </label>
+      <label>
+        {t.note}
+        <textarea name="note" rows={2} maxLength={3000} defaultValue={event?.note} />
+      </label>
+      <div className="ev-bar">
+        <strong>{t.audience}</strong>
+        <select aria-label={t.audience} value={all ? "all" : "some"} onChange={(e) => setAll(e.target.value === "all")}>
+          <option value="all">{t.all}</option>
+          <option value="some">{t.select}</option>
+        </select>
+      </div>
+      {!all && (
+        <div className="ev-options">
+          {data.members.map((p) => (
+            <label key={p.member}>
+              <input type="checkbox" name="people" value={p.member} defaultChecked={event?.invite?.includes(p.member)} />
+              {p.name}
+            </label>
+          ))}
+        </div>
+      )}
+      <div className="ev-options">
+        <label>
+          <input type="checkbox" name="rsvp" defaultChecked={event?.rsvp ?? true} />
+          {t.rsvp}
+        </label>
+        <label>
+          <input type="checkbox" name="attendance" defaultChecked={event?.attendance ?? true} />
+          {t.take}
+        </label>
+      </div>
+      {data.resources.length > 0 && (
+        <details open={!!event?.resources.length}>
+          <summary>{t.resources}</summary>
+          <div className="ev-options">
+            {data.resources.map((r) => (
+              <label key={r.id}>
+                <input type="checkbox" name="resource" value={r.id} defaultChecked={event?.resources.includes(r.id)} />
+                {r.setlist ? "♫ " : r.kind === "folder" ? "▸ " : ""}
+                {r.name}
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+      {event && data.events.some((e) => e.series === event.series && e.starts > event.starts) && (
+        <label>
+          <input type="checkbox" name="future" />
+          {t.later}
+        </label>
+      )}
+    </form>
+  );
+}

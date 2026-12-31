@@ -106,6 +106,7 @@ export function AppRoutes() {
               <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
               <Route path="/choirs/:choirId" element={<DriveFilesRoute />}>
                 <Route index element={<></>} />
+                <Route path="events/:eventId?" element={<></>} />
                 <Route path="materials/:folderId?" element={<></>} />
               </Route>
               {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route

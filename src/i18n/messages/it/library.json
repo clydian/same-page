@@ -1,4 +1,5 @@
 {
+  "events": {"title": "Agenda", "manage": "Gestisci eventi", "attendance": "Gestisci presenze", "manageHint": "Crea, modifica, annulla, invita e collega materiali", "attendanceHint": "Vedi risposte, registra e correggi le presenze ed esporta"},
   "pdfUploadCheckResult": "Verifica il salvataggio",
   "pdfUploadChooseAgain": "Seleziona di nuovo il PDF originale",
   "pdfUploadWaitingForResult": "Il salvataggio è in attesa di conferma. Same Page verificherà di nuovo quando torni online o riapri la finestra.",

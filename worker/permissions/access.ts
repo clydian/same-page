@@ -12,13 +12,17 @@ export function legacyPermissionJson(set: PermissionSet) {
 }
 
 export interface RehearsalRights {
+  manage_events: number | null; grant_events: number | null;
+  manage_attendance: number | null; grant_attendance: number | null;
   manage_exercises: number; arrange_setlists: number;
   grant_exercises: number; grant_setlists: number;
 }
-export function withRehearsal(set: PermissionSet, exercises: number | boolean, setlists: number | boolean): PermissionSet {
+export function withRehearsal(set: PermissionSet, exercises: number | boolean, setlists: number | boolean, events?: unknown, attendance?: unknown): PermissionSet {
   const operations = [...set.operations];
   if (exercises) operations.push("manageExercises");
   if (setlists) operations.push("arrangeSetlists");
+  if (events) operations.push("manageEvents");
+  if (attendance) operations.push("manageAttendance");
   return { ...set, operations };
 }
 

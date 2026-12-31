@@ -1,0 +1,300 @@
+.ev {
+  width: min(calc(100% - 2rem), 52rem);
+  margin: 0 auto;
+  padding: 0.5rem 0 calc(8rem + var(--safe-bottom));
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.ev :is(h1, h2, p) {
+  margin: 0.7rem 0;
+}
+.ev h1 {
+  font-size: 1.45rem;
+}
+.ev h2 {
+  font-size: 1.07rem;
+}
+.ev :is(button, a, input, textarea, select, summary) {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  touch-action: manipulation;
+}
+.ev :is(button, a, summary) {
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--brand);
+  font-weight: 550;
+}
+.ev button,
+.ev .ev-primary,
+.ev nav a,
+.ev-resource {
+  border: 0;
+  background: var(--brand-soft);
+  padding: 0.66rem 0.9rem;
+  border-radius: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ev nav {
+  display: flex;
+  flex-wrap: wrap;
+}
+.ev nav a {
+  background: none;
+  color: var(--muted);
+  padding-inline: 0.72rem;
+}
+.ev nav [aria-current] {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.ev .ev-primary,
+.ev button[aria-pressed="true"] {
+  background: var(--brand);
+  color: var(--surface);
+}
+.ev button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ev :focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.ev .ev-bar,
+.ev-options,
+.ev label:has([type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 44px;
+}
+.ev .ev-bar {
+  justify-content: space-between;
+}
+.ev-options {
+  gap: 0.55rem 1.1rem;
+}
+.ev-filter {
+  display: flex;
+  gap: 0.5rem;
+  overflow: auto;
+  margin: 0.75rem 0;
+}
+.ev-filter button {
+  white-space: nowrap;
+  border-radius: 2rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.ev .ev-date {
+  margin: 1.4rem 0 0.55rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 550;
+}
+.ev-row {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr auto;
+  padding: 1rem;
+  gap: 1.3rem;
+}
+.ev-row strong {
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+.ev small,
+.ev-note,
+.ev-state,
+.ev-empty {
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  font-weight: 400;
+}
+.ev-row small {
+  display: block;
+  margin-top: 0.25rem;
+}
+.ev-empty {
+  text-align: center;
+  padding-top: 3rem;
+}
+.ev-clock {
+  font-weight: 650;
+}
+.ev article,
+.ev-person,
+.ev footer {
+  padding: 1rem 0;
+  border-block-end: 1px solid var(--line);
+}
+.ev article {
+  margin-bottom: 1.5rem;
+}
+.ev footer {
+  margin-top: 2rem;
+  border: 0;
+}
+.ev-description {
+  white-space: pre-wrap;
+}
+.ev-resource {
+  margin: 0.5rem 0.5rem 0 0;
+}
+.ev-choices {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.ev-choices button {
+  flex: 1;
+  padding: 0.6rem 0.35rem;
+}
+.ev-person {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 2fr;
+  gap: 1rem;
+  align-items: center;
+}
+.ev-person :is(p, small:only-child) {
+  grid-column: 1/-1;
+}
+.ev-person:last-of-type {
+  margin-bottom: 1rem;
+}
+.ev-editor {
+  display: grid;
+  gap: 0.85rem;
+}
+.ev label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.ev :is(input:not([type="checkbox"]), textarea, select) {
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--surface);
+  padding: 0.55rem;
+}
+.ev input:not([type="checkbox"]),
+.ev textarea {
+  width: 100%;
+}
+.ev input[type="checkbox"] {
+  accent-color: var(--brand);
+  width: 1.2rem;
+  height: 1.2rem;
+  min-height: 0;
+  margin: 0;
+}
+.ev-fields,
+.ev-times {
+  display: grid;
+  gap: 0.7rem;
+  grid-template-columns: 2fr 1fr;
+}
+.ev-times {
+  grid-template-columns: 1.4fr 1fr 1fr;
+}
+.ev-range {
+  grid-template-columns: 1fr 1.6fr 1.6fr;
+  margin-bottom: 1rem;
+}
+.ev details {
+  border-top: 1px solid var(--line);
+  padding: 0.6rem 0;
+  scroll-margin-top: 6rem;
+}
+.ev summary {
+  line-height: 44px;
+}
+.ev [role="alert"] {
+  padding: 0.8rem;
+  background: var(--brand-soft);
+  border-radius: 0.7rem;
+}
+.ev-table {
+  overflow: auto;
+  margin: 1rem 0;
+}
+.ev table {
+  border-collapse: collapse;
+  white-space: nowrap;
+  width: 100%;
+  font-size: 0.94rem;
+  text-align: right;
+}
+.ev th,
+.ev td {
+  padding: 0.85rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+}
+.ev th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--canvas);
+  text-align: left;
+}
+.ev thead {
+  color: var(--muted);
+}
+@media (max-width: 620px) {
+  .ev-row {
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem;
+    padding: 0.85rem;
+  }
+  .ev-clock {
+    grid-column: 1/-1;
+    font-size: 0.94rem;
+  }
+  .ev-person {
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+    padding: 0.6rem 0;
+  }
+  .ev-times,
+  .ev-fields {
+    gap: 0.4rem;
+  }
+  .ev .ev-times :is(input, select) {
+    padding-inline: 0.18rem;
+    font-size: 0.93rem;
+  }
+  .ev nav a,
+  .ev .ev-primary {
+    padding-inline: 0.62rem;
+  }
+  .ev-state {
+    max-width: 6rem;
+  }
+  .ev-range {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ev-range label:first-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: center;
+  }
+}
+@media (max-width: 420px) {
+  .ev-times:not(.ev-range) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ev-times:not(.ev-range) label:first-child {
+    grid-column: 1/-1;
+  }
+}

@@ -7,6 +7,7 @@ import { Dialog } from "../navigation/overlays";
 import { type Operation, type PermissionSet } from "../../shared/member-permissions";
 
 const descriptions: Record<Operation, string> = {
+  manageEvents: "events.manageHint", manageAttendance: "events.attendanceHint",
   manageExercises: "permissionExercisesDescription",
   arrangeSetlists: "permissionSetlistsDescription",
   spendCredits: "permissionSpendCreditsDescription",

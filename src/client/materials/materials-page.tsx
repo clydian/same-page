@@ -3,7 +3,7 @@ import {
 } from "lucide-react";
 import { lazy, Suspense, type ReactNode, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { isMaterialPdf, materialEntrySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import type { DriveCapabilities } from "../../shared/drive-permissions";
@@ -81,6 +81,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     onDirectoryChange(displayed);
     return () => onDirectoryChange(undefined);
   }, [displayed, onDirectoryChange]);
+  const location = useLocation();
+  const [openedFromEvent, setOpenedFromEvent] = useState<string>();
+  if (directory && location.state?.eventMaterial && openedFromEvent !== location.key) {
+    setOpenedFromEvent(location.key);
+    const entry = directory.items.find(item => item.id === location.state.eventMaterial);
+    if (entry && (entry.kind === "text" || entry.kind === "file")) setTask({ action: "view", entry });
+  }
   const currentFolder = displayed?.ancestors.at(-1);
   const setlist = currentFolder?.isSetlist;
   const canAdd = upload || (arrange && !!setlist);

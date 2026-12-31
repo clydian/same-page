@@ -16,7 +16,7 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
 }: {
   choirId: string; choirName: string; search: string;
   onSearch: (value: string) => void;
-  loading?: boolean; showMaterials?: boolean; section?: "scores" | "materials";
+  loading?: boolean; showMaterials?: boolean; section?: "scores" | "materials" | "events";
   sortControl?: ReactNode;
 }) {
   const t = useMessages("library");
@@ -34,14 +34,15 @@ export function DriveHeader({ choirId, choirName, search, onSearch, loading = fa
         aria-current={section === "scores" ? "page" : undefined} onClick={section === "scores" ? preventReselect : undefined}>{t("score")}</RootLink>
       <Link to={section === "materials" ? pathname : materialsPath}
         aria-current={section === "materials" ? "page" : undefined} onClick={section === "materials" ? preventReselect : undefined}>{t("materials.title")}</Link>
+      <Link to={drive + "/events"} aria-current={section === "events" ? "page" : undefined}>{t("events.title")}</Link>
     </nav>}
-    <div className="drive-library-controls">
+    {section !== "events" && <div className="drive-library-controls">
       {sortControl ?? <ScoreSortControl view={{ sort: "name" }} disabled onSort={() => {}} onDirection={() => {}} />}
       <Form className="library-search drive-search" role="search" onSubmit={event => event.preventDefault()}>
         <TextField isDisabled={loading} value={search} onChange={onSearch} aria-label={searchLabel}>
           <Input type="search" placeholder={searchLabel} />
         </TextField>
       </Form>
-    </div>
+    </div>}
   </header>;
 }
