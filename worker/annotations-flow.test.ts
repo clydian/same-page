@@ -1,18 +1,12 @@
 import { cleanupAnnotationLayers } from "./annotations/cleanup";
 import { RECOVERY_PERIOD_MS } from "./lifecycle/cleanup";
 import { annotationPayloadSchema, type SharedLayerManagementSummary } from "../src/shared/annotations";
-import { setupNetwork } from "@msw/cloudflare";
 import { env } from "cloudflare:workers";
 import {
   createExecutionContext,
   waitOnExecutionContext,
 } from "cloudflare:test";
-import { eq } from "drizzle-orm";
-import { HttpResponse, http } from "msw";
 import {
-  afterAll,
-  afterEach,
-  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -24,25 +18,9 @@ import {
 import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
 import { storeScoreVersion } from "./scores/storage";
-import { createAuthDatabase } from "./db/auth-database";
-import { user } from "./db/auth-schema.generated";
-import { cookieFrom, registerWithPassword } from "./test/auth";
-
-const network = setupNetwork();
-let deliveredOtp = "";
-
-beforeAll(() => network.enable());
-afterAll(() => network.disable());
+import { cookieFrom, seedSession } from "./test/auth";
 
 beforeEach(async () => {
-  deliveredOtp = "";
-  network.use(
-    http.post("https://api.resend.com/emails", async ({ request }) => {
-      const body = (await request.json()) as { text: string };
-      deliveredOtp = body.text.match(/验证码：([0-9]{6})/)?.[1] ?? "";
-      return HttpResponse.json({ id: crypto.randomUUID() });
-    }),
-  );
   await env.DB.batch(
     [
       "DELETE FROM annotation_sync_operations",
@@ -62,8 +40,6 @@ beforeEach(async () => {
     ].map((query) => env.DB.prepare(query)),
   );
 });
-
-afterEach(() => network.resetHandlers());
 
 describe("annotation layers and object synchronization", () => {
   it("moves one object atomically with both layer permissions, OCC, retry and private-source removal", async () => {
@@ -551,7 +527,7 @@ describe("annotation layers and object synchronization", () => {
     const fixture = await createFixture();
     await env.DB.prepare("UPDATE choirs SET guest_admission_mode = 'open', is_preview_entry = 1, join_code_hash = NULL, join_code_ciphertext = NULL WHERE id = ?")
       .bind(fixture.choirId).run();
-    const first = await signIn("preview-first@example.test");
+    const first = await seedSession("preview-first@example.test");
     const base = `/api/choirs/${fixture.choirId}/scores/${fixture.scoreId}`;
     const read = (path: string, cookie = first.cookie) => callWorker(path, { headers: { cookie } });
     const author = { ...fixture, adminCookie: first.cookie, ownerUserId: first.userId };
@@ -609,7 +585,7 @@ describe("annotation layers and object synchronization", () => {
 
   it("lets only administrators retrieve, restore and rotate the current invite code", async () => {
     const fixture = await createFixture();
-    const outsider = await signIn("invite-outsider@example.test");
+    const outsider = await seedSession("invite-outsider@example.test");
     const endpoint = `/api/choirs/${fixture.choirId}/join-code`;
     const read = (cookie: string) => callWorker(endpoint, { headers: { cookie } });
     const current = await read(fixture.adminCookie);
@@ -1187,7 +1163,7 @@ function trackAnnotationStages(context: TestContext, variant: "E" | "custom" | "
 }
 
 async function createFixture(onOwnerReady?: () => void) {
-  const admin = await signIn("annotation-admin@example.test");
+  const admin = await seedSession("annotation-admin@example.test");
   onOwnerReady?.();
   const provisioned = await provisionChoir({
     binding: env.DB,
@@ -1225,7 +1201,7 @@ async function createFixture(onOwnerReady?: () => void) {
 }
 
 async function createMember(joinCode: string, email: string, name: string) {
-  const account = await signIn(email);
+  const account = await seedSession(email);
   const joined = await callWorker(
     "/api/choirs/join",
     jsonRequest(account.cookie, {
@@ -1252,18 +1228,6 @@ async function layerBySlot(
     layers: Array<Record<string, unknown> & { sharedSlot: string | null }>;
   };
   return body.layers.find((layer) => layer.sharedSlot === slot);
-}
-
-async function signIn(email: string) {
-  const registration = await registerWithPassword({
-    callWorker,
-    email,
-    latestOtp: () => deliveredOtp,
-  });
-  const found = await createAuthDatabase(env.DB).query.user.findFirst({
-    where: eq(user.email, email),
-  });
-  return { cookie: registration.cookie, userId: found!.id };
 }
 
 async function createGuestCookie(joinCode: string) {
