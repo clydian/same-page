@@ -49,17 +49,17 @@ async function captureAccess(userId: string, choirId: string, signal: AbortSigna
       await verify(false);
       return result;
     }),
-    invalidate: (item?: { id: string; parentId?: string | null }) => withLocalWorkspaceTransaction(workspace, "rw", [], async () => {
+    invalidate: (item?: { id: string; parentId?: string | null }, ids = new Set(item ? [item.id] : [])) => withLocalWorkspaceTransaction(workspace, "rw", [], async () => {
       signal.throwIfAborted();
       if ((await localDatabase.system.get(fence))?.value !== started[0]) return;
       if (!item) return clearDriveMaterialCache(owner, choirId);
       const parentKey = materialDirectoryKey(owner, choirId, item.parentId);
       const parent = parseDirectory((await localDatabase.system.get(parentKey))?.value);
       if (parent) {
-        const items = parent.items.filter(entry => entry.id !== item.id);
+        const items = parent.items.filter(entry => !ids.has(entry.id));
         await localDatabase.system.put({ key: parentKey, value: JSON.stringify({ ...parent, items }) });
       }
-      await forgetMaterialEntries(owner, choirId, new Set([item.id]));
+      await forgetMaterialEntries(owner, choirId, ids);
       await localDatabase.system.put({ key: fence, value: crypto.randomUUID() });
     }),
   };
@@ -85,9 +85,9 @@ async function forgetMaterialEntries(
   await deleteMaterialFilesById(owner, choirId, fileIds);
 }
 
-export async function forgetRemovedMaterial(userId: string, choirId: string, entry: MaterialEntry, signal: AbortSignal) {
+export async function forgetRemovedMaterial(userId: string, choirId: string, entry: MaterialEntry, signal: AbortSignal, ids?: Set<string>) {
   const cache = await captureAccess(userId, choirId, signal);
-  await cache.invalidate(entry);
+  await cache.invalidate(entry, ids);
 }
 
 // A receipt can update a complete directory, never manufacture a partial one.

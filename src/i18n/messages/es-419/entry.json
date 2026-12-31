@@ -534,7 +534,7 @@
         "step3": "Escribe el nombre del concierto.",
         "step4": "Selecciona “Guardar”.",
         "step5": "Agregar partituras",
-        "step6": "Agrega las partituras en orden de concierto. Para repetir una pieza, elige Agregar de nuevo.",
+        "step6": "Agrega las partituras en orden de concierto. Para repetir una pieza, abre de nuevo la selección y elige una partitura ya agregada.",
         "step7": "Si puedes editar, elige Reordenar. Arrastra un control o toca dos y confirma."
       },
       "merge": {

@@ -42,7 +42,7 @@ const kindOptions = [
   { kind: "link", Icon: Link2 },
   { kind: "score", Icon: FileStack },
 ] as const;
-type Task = { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
+type Task = { action: "removeScores"; ids: string[] } | { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
 export function MaterialsView({ choirId, folderId, userId, sessionId, directories, search, sort, reordering,
@@ -56,7 +56,6 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
 }) {
   const t = useMessages("library");
   const navigate = useNavigate();
-  const repeats = useRef(new Map<string, string>());
   const reader = useMessages("reader");
   const [directory, setDirectory] = useState(() => directories.get(folderId));
   const [preview, setPreview] = useState<MaterialDirectory>();
@@ -250,16 +249,16 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
     return { entry, created };
   }
 
-  async function mutate({ suffix, method, body, entryId, scoreIds, onSaved }: MaterialWrite) {
+  async function mutate({ suffix, method, body, entryId, references, removedIds, onSaved }: MaterialWrite) {
     const addingScores = task?.action === "add" && task.kind === "score";
-    if (operation.current || !writable || (addingScores && !canAdd)) return;
+    if (operation.current || !writable || (addingScores && !canAdd) || (removedIds && !canDelete)) return;
     const controller = operation.current = new AbortController();
     const release = holdUpdate();
     setBusy(true);
     setIssue(null);
     try {
       const active = captureNavigationIdentity();
-      const persist = (entryId || scoreIds) && captureMaterialReceipt(userId, choirId, controller.signal).catch(() => null);
+      const persist = (entryId || references) && captureMaterialReceipt(userId, choirId, controller.signal).catch(() => null);
       const path = entryId ? suffix + (suffix.includes("?") ? "&" : "?") + "receipt=entry" : suffix;
       const response = await requestMaterial(base + path, {
         method, body, signal: controller.signal,
@@ -267,7 +266,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       });
       // Legacy Workers return 204 or just an id. A missing receipt never
       // turns an accepted write into a retry or invents a local revision.
-      const receipt = (entryId || scoreIds) && response.status !== 204 ? await response.json().catch(() => null) : null;
+      const receipt = (entryId || references || removedIds) && response.status !== 204 ? await response.json().catch(() => null) : null;
       if (controller.signal.aborted) return;
       if (!active()) {
         setTask(null);
@@ -276,11 +275,11 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       }
       // A read issued before this write can no longer replace the directory.
       reading.current?.abort();
-      if (scoreIds) {
+      if (references) {
         const entries = materialEntrySchema.array().parse(receipt?.entries);
-        const requested = new Set(scoreIds);
+        const requested = new Map(references.map(row => [row.scoreId, row.id]));
         if (entries.some(entry => entry.kind !== "score" || entry.parentId !== (folderId ?? null) ||
-          !entry.scoreId || !requested.has(entry.scoreId))) throw new Error("invalid_score_receipt");
+          !entry.scoreId || !requested.has(entry.scoreId) || (setlist && requested.get(entry.scoreId) !== entry.id))) throw new Error("invalid_score_receipt");
         const current = directories.get(folderId);
         if (current) {
           const next = appendScoreReceipts(current, entries);
@@ -295,18 +294,23 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         const confirmed = confirmEntry(entryId, receipt.entry);
         if (confirmed && persist) void persist.then(save => save?.(confirmed.entry, confirmed.created));
       }
-      if (method === "DELETE" && task?.action === "remove") {
-        const entry = task.entry;
+      if (removedIds || (method === "DELETE" && task?.action === "remove")) {
+        const entry = task?.action === "remove" ? task.entry : items.find(item => item.id === removedIds?.[0]);
+        const ids = new Set(removedIds ?? (entry ? [entry.id] : []));
+        if (!entry || (removedIds && (!Array.isArray(receipt?.ids) || receipt.ids.length !== ids.size ||
+          new Set(receipt.ids).size !== ids.size || receipt.ids.some((id: string) => !ids.has(id))))) {
+          throw new Error("invalid_removal_receipt");
+        }
         if (entry.kind === "folder") for (const [id, saved] of directories) {
           if (id === entry.id || saved.ancestors.some(folder => folder.id === entry.id)) directories.delete(id);
         }
         const current = directories.get(folderId);
         if (current) {
-          const next = { ...current, items: current.items.filter(item => item.id !== entry.id) };
+          const next = { ...current, items: current.items.filter(item => !ids.has(item.id)) };
           directories.set(folderId, next);
           setDirectory(next);
         }
-        await forgetRemovedMaterial(userId, choirId, entry, controller.signal).catch(() => {});
+        await forgetRemovedMaterial(userId, choirId, entry, controller.signal, ids).catch(() => {});
       }
       if (task?.action === "add" && task.isSetlist && entryId && receipt?.id === entryId) {
         onFolderOpen();
@@ -319,7 +323,7 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       if (controller.signal.aborted) return;
       setIssue(error instanceof Error ? error : new Error());
       // A conflicting edit refreshes on explicit reload or close, keeping the draft in place.
-      if (addingScores || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
+      if (addingScores || removedIds || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
         setAttempt(value => value + 1);
       }
     } finally {
@@ -365,18 +369,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
   });
 
 
-  function repeat(entry: MaterialEntry) {
-    const id = repeats.current.get(entry.id) ?? crypto.randomUUID();
-    repeats.current.set(entry.id, id);
-    void mutate({ method: "POST", suffix: "", entryId: id,
-      body: JSON.stringify({ id, parentId: folderId, kind: "score", scoreId: entry.scoreId }),
-      onSaved: () => repeats.current.delete(entry.id) });
-  }
-
   const filteredItems = items.filter(item => displayName(item, scoresById).toLocaleLowerCase().includes(query));
   // Manual edits and export use the saved sequence, independently of display sorting.
   const shownItems = order.items ?? (setlist || (reordering && canReorder)
     ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById)));
+  const removable = shownItems.filter(item => item.kind === "score");
+  const selecting = task?.action === "removeScores" ? task.ids : null;
+  const removeLabel = t(setlist ? "materials.removeMusic" : "materials.removeReferences");
   const backgroundFailure = displayed && (loadIssue === 0 || (loadIssue !== null && loadIssue >= 500));
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
   return <>
@@ -422,12 +421,16 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
             </Popover>
           </MenuTrigger>)}
       </div>}
-      {setlist && !order.items && <div className="setlist-tools">
+      {!reordering && (setlist || (directory && canDelete && removable.length > 0)) && <div className="setlist-tools">
+        {setlist && <>
         <small>{t("materials.setlistCount", { count: items.length })}</small>
         {directory && canAdd && <Button className="material-folder-done" isDisabled={busy} onPress={() => show({ action: "add", kind: "score" })}>
           <Plus size={17} aria-hidden="true" />{t("materials.addMusic")}</Button>}
         {directory && canReorder && <Button className="material-folder-done" ref={folderControl} isDisabled={busy}
           onPress={() => order.start(items)}>{t("materials.arrange")}</Button>}
+        </>}
+        {directory && canDelete && removable.length > 0 && <Button className="material-folder-done" isDisabled={busy}
+          onPress={() => show({ action: "removeScores", ids: [] })}>{t("materials.selectRemove")}</Button>}
       </div>}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
       {loadIssue !== null && !backgroundFailure && <div role="alert" className="material-load-error">
@@ -464,16 +467,13 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
                 ? <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>
                 : <div className="file-row__open" aria-disabled="true">{content}</div>}
           </li>;
-          const canRepeat = setlist && canAdd && !!score;
-          const hasActions = directory && !ordering && (writable && item.kind === "file" || canRename(item) && item.kind !== "score" || canDelete || canRepeat);
+          const hasActions = directory && !ordering && item.kind !== "score" && (writable && item.kind === "file" || canRename(item) || canDelete);
           const row = <>
             <FileRowMenu label={t("materials.actions", { name })} disabled={busy} onAction={action => {
-              if (action === "repeat") repeat(item);
               if (action === "edit" || action === "remove") show({ action, entry: item });
             }} items={hasActions && <>
               {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}><Download aria-hidden="true" />{t("attachmentListDownload")}</MenuItem>}
               {canRename(item) && item.kind !== "score" && <MenuItem id="edit"><Pencil aria-hidden="true" />{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
-              {canRepeat && <MenuItem id="repeat"><Plus aria-hidden="true" />{t("materials.repeat")}</MenuItem>}
               {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{setlist ? t("materials.removeMusic") : reader("delete")}</MenuItem>}
             </>}>
               {openMenu => actions ? <>{actions.link}{actions.controls}</>
@@ -497,6 +497,29 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
       </ul> : <p className="library-empty-state">{t(query ? "materials.noMatch" : setlist ? "materials.emptySetlist" : "materials.empty")}</p>)}
     </main>
     {!setlist && (upload || arrange) && available && directory && <FloatingAddButton className="upload-fab" label={t("materials.new")} disabled={busy} onPress={() => show(upload ? { action: "choose" } : { action: "add", kind: "folder", isSetlist: true })} />}
+    {selecting && <LibraryTaskDialog size="tall" title={removeLabel} busy={busy} onClose={() => show(null)}>
+      <div className="material-form material-score-picker">
+        <p>{t("materials.referenceHint")}</p>
+        <div className="material-score-list">
+          {removable.map(item => <label key={item.id}>
+            <input type="checkbox" checked={selecting.includes(item.id)} disabled={busy || !canDelete}
+              onChange={event => show({ action: "removeScores", ids: event.target.checked
+                ? [...selecting, item.id] : selecting.filter(id => id !== item.id) })} />
+            <span>{setlist && `${items.indexOf(item) + 1}. `}{displayName(item, scoresById)}</span>
+          </label>)}
+        </div>
+        {message && <p role="alert">{message}</p>}
+        <div className="material-actions">
+          <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
+          <Button className="primary-button" isDisabled={busy || !directory || !available || !canDelete || !selecting.length ||
+            selecting.some(id => !removable.some(item => item.id === id))}
+            onPress={() => void mutate({ suffix: "/remove-scores", method: "POST", removedIds: selecting,
+              body: JSON.stringify({ parentId: folderId ?? null, ids: selecting }) })}>
+            {t("materials.removeSelected", { count: selecting.length })}
+          </Button>
+        </div>
+      </div>
+    </LibraryTaskDialog>}
     {task?.action === "choose" && upload && <LibraryTaskDialog title={t("materials.new")} onClose={() => show(null)}>
       <div className="material-create-options">{kindOptions.map(({ kind, Icon }) => <Button key={kind} className="material-create-option" aria-label={t(`materials.add.${kind}`)} onPress={() => show(kind === "setlist" ? { action: "add", kind: "folder", isSetlist: true } : { action: "add", kind })}>
         <span className="file-type-icon" aria-hidden="true"><Icon size={19} /></span>

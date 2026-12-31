@@ -67,8 +67,35 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await expect(button("调整曲序")).toBeVisible();
   assert.equal(writes, 1);
   assert.deepEqual((await listing()).map(item => item.id), [...baseline].reverse());
-  await button(b + " 的操作").click();
-  await menu("再添加一次").click();
+  await expect(button(b + " 的操作")).toHaveCount(0);
+  await button("添加乐谱").click();
+  const encore = page.getByRole("checkbox", { name: b + " · 已添加" });
+  await expect(encore).not.toBeChecked();
+  await encore.check();
+  await page.route(api + "/scores", async route => {
+    const first = await route.fetch();
+    assert.deepEqual(await (await route.fetch()).json(), await first.json());
+    await route.abort();
+  }, { times: 1 });
+  await button("添加 1 份").click();
+  await expect(names).toHaveText([b, a, b]);
+  const removeScores = async indexes => {
+    await button("选择移除").click();
+    for (const index of indexes) await page.getByRole("dialog").getByRole("checkbox").nth(index).check();
+    await button(`移除 ${indexes.length} 项`).click();
+  };
+  await removeScores([0]);
+  await expect(names).toHaveText([a, b]);
+  assert.notEqual((await listing())[1].id, baseline[1]);
+  await removeScores([0, 1]);
+  await expect(names).toHaveCount(0);
+  await button("添加乐谱").click();
+  for (const name of [b, a]) await page.getByRole("checkbox", { name }).check();
+  await button("添加 2 份").click();
+  await expect(names).toHaveText([b, a]);
+  await button("添加乐谱").click();
+  await encore.check();
+  await button("添加 1 份").click();
   await expect(names).toHaveText([b, a, b]);
   await button("文件夹操作").click();
   await menu("保存全部乐谱供离线使用").click();

@@ -534,7 +534,7 @@
         "step3": "Saisissez le nom du concert.",
         "step4": "Sélectionnez “Enregistrer”.",
         "step5": "Ajouter des partitions",
-        "step6": "Ajoutez les partitions dans l’ordre du concert. Pour un rappel, choisissez Ajouter à nouveau.",
+        "step6": "Ajoutez les partitions dans l’ordre du concert. Pour un rappel, rouvrez la sélection et cochez une partition déjà ajoutée.",
         "step7": "Avec le droit de modification, choisissez Réordonner. Faites glisser une poignée ou touchez deux poignées, puis validez."
       },
       "merge": {

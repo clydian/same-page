@@ -534,7 +534,7 @@
         "step3": "Inserisci il nome del concerto.",
         "step4": "Seleziona “Salva”.",
         "step5": "Aggiungi spartiti",
-        "step6": "Aggiungi gli spartiti in ordine di esecuzione. Per un bis scegli Aggiungi di nuovo.",
+        "step6": "Aggiungi gli spartiti in ordine di esecuzione. Per un bis riapri la selezione e scegli uno spartito già aggiunto.",
         "step7": "Se puoi modificare, scegli Riordina. Trascina una maniglia o toccane due, poi conferma."
       },
       "merge": {

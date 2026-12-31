@@ -534,7 +534,7 @@
         "step3": "Enter the concert name.",
         "step4": "Select Save.",
         "step5": "Add scores",
-        "step6": "Select scores in concert order and tap Add. For an encore, choose Add again from the score menu.",
+        "step6": "Select scores in concert order and tap Add. For an encore, open Add scores again and select a score already on the list.",
         "step7": "With edit permission, tap Reorder. Drag a handle or tap two handles, then tap Done."
       },
       "merge": {
