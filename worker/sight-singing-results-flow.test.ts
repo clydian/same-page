@@ -59,12 +59,12 @@ it('isolates normal practice APIs and exposes only explicit sample-drive publica
     inviteSecret: env.INVITE_SECRET, guestAdmissionMode: 'open' });
   const catalog = '/api/guest/sight-singing/questions';
   const id = crypto.randomUUID();
-  const path = (driveId: string) => `/api/choirs/${driveId}/sight-singing/questions/${id}`;
-  const publish = (driveId: string, user = owner, audience = '?audience=public') => {
+  const path = (driveId: string, key = id) => `/api/choirs/${driveId}/sight-singing/questions/${key}`;
+  const publish = (driveId: string, user = owner, audience = '?audience=public', key = id) => {
     const form = new FormData();
     form.append('fields', JSON.stringify({ title: 'Sample', first: 0, last: 0, tracks: [0], publication: 'official', expectedVersion: null }));
     form.append('file', new File([score], 'private-filename.musicxml'));
-    return call(path(driveId) + audience, { method: 'PUT', body: form,
+    return call(path(driveId, key) + audience, { method: 'PUT', body: form,
       headers: { cookie: user.cookie, 'x-same-page-owner-user-id': user.id } });
   };
   const file = catalog + '/' + id + '/score?version=1';
@@ -79,17 +79,33 @@ it('isolates normal practice APIs and exposes only explicit sample-drive publica
   expect(await (await call(catalog)).json()).toEqual({ questions: [{ id, title: 'Sample', version: 1 }] });
   expect(new TextDecoder().decode(await (await call(file)).arrayBuffer())).toBe(score);
   expect((await call(file.replace('version=1', 'version=2'))).status).toBe(404);
-  // A pre-existing official question on the same drive never opted into public access.
-  const setManifest = (expression: string) => env.DB.prepare(`UPDATE sight_singing_question_versions
-    SET singing_parts = ${expression} WHERE choir_id = ? AND question_id = ?`).bind(choirId, id).run();
-  await setManifest("json_remove(singing_parts, '$.publicPreview')");
+  // Two explicitly published questions. A legacy editor renames just one while
+  // the drive is private, keeping the same snapshot, range and version.
+  const kept = crypto.randomUUID();
+  const other = await publish(choirId, owner, '?audience=public', kept);
+  const saved = await other.json<{ question: { snapshot: { editToken: string } } }>();
+  const switchPreview = (next: string) => env.DB.batch([
+    env.DB.prepare('UPDATE choirs SET is_preview_entry = 0 WHERE is_preview_entry = 1'),
+    env.DB.prepare('UPDATE choirs SET is_preview_entry = 1 WHERE id = ?').bind(next),
+  ]);
+  await switchPreview(privateDrive.choirId);
   expect(await (await call(catalog)).json()).toEqual({ questions: [] });
   expect((await call(file)).status).toBe(404);
-  await setManifest("json_set(singing_parts, '$.publicPreview', json('true'))");
-  expect((await call(path(choirId) + '?audience=public', { method: 'DELETE',
-    headers: { cookie: owner.cookie, 'x-same-page-owner-user-id': owner.id, 'content-type': 'application/json' },
-    body: JSON.stringify({ editToken: question.snapshot.editToken }) })).status).toBe(204);
-  expect((await call(file, { method: 'HEAD' })).status).toBe(404);
+  const json = { ...headers, 'content-type': 'application/json' };
+  expect((await call(path(choirId), { method: 'PUT', headers: json, body: JSON.stringify({
+    title: 'Members only', first: 0, last: 0, reuseSnapshot: true,
+    expectedVersion: 1, expectedEditToken: question.snapshot.editToken,
+  }) })).status).toBe(200);
+  await switchPreview(choirId);
+  expect(await (await call(catalog)).json()).toEqual({ questions: [{ id: kept, title: 'Sample', version: 1 }] });
+  for (const method of ['GET', 'HEAD']) expect((await call(file, { method })).status).toBe(404);
+  expect((await publish(choirId)).status).toBe(409);
+  const keptFile = file.replace(id, kept);
+  expect((await call(keptFile, { method: 'HEAD' })).status).toBe(200);
+  expect((await call(path(choirId, kept) + '?audience=public', { method: 'DELETE', headers: json,
+    body: JSON.stringify({ editToken: saved.question.snapshot.editToken }) })).status).toBe(204);
+  expect((await call(keptFile, { method: 'HEAD' })).status).toBe(404);
+  expect(await (await call(catalog)).json()).toEqual({ questions: [] });
 });
 
 it('keeps one best score per version, voice and speed and withdraws only the selected owned entry', async () => {

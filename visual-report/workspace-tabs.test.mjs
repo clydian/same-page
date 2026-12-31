@@ -16,6 +16,8 @@ for (const [name, engine, viewport] of [
   const page = await browser.newPage({ viewport, serviceWorkers: "block", locale: "zh-CN" });
   const fixture = createVisualFixtureSession();
   const primary = "/choirs/visual-choir";
+  const guestQuestions = "/api/guest/sight-singing/questions";
+  const guestRequests = [];
   const requestLog = [];
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -145,8 +147,6 @@ for (const [name, engine, viewport] of [
   await challenge.click();
   await expect(page.getByText("视唱练习仅对当前云盘成员开放。", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "新建题目", exact: true })).toHaveCount(0);
-  const guestQuestions = "/api/guest/sight-singing/questions";
-  const guestRequests = [];
   const guest = await browser.newPage({ viewport, serviceWorkers: "block", locale: "zh-CN" });
   await guest.route("**/api/**", route => {
     const pathname = new URL(route.request().url()).pathname;
@@ -174,12 +174,12 @@ for (const [name, engine, viewport] of [
     guestLink("视唱练习").click(),
   ]);
   await expect(guest.getByRole("button", { name: "开始唱" })).toBeVisible({ timeout: 15000 });
+  expect(new Set(guestRequests.filter(pathname => pathname.includes("/sight-singing/")))).toEqual(new Set([guestQuestions]));
   if (tablet) {
     await page.goto(app.origin + "/mine");
     await expect(settings.getByRole("link", { name: "使用手册" })).toBeVisible();
     await expect(drive).toHaveCount(0);
     expect(await edges(settings)).toEqual(workspaceEdges);
   }
-  expect(new Set(guestRequests.filter(pathname => pathname.includes("/sight-singing/")))).toEqual(new Set([guestQuestions]));
   expect(new Set(requestLog.filter(pathname => pathname.endsWith("/sight-singing/questions")))).toEqual(new Set([`/api${primary}/sight-singing/questions`]));
 });

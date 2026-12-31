@@ -191,13 +191,19 @@ sightSingingRoutes.use(base, async (context, next) => { context.header('Cache-Co
 sightSingingRoutes.use(`${base}/*`, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
 
 // Only a deliberate publication of the current snapshot in the open sample drive.
-// Being official, or moving an existing drive into preview, is insufficient.
+// Renames (including bulk piece edits) rotate write_id without changing the
+// version or snapshot. Only the exact write approved for publication can resurface.
+function isPublicWrite(row: QuestionRow) {
+  return row.publication === 'official' && !!row.writeId &&
+    JSON.parse(row.manifestJson ?? 'null')?.publicWriteId === row.writeId;
+}
+
 const publicSelection = `FROM choirs c JOIN sight_singing_questions q ON q.choir_id = c.id
   JOIN sight_singing_question_versions v ON v.choir_id = q.choir_id AND v.question_id = q.id AND v.version = q.version
   JOIN sight_singing_score_snapshots s ON s.choir_id = v.choir_id AND s.id = v.snapshot_id
   WHERE c.is_preview_entry = 1 AND c.guest_admission_mode = 'open' AND c.purged_at IS NULL
     AND q.publication = 'official' AND q.exercise_type = 'sight-singing' AND s.etag IS NOT NULL
-    AND json_extract(v.singing_parts, '$.publicPreview') = 1`;
+    AND json_extract(v.singing_parts, '$.publicWriteId') = q.write_id`;
 const publicPath = '/guest/sight-singing/questions';
 
 sightSingingRoutes.get(publicPath, async context => {
@@ -315,7 +321,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   const version = (expectedVersion ?? 0) + 1;
   const conflict = () => context.json({ error: 'question_conflict' }, 409);
   const current = await readCurrent(db, choirId, id.data, kind);
-  if (preview && current && !JSON.parse(current.manifestJson ?? 'null')?.publicPreview) return conflict();
+  if (preview && current && !isPublicWrite(current)) return conflict();
   // Older clients omit both fields. Reusing the same endpoint preserves its beat.
   const firstBeat = input.firstBeat === undefined && source.kind === 'reuse' && current?.first === first
     ? current.firstBeat ?? null : input.firstBeat ?? null;
@@ -366,6 +372,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   }
   const sameVisits = reuse && current && current.first === first && current.last === last;
   let unchanged = sameVisits && (current.firstBeat ?? null) === firstBeat && (current.lastBeat ?? null) === lastBeat;
+  const writeId = crypto.randomUUID();
   let manifestJson = current?.manifestJson ?? null;
   if (tracks) {
     const { singingManifest } = await import('./singing-manifest');
@@ -380,7 +387,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
         const tag = tags?.[part.track] ?? previous?.parts.find(item => item.track === part.track && item.name === part.name)?.tag;
         if (tag) part.tag = tag;
       }
-      manifestJson = JSON.stringify(preview ? { ...analysis.manifest, publicPreview: true } : analysis.manifest);
+      manifestJson = JSON.stringify(preview ? { ...analysis.manifest, publicWriteId: writeId } : analysis.manifest);
     } catch { return context.json({ error: 'invalid_parts' }, 400); }
   } else if (!unchanged) {
     // A legacy editor cannot confirm a restricted selection against a different score.
@@ -393,17 +400,16 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
     if (!partsChanged && current.title === title && current.pieceJson === pieceJson) {
       return context.json({ question: serialize(current, actor) });
     }
-    const token = crypto.randomUUID();
     const updates = [
       db.prepare(`UPDATE sight_singing_questions SET title = ?, piece = ?, write_id = ?
         WHERE choir_id = ? AND id = ? AND exercise_type = ? AND version = ? AND write_id = ? AND ${permission} RETURNING ${columns}`)
-        .bind(title, pieceJson, token, choirId, id.data, kind, expectedVersion, expectedEditToken ?? null, ...permissionValues),
+        .bind(title, pieceJson, writeId, choirId, id.data, kind, expectedVersion, expectedEditToken ?? null, ...permissionValues),
     ];
     if (partsChanged) {
       updates.push(db.prepare(`UPDATE sight_singing_question_versions SET singing_parts = ?
         WHERE choir_id = ? AND question_id = ? AND version = ? AND EXISTS
         (SELECT 1 FROM sight_singing_questions WHERE choir_id = ? AND id = ? AND write_id = ?)`)
-        .bind(manifestJson, choirId, id.data, expectedVersion, choirId, id.data, token));
+        .bind(manifestJson, choirId, id.data, expectedVersion, choirId, id.data, writeId));
     }
     const [result] = await db.batch<QuestionRow>(updates);
     const renamed = result.results[0];
@@ -439,7 +445,6 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
     }
     if (!snapshotId || !snapshotName) return conflict();
 
-    const writeId = crypto.randomUUID();
     const guard = `${permission} AND EXISTS (SELECT 1 FROM sight_singing_score_snapshots WHERE choir_id = ? AND id = ? AND etag IS NOT NULL)
       ${source.kind === 'library' && !reuse ? `AND EXISTS (SELECT 1 ${librarySource} AND f.object_key = ?)` : ''}`;
     const guardValues = [...permissionValues, choirId, snapshotId, ...(source.kind === 'library' && !reuse ? [choirId, source.scoreId, source.attachmentId, source.revision, sourceKey] : [])];
@@ -465,7 +470,8 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
       return context.json({ question: serialize({ ...question, firstBeat, lastBeat, snapshotName, manifestJson }, actor) });
     }
     const committed = await readCurrent(db, choirId, id.data, kind);
-    return committed?.version === version && committed.publication === publication && canEdit(committed, actor) && committed.fingerprint === fingerprint
+    return committed?.version === version && committed.publication === publication && canEdit(committed, actor)
+      && (!preview || isPublicWrite(committed)) && committed.fingerprint === fingerprint
       ? context.json({ question: serialize(committed, actor) }) : conflict();
   } finally {
     if (reserved) await removeAbandonedSnapshot(db, reserved, choirId).catch(() => undefined);
@@ -481,7 +487,7 @@ sightSingingRoutes.delete(`${base}/:id`, bodyLimit({ maxSize: 1024 }), async con
   if (!id.success || !request.success) return context.json({ error: 'invalid_question' }, 400);
   const current = await readCurrent(db, choirId, id.data, kind);
   if (!current) return context.json({ error: 'question_not_found' }, 404);
-  if (preview && (current.publication !== 'official' || !JSON.parse(current.manifestJson ?? 'null')?.publicPreview)) throw new AuthorizationError();
+  if (preview && !isPublicWrite(current)) throw new AuthorizationError();
   if (!canEdit(current, actorFor(member))) throw new AuthorizationError();
   const limited = await limitDriveMutation(context, member.userId, 'delete-sight-singing-question', 30);
   if (limited) return limited;
