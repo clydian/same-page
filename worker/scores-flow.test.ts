@@ -1,4 +1,3 @@
-import { drainObjectDeletionQueue } from "./storage/object-deletion-queue";
 import { effectiveCapabilities, emptyPermissions, noCapabilities } from "../src/shared/drive-permissions";
 import { PDF_UPLOAD_RECOVERY_MS } from "../src/shared/pdf-uploads";
 import { scoreVersionHistorySchema } from "../src/shared/scores";
@@ -13,6 +12,7 @@ import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
 import { createAuthDatabase } from "./db/auth-database";
 import { user } from "./db/auth-schema.generated";
+import { drainObjectDeletionQueue } from "./storage/object-deletion-queue";
 import { cleanupPendingMaterials } from "./materials/routes";
 import { cleanupScoreStorage } from "./scores/cleanup";
 import { cookieFrom, registerWithPassword } from "./test/auth";
@@ -1286,6 +1286,9 @@ it("deletes exactly the confirmed tree and queues only its files", async () => {
   const second = await file(sub);
   const remove = (body: object) => request("DELETE", "/" + root + "/tree", body);
   expect((await remove(stale)).status).toBe(409);
+  const beforeRename = await preview();
+  expect((await request("PATCH", "/" + sub, { name: "临时修改" })).status).toBe(204);
+  expect((await remove(beforeRename)).status).toBe(409);
   expect(await used()).toBe(initial + 9);
   const fresh = await preview();
   expect(fresh.previous).toHaveLength(5);
