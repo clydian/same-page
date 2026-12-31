@@ -5,6 +5,7 @@ import type { ScoreAttachment } from '../../../shared/attachments';
 import { localDatabase } from '../../platform/local-database';
 import { resolveLocalWorkspace } from '../../platform/local-workspace';
 import { captureAttachmentDirectoryWrite, readAttachmentDirectory } from './attachment-directory';
+import { hasPlayback } from '../../playback/score-playback';
 import { useLibraryAttachmentPresentation } from './use-library-attachment-presentation';
 
 const legacy: ScoreSummary = { id: 'score', choirId: 'drive', fileName: '排练.pdf', updatedAt: 1, attachmentCount: 1, currentVersion: { id: 'version', versionNumber: 1, sizeBytes: 100, sha256: 'a'.repeat(64), etag: 'v', pageCount: 1, createdAt: 1 } };
@@ -28,7 +29,7 @@ it.each([
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [raw], collapsed, false, 'offline', 'user:user'));
   await waitFor(() => expect(view.result.current.forScore(raw).status).toBe('ready'));
   expect(view.result.current.forScore(raw)).toEqual({ status: 'ready', count, rows: items.filter(item => item.source !== 'generated') });
-  expect(view.result.current.canPlay(raw)).toBe(items.length > 0);
+  expect(hasPlayback(raw, view.result.current.metadata.itemsFor(raw.id))).toBe(items.length > 0);
   expect(raw.attachmentCount).toBe(items.length || 1);
   expect(raw.hasGeneratedXml).toBeUndefined();
   expect(await readAttachmentDirectory(workspace, raw)).toEqual(items);
