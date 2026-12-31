@@ -1,6 +1,6 @@
 import { MicrophoneNotice } from '../playback/microphone-notice';
 import { playbackAudioSession } from '@same-page/player/playback-audio-session';
-import { Mic, Square, UsersRound, createLucideIcon } from 'lucide-react';
+import { Mic, Play, Square, UsersRound, createLucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMessages } from '../../i18n';
 import { sightSingingResultSubmissionSchema, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
@@ -93,7 +93,9 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
   const preview = lines[0];
   const guides = useMemo(() => lines.flatMap(line => line.melody.notes).sort((a, b) => a.start - b.start), [lines]);
   const [drone, setDrone] = useState(false);
-  const [backing, setBacking] = useState(false);
+  const publicEnsemble = !!exerciseControl && parts.length > 1;
+  const [backing, setBacking] = useState(publicEnsemble);
+  const [listening, setListening] = useState<'scorePart' | 'otherParts' | 'allParts'>();
   const accompaniment = useMemo(() => backing && playback && !playback.unavailable
     ? playback.otherParts.map(notes => playbackNotesAtSpeed(notes, speed)) : [], [backing, playback, speed]);
   const [state, setState] = useState<RunState>({ phase: 'idle' });
@@ -138,6 +140,7 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
     if (!answerRun.current) return;
     answerRun.current();
     answerRun.current = null;
+    setListening(undefined);
     setAnswerPlaying(false);
     audioSession.release();
   }, [audioSession]);
@@ -203,7 +206,31 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
   }, [take, assessableNotes, questionVersion, selected.label, speed]);
   const { confirm, status: submissionStatus } = usePracticeSubmission(attempt, onScored);
 
+  const listen = (part: NonNullable<typeof listening>) => {
+    discard();
+    setDrone(false);
+    if (part === listening) return;
+    practiceCue.cancel();
+    const other = playback?.otherParts.map(notes => playbackNotesAtSpeed(notes, speed)) ?? [];
+    const tracks = part === 'scorePart' ? [answerNotes] : part === 'otherParts' ? other : [answerNotes, ...other];
+    const advice = audioSession.request();
+    try {
+      answerRun.current = playAnswerClip({ notes: tracks.flat(), level: 1 / Math.sqrt(tracks.length) }, melody.duration,
+        failed => { stopAnswer(); if (failed) setError('audioFailure'); }, setReplayTime);
+      setError(null);
+      setReplayTime(0);
+      setFollowRun(value => value + 1);
+      setListening(part);
+      setAnswerPlaying(true);
+      showAudioHint(advice);
+    } catch {
+      audioSession.release();
+      setError('audioFailure');
+    }
+  };
+
   const toggleTonic = () => {
+    if (listening) stopAnswer();
     if (tonicPreview.current) {
       stopTonic();
       setDrone(false);
@@ -339,7 +366,7 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
   }, [corrected]);
   const clip = melody.measures.find(bar => bar.visit === clipVisit);
   const idlePosition = result.reviewing && !answerPlaying && !clip && replayTime === 0;
-  const position = state.phase === 'sing' ? state.frame.time : state.phase === 'result'
+  const position = listening ? replayTime : state.phase === 'sing' ? state.frame.time : state.phase === 'result'
     ? idlePosition ? firstIssue?.note.start ?? replayStart : replayTime : 0;
   const inLeadIn = state.phase === 'sing' && position < melody.leadIn;
   const canFinish = state.phase === 'sing' && !inLeadIn;
@@ -429,7 +456,7 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
 
   const bpm = melody.tempoMarks.reduce((tempo, mark) => mark.start <= position ? mark.bpm : tempo, melody.tempo.bpm * speed);
   const cropped = melody.measures.some(bar => bar.clip);
-  const positioned = state.phase === 'count' && !cropped || state.phase === 'sing'
+  const positioned = !!listening || state.phase === 'count' && !cropped || state.phase === 'sing'
     || state.phase === 'result' && (result.reviewing || answerPlaying || replayTime > 0);
   const canTap = !measuring && (state.phase === 'idle' || (state.phase === 'result' &&
     (answer.status === 'ready' || answer.status !== 'preparing' && answerNotes.length > 0)));
@@ -476,10 +503,24 @@ export function ChallengeRun({ practiceCue, document, selected, parts, selectPar
       </div>
     </div>
     {state.phase === 'idle' && <div className="challenge-controls challenge-setup">
+      {publicEnsemble && <div className="public-exercise-options">
+        {exerciseControl}
+        <div role="group" aria-label={t('sight.preview')}>
+          {(['scorePart', 'otherParts', 'allParts'] as const).map(part => {
+            const active = listening === part;
+            const Icon = active ? Square : Play;
+            const label = part === 'scorePart' ? t('sight.scorePart') : t(part);
+            return <button key={part} type="button" aria-pressed={active} className="challenge-option"
+              aria-label={`${active ? t('sight.stop') : t('sight.preview')} · ${label}`}
+              disabled={measuring || (part !== 'scorePart' && (!playback || playback.unavailable))}
+              onClick={() => listen(part)}><Icon size={15} aria-hidden="true" />{label}</button>;
+          })}
+        </div>
+      </div>}
       <div className="challenge-practice-controls">
-        {exerciseControl ?? <ChallengePartControl label={t('sight.singVoice')} value={selected.id} options={parts}
+        {exerciseControl && !publicEnsemble ? exerciseControl : <ChallengePartControl label={t('sight.singVoice')} value={selected.id} options={parts}
           onChange={id => { release(); practiceCue.prepare(); selectPart(id); }} />}
-        <ChallengeSpeedControl speed={speed} onChange={setSpeed} />
+        <ChallengeSpeedControl speed={speed} onChange={value => { if (listening) stopAnswer(); setSpeed(value); }} />
         <ChallengeAudioToggle icon={TuningFork} label={t('sight.sustainedTonic')} pressed={drone}
           disabled={measuring} onClick={toggleTonic} />
         {playback && <ChallengeAudioToggle icon={UsersRound} label={t('sight.ensembleBacking')} pressed={accompaniment.length > 0}

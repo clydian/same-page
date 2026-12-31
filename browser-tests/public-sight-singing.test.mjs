@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { practiceWave } from '../visual-report/practice-fixture.mjs';
+import { musicXmlFixture, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('a new visitor can score, review and change drills from sample tools', { timeout: 75_000 }, async t => {
@@ -12,7 +13,7 @@ test('a new visitor can score, review and change drills from sample tools', { ti
   t.after(() => rm(directory, { recursive: true, force: true }));
   const tone = join(directory, 'microphone.wav');
   await writeFile(tone, practiceWave());
-  const fixture = await startStorageFixture({ previewEntry: true });
+  const fixture = await startStorageFixture({ previewEntry: true, authenticated: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`],
@@ -45,5 +46,29 @@ test('a new visitor can score, review and change drills from sample tools', { ti
   await page.getByRole('button', { name: '再试一次' }).click();
   await page.getByRole('combobox', { name: '视唱练习' }).selectOption('eighths');
   await expect(start).toBeEnabled();
+  // The sample owner publishes after the visitor's first session. No client deployment.
+  const owner = await browser.newPage({ locale: 'zh-CN', serviceWorkers: 'block' });
+  await signInPracticeFixture(fixture, owner.request);
+  await owner.goto(page.url());
+  const publish = '发布公开视唱题';
+  await owner.getByRole('button', { name: publish }).click();
+  const editor = owner.getByRole('dialog', { name: publish });
+  await editor.getByLabel('题目名称').fill('二声部');
+  await editor.locator('input[type=file]').setInputFiles({ name: 'duet.musicxml',
+    mimeType: 'application/vnd.recordare.musicxml+xml', buffer: musicXmlFixture(1) });
+  await editor.getByRole('button', { name: publish }).click();
+  await expect(editor).toBeHidden({ timeout: 15000 });
+  const scores = [];
+  page.on('request', request => { if (request.url().includes('/score?version=')) scores.push(request.url()); });
+  await page.reload();
+  const picker = page.getByRole('combobox', { name: '视唱练习' });
+  await expect(picker).toContainText('二声部');
+  assert.equal(scores.length, 0);
+  await picker.selectOption({ label: '二声部' });
+  const part = page.getByRole('combobox', { name: '我要唱的声部' });
+  await part.selectOption({ label: 'Alto' });
+  await expect(part).toHaveValue('1');
+  await expect(page.getByRole('button', { name: '其他声部伴奏' })).toHaveAttribute('aria-pressed', 'true');
+  assert.equal(scores.length, 1);
   assert.deepEqual(privateRequests, []);
 });

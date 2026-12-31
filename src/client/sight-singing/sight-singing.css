@@ -141,6 +141,17 @@ body:has(.challenge-workspace[data-practice]) { min-height: 100dvh; }
 .challenge-count span { width: .55rem; height: .55rem; border: 1px solid var(--muted); border-radius: 50%; }
 .challenge-count span[data-passed="true"] { background: var(--brand); border-color: var(--brand); }
 .challenge-setup, .challenge-result { display: grid; gap: .55rem; padding-block-start: .55rem; }
+.public-exercise-options, .public-question-editor, .public-question-editor form, .public-question-editor label {
+  display: grid; min-width: 0; gap: .55rem;
+}
+.public-question-editor input { min-width: 0; max-width: 100%; font: inherit; }
+.public-exercise-options > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+@media (min-width: 46rem) {
+  .public-exercise-options { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+@media (min-width: 30rem) and (max-height: 32rem) {
+  .public-exercise-options { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
 .challenge-practice-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
 .challenge-practice-controls > :nth-child(3):last-child { grid-column: span 2; }
 .challenge-option {

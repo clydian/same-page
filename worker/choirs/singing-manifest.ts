@@ -15,5 +15,5 @@ export function singingManifest(bytes: ArrayBuffer, range: QuestionBeats & { fir
   const manifest = {
     restricted: Boolean(tracks && tracks.length < parts.size),
     parts: [...parts.values()].filter(part => !tracks || tracks.includes(part.track)) };
-  return { manifest, finalBeat: beatsInVisit(document.bars[range.last]) };
+  return { manifest, lastVisit: document.visits.length - 1, finalBeat: beatsInVisit(document.bars[range.last]) };
 }
