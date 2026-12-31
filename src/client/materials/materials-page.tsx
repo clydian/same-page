@@ -145,12 +145,25 @@ export function MaterialsView({ choirId, folderId, userId, sessionId, directorie
         if (error.status === 404) directories.delete(folderId);
         else directories.clear();
         setDirectory(undefined);
+        setPreview(undefined);
         setTask(null);
       }
     });
     return () => controller.abort();
   }, [choirId, folderId, attempt, directories, userId, sessionId, writable]);
   useEffect(() => () => operation.current?.abort(), []);
+  useEffect(() => {
+    if (!writable) return;
+    const refresh = () => {
+      if (!operation.current && !document.hidden) setAttempt(value => value + 1);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [writable]);
   useEffect(() => {
     if (!restoreFolderFocus.current) return;
     // Wait for the menu overlay to release focus before focusing its replacement.

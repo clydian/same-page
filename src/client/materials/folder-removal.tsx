@@ -34,7 +34,7 @@ export function DeleteFolderDialog({ userId, choirId, entry, scores, busy, writa
   const t = useMessages("library");
   const reader = useMessages("reader");
   const [requestId] = useState(() => crypto.randomUUID());
-  const rows = useFolders<Item>(userId, materialsPath(choirId, entry.id) + "/removal");
+  const rows = useFolders<Item>(userId, "/api" + materialsPath(choirId, entry.id) + "/removal");
   const byId = new Map(rows?.map(item => [item.id, item]));
   const root = byId.get(entry.id);
   const valid = root && root.updatedAt === entry.updatedAt && root.parentId === entry.parentId;
@@ -70,7 +70,7 @@ export function DeleteFolderDialog({ userId, choirId, entry, scores, busy, writa
 
 export function RemovedFoldersDialog({ userId, choirId, busy, writable, error, onSave, onClose }: Props) {
   const t = useMessages("library");
-  const rows = useFolders<Folder>(userId, materialsPath(choirId) + "/removed");
+  const rows = useFolders<Folder>(userId, "/api" + materialsPath(choirId) + "/removed");
   return <LibraryTaskDialog title={t("materials.removedFolders")} busy={busy} onClose={onClose}>
     {!rows?.length ? <p role="status">{t(rows ? "materials.empty" : rows === null ? "materials.loadFailed" : "materials.loading")}</p> :
       <ul className="setlist-score-names" style={{ maxHeight: "36vh", overflowY: "auto" }}>{rows.map(row => <li key={row.id}>
