@@ -17,7 +17,7 @@ let releaseInitial, releaseUpdate;
 const initialGate=new Promise(resolve=>{releaseInitial=resolve;}), updateGate=new Promise(resolve=>{releaseUpdate=resolve;});
 let holdInitial=true, holdUpdate=true;
 const updateAssets = [];
-let streaming = false, interrupted = false;
+let interrupted = false;
 const options = {headless:true,serviceWorkers:'allow',viewport:{width:1024,height:768},...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH} : {})};
 try {
   const paths = process.argv.slice(2);
@@ -62,7 +62,6 @@ try {
       response.writeHead(200,file.endsWith('.sf2') ? {} : {'Content-Type':type});
       if ((id===ids[0] && holdInitial && /musicxml-engine-/.test(file)) || (file===updateManifest && holdUpdate)) {
         if (id === ids[1]) {
-          streaming = true;
           response.once('close', () => { interrupted = !response.writableEnded; });
         }
         const split = Math.min(65536, Math.floor(bytes.length / 2));
@@ -143,6 +142,9 @@ try {
       const update = registration.update.bind(registration);
       registration.update = async () => {
         delete registration.update;
+        // Chromium coalesces update() with any in-flight probe of A. Drain
+        // that job while A is still selected so the next probe must fetch B.
+        await update();
         await window.publishIncompleteB();
         return update();
       };
@@ -155,12 +157,19 @@ try {
   });
   await check.click();
   await page.waitForFunction(()=>window.installStates.includes('redundant'));
+  assert.ok(updateAssets.includes(updateManifest), 'the rejected install requested the missing B playback manifest');
   const retryCheck = page.getByRole('button',{name:'重试检查更新',exact:true});
   await expect(retryCheck).toBeEnabled();
   assert.equal(await page.evaluate(()=>document.documentElement.dataset.buildId),ids[0],'an incomplete player cannot replace A');
   console.log('Incomplete B rejected; A retained');
   failPlayer=false;
-  await retryCheck.click();
+  // The progress bar can appear many entries before the playback manifest.
+  // Wait for the held half-response itself before testing cancellation.
+  await Promise.all([
+    context.waitForEvent('response', { timeout: 30000, predicate: response =>
+      response.url() === origin + '/_releases/' + ids[1] + '/' + updateManifest && response.ok() }),
+    retryCheck.click(),
+  ]);
   const bar=page.getByRole('progressbar',{name:'更新资源准备进度'});
   await expect(bar).toBeVisible();
   await expect.poll(async()=>Number(await bar.getAttribute('value'))).toBeGreaterThan(0);
@@ -169,7 +178,6 @@ try {
   await expect(cancel).toBeEnabled();
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
-  await expect.poll(() => streaming).toBe(true);
   await cancel.click();
   const retry = page.getByRole('button', { name: '重新下载', exact: true });
   await expect(retry).toBeEnabled();
