@@ -54,7 +54,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await button("添加 2 份").click();
   await expect(names).toHaveText([a, b]);
   await expect(page.locator(".library-sort-trigger")).toHaveCount(0);
-  await capture(page, "after-list");
+
   const baseline = (await listing()).map(item => item.id);
   const invalid = await context.request.post(api, {
     headers, data: { id: crypto.randomUUID(), kind: "folder", parentId, name: "不能嵌套" },
@@ -70,7 +70,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   const read = await viewer.newPage();
   await read.goto(page.url());
   await expect(read.locator(".material-list .file-row__name")).toHaveCount(2);
-  await capture(read, "viewer");
+
   const removal = { parentId, ids: baseline };
   assert.equal((await viewer.request.post(api + "/remove-scores", {
     headers: { "x-same-page-owner-user-id": member.id }, data: removal,
@@ -101,7 +101,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   const encore = page.getByRole("checkbox", { name: b + " · 已添加" });
   await expect(encore).not.toBeChecked();
   await encore.check();
-  await capture(page, "after-picker");
+
   await page.route(api + "/scores", async route => {
     const first = await route.fetch();
     assert.deepEqual(await (await route.fetch()).json(), await first.json());
@@ -109,14 +109,14 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   }, { times: 1 });
   await button("添加 1 份").click();
   await expect(names).toHaveText([b, a, b]);
-  await capture(page, "after-repeat");
+
   await button("添加乐谱").click();
-  await capture(page, "count");
-  await button("取消").click();
+
+  await page.keyboard.press("Escape");
   const removeScores = async indexes => {
     await button("选择移除").click();
     for (const index of indexes) await page.getByRole("dialog").getByRole("checkbox").nth(index).check();
-    await capture(page, "remove" + indexes.length);
+
     await button(`移除 ${indexes.length} 项`).click();
   };
   await removeScores([0]);
@@ -150,10 +150,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   for (const name of [a,b]) await page.getByRole("checkbox", { name }).check();
   await button("添加 2 份").click();
   await expect(names).toHaveCount(3);
-  await capture(page, "after-folder");
+
   await button("选择移除").click();
   await page.getByRole("dialog").getByRole("checkbox").first().check();
-  await capture(page, "folder-remove");
+
   await page.route(api + "/remove-scores", route => route.abort(), { times: 1 });
   await button("移除 1 项").click();
   await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
@@ -228,13 +228,13 @@ test("main screenshots", { timeout: 160000 }, async t => {
 
   let writes = 0;
   page.on("request", request => { if (request.url() === api + "/order") writes++; });
-  await capture(page, "before-list");
+
   await button(a + " 的操作").click();
-  await capture(page, "before-menu");
+
   await page.keyboard.press("Escape");
   await button("添加乐谱").click();
-  await capture(page, "before-picker");
-  await button("取消").click();
+
+  await page.keyboard.press("Escape");
   await page.goto(drive + "/materials");
   await button("新建资料").click();
   await button("添加乐谱引用").click();
