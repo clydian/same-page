@@ -29,7 +29,7 @@ export function RouteContent({ children, showHeader = true, resetKey }: { childr
   </RouteErrorBoundary>;
 }
 
-function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean; showHeader?: boolean }) {
+export function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean; showHeader?: boolean }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
   const glossary = useMessages("glossary");
