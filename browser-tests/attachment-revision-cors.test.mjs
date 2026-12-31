@@ -139,14 +139,23 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       if (name === 'chromium') {
         // Chromium reports both denied and unreachable metadata as unsupported media.
         await page.goto(library);
-        await mode('direct'); await mode('auto');
+        // Cached rows can appear before online access is confirmed. In this owner
+        // fixture the upload button becomes enabled when audio can request metadata.
+        await expect(page.locator('.upload-fab')).toBeEnabled();
+        // A slow attachment list can switch routes before the audio request.
+        // Keep setup on direct, then let auto handle the real 403 and retry.
+        await mode('direct');
+        const directFile = url => url.origin === origins.direct && url.pathname.endsWith('/file');
+        await page.route(directFile, async route => {
+          await mode('auto');
+          await route.continue();
+        }, { times: 1 });
         network.attachmentFault = 403;
         await openAttachment('跨域录音.mp3');
         const retry = page.getByRole('button', { name: '重试', exact: true });
         await expect(retry).toBeVisible();
         assert.equal(await page.locator('audio').evaluate(audio => new URL(audio.src).origin), origins.direct);
         network.attachmentFault = null;
-        const directFile = url => url.origin === origins.direct && url.pathname.endsWith('/file');
         await page.route(directFile, route => route.abort('connectionreset'));
         await retry.click();
         await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled({ timeout: 12_000 });
