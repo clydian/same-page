@@ -72,5 +72,6 @@
   "count": "Roll call pending",
   "record": "Actual attendance",
   "every": "All",
-  "custom": "Custom range"
+  "custom": "Custom range",
+  "discardDraft": "Discard draft and view latest event"
 }

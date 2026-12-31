@@ -72,5 +72,6 @@
   "count": "Appel en attente",
   "record": "Présence réelle",
   "every": "Tous",
-  "custom": "Période personnalisée"
+  "custom": "Période personnalisée",
+  "discardDraft": "Abandonner le brouillon et voir la dernière version"
 }

@@ -72,5 +72,6 @@
   "count": "待点名",
   "record": "实际出席",
   "every": "全部",
-  "custom": "自定义区间"
+  "custom": "自定义区间",
+  "discardDraft": "放弃草稿并查看最新活动"
 }

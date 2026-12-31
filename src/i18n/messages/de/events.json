@@ -72,5 +72,6 @@
   "count": "Erfassung offen",
   "record": "Anwesenheit",
   "every": "Alle",
-  "custom": "Eigener Zeitraum"
+  "custom": "Eigener Zeitraum",
+  "discardDraft": "Entwurf verwerfen und aktuellen Termin anzeigen"
 }

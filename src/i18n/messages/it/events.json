@@ -72,5 +72,6 @@
   "count": "Appello in attesa",
   "record": "Presenza effettiva",
   "every": "Tutti",
-  "custom": "Intervallo personalizzato"
+  "custom": "Intervallo personalizzato",
+  "discardDraft": "Scarta la bozza e vedi l’evento aggiornato"
 }

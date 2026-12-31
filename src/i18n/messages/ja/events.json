@@ -72,5 +72,6 @@
   "count": "点呼待ち",
   "record": "出席記録",
   "every": "すべて",
-  "custom": "期間を指定"
+  "custom": "期間を指定",
+  "discardDraft": "下書きを破棄して最新の予定を表示"
 }

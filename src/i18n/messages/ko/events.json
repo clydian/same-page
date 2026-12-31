@@ -72,5 +72,6 @@
   "count": "출석 대기",
   "record": "실제 출석",
   "every": "전체",
-  "custom": "사용자 지정"
+  "custom": "사용자 지정",
+  "discardDraft": "초안 삭제 후 최신 일정 보기"
 }

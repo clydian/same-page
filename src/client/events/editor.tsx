@@ -5,7 +5,7 @@ import { day } from "./report";
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
 export function Editor({
-  event,
+  event: latest,
   data,
   disabled,
   save,
@@ -18,6 +18,9 @@ export function Editor({
   close: (id?: string) => void;
 }) {
   const t = useLabels();
+  // Background reads must never advance an open form's optimistic lock.
+  const [event] = useState(latest);
+  const stale = latest?.id !== event?.id || latest?.revision !== event?.revision;
   const [series] = useState(() => crypto.randomUUID());
   const [weekly, repeat] = useState(false),
     [all, setAll] = useState(!event?.invite),
@@ -29,6 +32,7 @@ export function Editor({
   ];
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (disabled || stale) return;
     const form = new FormData(e.currentTarget);
     const get = (key: string) => String(form.get(key) ?? "").trim();
     const invite = all ? null : form.getAll("people").map(String);
@@ -82,11 +86,16 @@ export function Editor({
           ‹ {t.back}
         </button>
         <h1>{event ? t.edit : t.create}</h1>
-        <button disabled={disabled} className="ev-primary">
+        <button disabled={disabled || stale} className="ev-primary">
           {t.save}
         </button>
       </div>
-      {error && <p role="alert">{t.invalid}</p>}
+      {stale ? (
+        <div className="ev-bar" role="alert">
+          {t.conflict}
+          <button type="button" onClick={() => close()}>{t.discardDraft}</button>
+        </div>
+      ) : error && <p role="alert">{t.invalid}</p>}
       <div className="ev-fields">
         <label>
           {t.name}

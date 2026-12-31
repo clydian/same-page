@@ -72,5 +72,6 @@
   "count": "Chamada pendente",
   "record": "Presença real",
   "every": "Todos",
-  "custom": "Intervalo personalizado"
+  "custom": "Intervalo personalizado",
+  "discardDraft": "Descartar rascunho e ver evento atualizado"
 }

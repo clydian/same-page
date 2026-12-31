@@ -72,5 +72,6 @@
   "count": "Lista pendiente",
   "record": "Asistencia real",
   "every": "Todos",
-  "custom": "Rango personalizado"
+  "custom": "Rango personalizado",
+  "discardDraft": "Descartar borrador y ver evento actualizado"
 }
