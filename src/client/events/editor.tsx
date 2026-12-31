@@ -98,6 +98,7 @@ export function Editor({
       )
     )
       close(event?.id ?? series + "-0");
+    else if (event && slots[0].starts <= Date.now()) setError(true);
   }
   return (
     <form className="ev-editor" onSubmit={(e) => void submit(e)}>

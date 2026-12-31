@@ -549,6 +549,11 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  const later={id:series+"-1",revision:0};
  const batch={...event,action:"edit",slot:create.slots[0],future:true,following:[later],
    details:{...details,title:"Renamed",zone:"America/Los_Angeles"}};
+ // Moving the anchor into yesterday would leave only the second slot in the future.
+ const beforeMove=(await read()).events;
+ const yesterday=starts-86400000;
+ expect((await send(owner,{...batch,slot:{starts:yesterday,ends:yesterday+60000}})).status).toBe(409);
+ expect((await read()).events).toEqual(beforeMove);
  await env.DB.prepare("UPDATE drive_events SET details=json_set(details,'$.zone','Asia/Shanghai') WHERE id=?")
    .bind(later.id).run();
  const exception={...later,action:"edit",slot:{...create.slots[1],ends:starts+604920000},future:false,

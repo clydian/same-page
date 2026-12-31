@@ -185,14 +185,14 @@ eventRoutes.post(root, async (c) => {
       // JSON Merge Patch removes nulls. Restore explicit invite:null for the all-member roster.
       result = await run(
         `, base AS MATERIALIZED (SELECT e.* FROM drive_events e JOIN actor a USING(choir_id)
- WHERE a.edit AND e.id=?4 AND e.revision=?5 AND NOT e.cancelled AND e.starts>?6 AND ${refs})
+ WHERE a.edit AND e.id=?4 AND e.revision=?5 AND NOT e.cancelled AND e.starts>?6 AND e.starts+?7>?6 AND ${refs})
  ${checkedSeries("?9")}
  UPDATE drive_events AS d SET details=json_set(json_patch(d.details,?3),
    '$.invite', json(coalesce(?3->'$.invite', d.details->'$.invite')),
    '$.ends', CASE WHEN ?7=0 AND ?8=(SELECT (details->>'$.ends')-starts FROM base)
      THEN d.details->>'$.ends' ELSE starts+?7+?8 END),
  starts=starts+?7,revision=revision+1
- WHERE id IN (SELECT id FROM targets) AND starts+?7>?6`,
+ WHERE id IN (SELECT id FROM targets)`,
         changes(JSON.parse(original.details), x.details),
         x.id,
         x.revision,
