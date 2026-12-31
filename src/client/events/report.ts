@@ -5,6 +5,9 @@ export function day(time: number, zone: string) {
     time,
   );
 }
+export function categoryKey(event: DriveEvent) {
+  return event.preset ?? "custom:" + event.category;
+}
 export function report(events: DriveEvent[], from: string, to: string, now: number) {
   const held = events.filter(
     (e) => !e.cancelled && e.ends <= now && day(e.starts, e.zone) >= from && day(e.starts, e.zone) <= to,
@@ -15,7 +18,8 @@ export function report(events: DriveEvent[], from: string, to: string, now: numb
     { name: string; counts: Map<string, number>; records: { event: DriveEvent; mark: Mark }[] }
   >();
   for (const event of held) {
-    categories.set(event.category, (categories.get(event.category) ?? 0) + 1);
+    const key = categoryKey(event);
+    categories.set(key, (categories.get(key) ?? 0) + 1);
     if (!event.attendance) continue;
     for (const p of event.people) {
       if (!people.has(p.member)) people.set(p.member, { name: p.name, counts: new Map(), records: [] });
@@ -23,7 +27,7 @@ export function report(events: DriveEvent[], from: string, to: string, now: numb
       row.name = p.name;
       row.records.push({ event, mark: p.mark });
       if (event.completed && (p.mark === "present" || p.mark === "late"))
-        row.counts.set(event.category, (row.counts.get(event.category) ?? 0) + 1);
+        row.counts.set(key, (row.counts.get(key) ?? 0) + 1);
     }
   }
   return {

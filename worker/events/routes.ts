@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { marks, replies, type Participant, type Schedule, type Resource, type Person } from "../../src/shared/events";
+import { marks, presets, replies, type Participant, type Schedule, type Resource, type Person } from "../../src/shared/events";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
 import { limitDriveMutation } from "../security/drive-rate-limit";
@@ -15,6 +15,7 @@ const slot = z
   .refine((v) => v.starts > 0 && v.ends > v.starts && v.ends < 8640000000000000);
 const details = z.object({
   title: z.string().trim().min(1).max(140),
+  preset: z.enum(presets).optional(),
   category: z.string().trim().min(1).max(48),
   place: z.string().max(200),
   note: z.string().max(3000),
@@ -146,7 +147,11 @@ eventRoutes.post(root, async (c) => {
       result = await run(
         `, base AS MATERIALIZED (SELECT e.* FROM drive_events e JOIN actor a USING(choir_id)
  WHERE a.edit AND e.id=?4 AND e.revision=?5 AND NOT e.cancelled AND e.starts>?6 AND ${refs})
- UPDATE drive_events AS d SET details=json_set(?3,'$.ends',starts+?7+?8), starts=starts+?7,revision=revision+1
+ UPDATE drive_events AS d SET details=json_set(?3,
+   '$.zone', d.details->>'$.zone',
+   '$.ends', CASE WHEN ?7=0 AND ?8=(SELECT (details->>'$.ends')-starts FROM base)
+     THEN d.details->>'$.ends' ELSE starts+?7+?8 END),
+ starts=starts+?7,revision=revision+1
  WHERE EXISTS(SELECT 1 FROM base b WHERE d.id=b.id OR (?9 AND d.series=b.series AND d.starts>b.starts AND NOT d.cancelled))
  AND starts+?7>?6 AND d.choir_id=?1`,
         JSON.stringify(x.details),

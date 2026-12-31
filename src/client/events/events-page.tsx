@@ -4,7 +4,8 @@ import { marks, replies, type DriveEvent } from "../../shared/events";
 import { useSchedule } from "./use-schedule";
 import { Editor } from "./editor";
 import { Statistics } from "./statistics";
-import { useLabels } from "./labels";
+import { categoryKey } from "./report";
+import { categoryLabel, useLabels } from "./labels";
 import { readerHref } from "../reader/reader-entry";
 import "./events.css";
 
@@ -89,7 +90,8 @@ export default function Events({
     );
   const { events, actor, take } = data;
   const event = events.find((e) => e.id === eventId);
-  const list = events.filter((e) => !category || e.category === category);
+  const categories = new Map(events.map((e) => [categoryKey(e), categoryLabel(e, t)]));
+  const list = events.filter((e) => !category || categoryKey(e) === category);
   const tabs = ["upcoming", "past", "stats"] as const;
   const view = eventId === "past" ? "past" : eventId === "stats" ? "stats" : "upcoming";
   const visible = view === "past" ? list.filter((e) => e.ends <= now).reverse() : list.filter((e) => e.ends > now);
@@ -135,14 +137,14 @@ export default function Events({
           <button aria-pressed={!category} onClick={() => filter("")}>
             {t.every}
           </button>
-          {[...new Set(events.map((e) => e.category))].map((c) => (
+          {Array.from(categories, ([c, label]) => (
             <button key={c} aria-pressed={category === c} onClick={() => filter(category === c ? "" : c)}>
-              {c}
+              {label}
             </button>
           ))}
         </div>
         {view === "stats" ? (
-          <Statistics root={root} events={list} now={now} exportable={take && writable && !queue.length} />
+          <Statistics labels={categories} root={root} events={list} now={now} exportable={take && writable && !queue.length} />
         ) : (
           <>
             {!visible.length && <p className="ev-empty">{t.empty}</p>}
@@ -156,7 +158,7 @@ export default function Events({
                     <span>
                       <strong>{e.title}</strong>
                       <small>
-                        {[e.category, e.place].filter(Boolean).join(" · ")}
+                        {[categoryLabel(e, t), e.place].filter(Boolean).join(" · ")}
                         {e.resources.length ? " · ♫ " + e.resources.length : ""}
                       </small>
                     </span>
@@ -201,7 +203,7 @@ export default function Events({
       </div>
       <article>
         <small>
-          {e.category}
+          {categoryLabel(e, t)}
           {e.cancelled ? " · " + t.cancelled : ""}
         </small>
         <h1>{e.title}</h1>

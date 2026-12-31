@@ -28,3 +28,27 @@ it("keeps the draft on its original revision until the editor is explicitly reop
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ revision: 1, details: expect.objectContaining({ place: "B" }) }));
 });
+
+it("edits in the event's calendar and preserves exact instants for a title change", () => {
+  const starts = Date.UTC(2026, 11, 31, 16, 30, 15);
+  const event: DriveEvent = {
+    id: "a", series: "a", revision: 1, title: "A", place: "", note: "", category: "Rehearsal", preset: "rehearsal",
+    starts, ends: starts + 3600000, zone: "Asia/Shanghai",
+    rsvp: false, attendance: true, resources: [], invite: null, people: [], cancelled: 0, completed: 0,
+  };
+  const save = vi.fn().mockResolvedValue(false);
+  const { container } = render(<Editor event={event} disabled={false} save={save} close={vi.fn()}
+    data={{ events: [event], members: [], resources: [], actor: "owner", take: true, edit: true }} />);
+  const input = (name: string) => container.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
+  expect(input("category")).toHaveValue("排练");
+  expect(input("date")).toHaveValue("2027-01-01");
+  expect(input("start")).toHaveValue("00:30");
+  fireEvent.change(input("title"), { target: { value: "B" } });
+  fireEvent.submit(container.querySelector("form")!);
+  expect(save.mock.calls[0][0]).toMatchObject({
+    details: { title: "B", zone: event.zone, preset: "rehearsal" }, slot: { starts, ends: event.ends },
+  });
+  fireEvent.change(input("start"), { target: { value: "00:45" } });
+  fireEvent.submit(container.querySelector("form")!);
+  expect(save.mock.calls[1][0].slot.starts).toBe(Date.UTC(2026, 11, 31, 16, 45));
+});

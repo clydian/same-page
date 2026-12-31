@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import type { DriveEvent, Schedule, Details, Occurrence } from "../../shared/events";
-import { useLabels } from "./labels";
+import { fromAbsolute, parseDateTime } from "@internationalized/date";
+import { presets, type DriveEvent, type Schedule, type Details, type Occurrence } from "../../shared/events";
+import { categoryLabel, useLabels } from "./labels";
 import { day } from "./report";
-const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const clock = (ms: number) => new Date(ms).toTimeString().slice(0, 5);
+function clock(ms: number, zone: string) {
+  return fromAbsolute(ms, zone).toString().slice(11, 16);
+}
 export function Editor({
   event: latest,
   data,
@@ -20,6 +22,7 @@ export function Editor({
   const t = useLabels();
   // Background reads must never advance an open form's optimistic lock.
   const [event] = useState(latest);
+  const zone = event?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const stale = latest?.id !== event?.id || latest?.revision !== event?.revision;
   const [series] = useState(() => crypto.randomUUID());
   const [weekly, repeat] = useState(false),
@@ -28,7 +31,7 @@ export function Editor({
   const [start] = useState(() => event?.starts ?? Math.ceil((Date.now() + 60000) / 3600000) * 3600000);
   const end = event?.ends ?? Math.min(start + 3600000, new Date(start).setHours(23, 59));
   const categories = [
-    ...new Set([...data.events.map((e) => e.category), t.rehearsal, t.concert, t.meeting, t.exchange, t.other]),
+    ...new Set([...data.events.map((e) => categoryLabel(e, t)), ...presets.map((key) => t[key])]),
   ];
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -36,9 +39,12 @@ export function Editor({
     const form = new FormData(e.currentTarget);
     const get = (key: string) => String(form.get(key) ?? "").trim();
     const invite = all ? null : form.getAll("people").map(String);
+    const category = get("category");
+    const unchanged = event && category === categoryLabel(event, t);
     const details: Details = {
       title: get("title"),
-      category: get("category"),
+      category: unchanged ? event.category : category,
+      preset: unchanged ? event.preset : presets.find((key) => t[key] === category),
       place: get("place"),
       note: get("note"),
       rsvp: form.has("rsvp"),
@@ -48,14 +54,23 @@ export function Editor({
       zone,
     };
     const date = get("date");
-    const a = new Date(date + "T" + get("start")),
-      b = new Date(date + "T" + get("end"));
     const slots: Occurrence[] = [];
-    const until = weekly ? get("until") : date;
-    while (day(a.getTime(), zone) <= until && slots.length <= 53) {
-      slots.push({ starts: a.getTime(), ends: b.getTime() });
-      a.setDate(a.getDate() + 7);
-      b.setDate(b.getDate() + 7);
+    if (event) {
+      // Preserve exact instants, including the second occurrence of a repeated wall time.
+      const instant = (time: string, original: number) =>
+        date === day(original, zone) && time === clock(original, zone)
+          ? original
+          : parseDateTime(date + "T" + time).toDate(zone).getTime();
+      slots.push({ starts: instant(get("start"), start), ends: instant(get("end"), end) });
+    } else {
+      const a = new Date(date + "T" + get("start")),
+        b = new Date(date + "T" + get("end"));
+      const until = weekly ? get("until") : date;
+      while (day(a.getTime(), zone) <= until && slots.length <= 53) {
+        slots.push({ starts: a.getTime(), ends: b.getTime() });
+        a.setDate(a.getDate() + 7);
+        b.setDate(b.getDate() + 7);
+      }
     }
     if (
       !details.title ||
@@ -109,7 +124,7 @@ export function Editor({
             required
             maxLength={48}
             placeholder={t.other}
-            defaultValue={event?.category}
+            defaultValue={event && categoryLabel(event, t)}
           />
         </label>
         <datalist id="categories">
@@ -125,11 +140,11 @@ export function Editor({
         </label>
         <label>
           {t.start}
-          <input type="time" name="start" required defaultValue={clock(start)} />
+          <input type="time" name="start" required defaultValue={clock(start, zone)} />
         </label>
         <label>
           {t.end}
-          <input type="time" name="end" required defaultValue={clock(end)} />
+          <input type="time" name="end" required defaultValue={clock(end, zone)} />
         </label>
       </div>
       {!event && (

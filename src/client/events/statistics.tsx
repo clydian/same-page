@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import type { DriveEvent } from "../../shared/events";
 import { useCompactLayout } from "../platform/use-compact-layout";
 import { useLabels } from "./labels";
-import { report, download, day } from "./report";
+import { categoryKey, report, download, day } from "./report";
 export function Statistics({
+  labels,
   events,
   root,
   now,
   exportable,
 }: {
+  labels: Map<string, string>;
   events: DriveEvent[];
   root: string;
   now: number;
@@ -36,7 +38,7 @@ export function Statistics({
     t.absent,
     t.unknown,
     t.count,
-    ...categories.keys(),
+    ...Array.from(categories.keys(), (key) => labels.get(key)!),
   ];
   const matrix = rows.map((r) => [
     r.name || "—",
@@ -49,7 +51,7 @@ export function Statistics({
     r.unknown,
     r.pending,
     ...Array.from(categories.keys(), (k) =>
-      r.records.some(({ event }) => event.category === k && event.completed) ? (r.counts.get(k) ?? 0) : "",
+      r.records.some(({ event }) => categoryKey(event) === k && event.completed) ? (r.counts.get(k) ?? 0) : "",
     ),
   ]);
   function records(row: (typeof rows)[number]) {
@@ -90,7 +92,7 @@ export function Statistics({
               download([
                 [t.from, from, t.to, to],
                 [t.category, t.total],
-                ...Array.from(categories),
+                ...Array.from(categories, ([key, n]) => [labels.get(key)!, n]),
                 [],
                 columns,
                 ...matrix,
@@ -100,7 +102,7 @@ export function Statistics({
                   e.people.map((p) => [
                     day(e.starts, e.zone),
                     e.title,
-                    e.category,
+                    labels.get(categoryKey(e))!,
                     p.name,
                     e.rsvp ? t[p.reply ?? "waiting"] : "",
                     e.attendance ? (e.completed ? t[p.mark ?? "unknown"] : t.count) : "",
@@ -133,14 +135,14 @@ export function Statistics({
           </strong>
           {Array.from(categories, ([name, n]) => (
             <span key={name}>
-              {name} <b>{n}</b>
+              {labels.get(name)} <b>{n}</b>
             </span>
           ))}
         </summary>
         {held.map((e) => (
           <Link key={e.id} className="ev-bar" to={root + "/" + e.id}>
             {day(e.starts, e.zone)} · {e.title}
-            <span>{e.category}</span>
+            <span>{labels.get(categoryKey(e))}</span>
           </Link>
         ))}
       </details>

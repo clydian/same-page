@@ -10,7 +10,8 @@ it("counts ended events independently from confirmed participation and withholds
     starts: Date.UTC(2026, 0, 5),
     ends: Date.UTC(2026, 0, 5, 2),
     title: "A",
-    category: "Rehearsal",
+    category: "排练",
+    preset: "rehearsal",
     zone: "UTC",
     place: "",
     note: "",
@@ -22,8 +23,8 @@ it("counts ended events independently from confirmed participation and withholds
     attendance: true,
     people: [{ name: "Former", member: "1", mark: "late", reply: "yes", version: 1 }],
   };
-  const waiting = { ...rehearsal, id: "b", completed: 0, people: [{ ...rehearsal.people[0], mark: null }] };
-  const meeting = { ...waiting, id: "c", category: "Meeting", attendance: false, rsvp: false };
+  const waiting = { ...rehearsal, id: "b", category: "Rehearsal", completed: 0, people: [{ ...rehearsal.people[0], mark: null }] };
+  const meeting = { ...waiting, id: "c", category: "rehearsal", preset: undefined, attendance: false, rsvp: false };
   const result = report(
     [rehearsal, waiting, meeting, { ...rehearsal, id: "d", cancelled: 1 }],
     "2026-01-01",
@@ -32,9 +33,9 @@ it("counts ended events independently from confirmed participation and withholds
   );
   expect(result.held).toHaveLength(3);
   expect([...result.categories]).toEqual([
-    ["Rehearsal", 2],
-    ["Meeting", 1],
+    ["rehearsal", 2],
+    ["custom:rehearsal", 1],
   ]);
   expect(result.rows[0]).toMatchObject({ attended: 1, late: 1, absent: 0, pending: 1, unknown: 0, rate: null });
-  expect([...result.rows[0].counts]).toEqual([["Rehearsal", 1]]);
+  expect([...result.rows[0].counts]).toEqual([["rehearsal", 1]]);
 });

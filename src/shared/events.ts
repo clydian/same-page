@@ -12,9 +12,11 @@ export type Resource = {
   score: string | null;
 };
 export type Participant = Person & { mark: Mark; reply: Reply; version: number };
+export const presets = ["rehearsal", "concert", "meeting", "exchange", "other"] as const;
 export type Details = {
   title: string;
   category: string;
+  preset?: (typeof presets)[number];
   place: string;
   note: string;
   zone: string;
