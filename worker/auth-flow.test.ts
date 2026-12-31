@@ -29,6 +29,7 @@ import { hashRateLimitIdentity } from "./security/rate-limit";
 import {
   cookieFrom,
   registerWithPassword,
+  seedSession,
   signInWithPassword,
 } from "./test/auth";
 
@@ -97,21 +98,19 @@ afterEach(() => {
 describe("authentication and choir boundaries", () => {
   it.each(["/api/auth/get-session", "/api/choirs", "/api/user/lifecycle"])(
     "renews a legacy session and its browser cookie through %s", async (path) => {
-      const registration = await registerWithPassword({ callWorker, email: "legacy-session@example.test", latestOtp });
-      const sessionResponse = await callWorker("/api/auth/get-session", { headers: { cookie: registration.cookie } });
-      const initial = await sessionResponse.json() as { session: { id: string } };
+      const { sessionId, cookie } = await seedSession("legacy-session@example.test");
       // Fixture from a deployed client: its seven-day session has one day left.
       await env.DB.prepare("UPDATE session SET expires_at = ?, updated_at = ? WHERE id = ?")
-        .bind(Date.now() + 86_400_000, Date.now() - 6 * 86_400_000, initial.session.id).run();
-      const response = await callWorker(path, { headers: { cookie: registration.cookie } });
+        .bind(Date.now() + 86_400_000, Date.now() - 6 * 86_400_000, sessionId).run();
+      const response = await callWorker(path, { headers: { cookie } });
       expect(response.status).toBe(200);
-      const renewal = response.headers.getSetCookie().find(cookie => cookie.startsWith(registration.cookie.split("=", 1)[0] + "="));
+      const renewal = response.headers.getSetCookie().find(value => value.startsWith(cookie.split("=", 1)[0] + "="));
       expect(renewal?.includes("Max-Age=15552000")).toBe(true);
-      expect(renewal?.split(";", 1)[0] === registration.cookie).toBe(true);
+      expect(renewal?.split(";", 1)[0] === cookie).toBe(true);
       expect(response.headers.get("cache-control")).toContain("no-store");
-      const current = await callWorker("/api/auth/get-session", { headers: { cookie: registration.cookie } });
+      const current = await callWorker("/api/auth/get-session", { headers: { cookie } });
       const body = await current.json() as { session: { id: string; expiresAt: string } };
-      expect(body.session.id).toBe(initial.session.id);
+      expect(body.session.id).toBe(sessionId);
       expect(new Date(body.session.expiresAt).getTime() - Date.now()).toBeGreaterThan(15_552_000_000 - 60_000);
     },
   );
