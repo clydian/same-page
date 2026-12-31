@@ -454,8 +454,8 @@ it('publishes voice-neutral challenges only to active drive members and fences s
     headers: { cookie: readerCookie, 'x-same-page-owner-user-id': reader } })).status).toBe(409);
   expect((await publishOwn(memberFields, reader, readerCookie, `${otherPath}/${crypto.randomUUID()}`)).status).toBe(409);
 
-  await env.DB.prepare('UPDATE memberships SET permissions = ? WHERE user_id = ? AND choir_id = ?')
-    .bind(JSON.stringify({ operations: ['editDriveInfo'], sharedLayers: [] }), reader, choirId).run();
+  await env.DB.prepare('UPDATE memberships SET manage_exercises = 1 WHERE user_id = ? AND choir_id = ?')
+    .bind(reader, choirId).run();
   expect((await publish({ ...fields, voice: '0:0:0' })).status).toBe(400);
   expect((await publish({ ...fields, ...officialVersion, revision: 2 }, reader, readerCookie)).status).toBe(409);
   expect(await (await publish({ ...fields, ...officialVersion, title: '更新题' }, reader, readerCookie)).json()).toMatchObject({ question: { title: '更新题', version: 1 } });

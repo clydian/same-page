@@ -300,3 +300,8 @@
     min-block-size: 44px;
   }
 }
+
+.permission-matrix fieldset { margin: 1rem 0 0; padding: 0; border: 0; min-inline-size: 0; }
+.permission-matrix legend, .member-permission-group h4 {
+  margin: .65rem 0 .15rem; padding: 0; font-size: .85rem; font-weight: 600; color: var(--muted);
+}

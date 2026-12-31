@@ -17,7 +17,7 @@ import {
 } from "../../src/shared/scores";
 import { pdfUploadIdSchema } from "../../src/shared/pdf-uploads";
 import { requireOperation, memberCapabilities, operationPredicate } from "../permissions/access";
-import { noCapabilities, effectiveCapabilities, permissionSetSchema, type Operation } from "../../src/shared/drive-permissions";
+import { noCapabilities, type Operation } from "../../src/shared/drive-permissions";
 import { resolveContextChoirReadAccess } from "../auth/choir-read-access";
 import {
   resolveContextPrincipal,
@@ -77,7 +77,7 @@ scoreRoutes.get("/choirs/:choirId/bootstrap", async (context) => {
               choirs.guest_admission_mode, choirs.storage_used_bytes,
               choirs.storage_limit_bytes, choirs.is_preview_entry,
               memberships.id AS membership_id,
-              memberships.permissions, memberships.management_scope, choirs.owner_membership_id,
+              memberships.manage_exercises, memberships.arrange_setlists, memberships.permissions, memberships.management_scope, choirs.owner_membership_id,
               memberships.status AS membership_status,
               CASE WHEN choirs.id = ? AND choirs.guest_session_version = ?
                 THEN 1 ELSE 0 END AS guest_access,
@@ -113,7 +113,8 @@ scoreRoutes.get("/choirs/:choirId/bootstrap", async (context) => {
     if (drive.membership_id && drive.membership_status === "active") {
       return {
         kind: "membership" as const,
-        capabilities: effectiveCapabilities(drive.owner_membership_id === drive.membership_id, permissionSetSchema.parse(JSON.parse(drive.permissions!)), permissionSetSchema.parse(JSON.parse(drive.management_scope!))),
+        capabilities: memberCapabilities({ isOwner: drive.owner_membership_id === drive.membership_id,
+          permissions: drive.permissions!, managementScope: drive.management_scope! }),
       };
     }
     if (userId && drive.is_preview_entry === 1 && drive.guest_admission_mode === "open") {
@@ -148,6 +149,10 @@ scoreRoutes.get("/choirs/:choirId/bootstrap", async (context) => {
     permissions: {
       capabilities: access.capabilities,
       access: access.kind,
+      ...(access.kind === "membership" && { rehearsal: {
+        canManageExercises: access.capabilities.isOwner || !!drive.manage_exercises,
+        canArrangeSetlists: access.capabilities.isOwner || !!drive.arrange_setlists,
+      } }),
     },
   });
 });
@@ -606,6 +611,7 @@ type DriveBootstrapRow = {
   storage_used_bytes: number;
   storage_limit_bytes: number;
   membership_id: string | null;
+  manage_exercises: number; arrange_setlists: number;
   permissions: string | null; management_scope: string | null; owner_membership_id: string;
   membership_status: "active" | "removed" | null;
   guest_access: 0 | 1;

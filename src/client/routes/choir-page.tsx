@@ -443,7 +443,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
         onManualOrderSaved={() => updateMaterialsSort("manual")}
         onFolderOpen={() => rememberMaterials()} onDirectoryChange={setMaterialDirectory} scoreActions={scoreActions}
-        writable={writable} capabilities={capabilities} scores={result.scores} />
+        writable={writable} capabilities={capabilities} canArrangeSetlists={result.permissions.rehearsal?.canArrangeSetlists} scores={result.scores} />
     </DrivePage>
     {attachmentSelection && rowScores.some(score => score.id === attachmentSelection.score.id) && attachmentDialog}
     {playbackScore && referenceIds.has(playbackScore.id) && playbackDialog}</>;

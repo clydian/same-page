@@ -373,6 +373,52 @@ it("delegates only a bounded grant scope, protects trustees and keeps issued gra
   expect((await callWorker(`/api/choirs/${choirId}/join-code`, { headers: { cookie: target.cookie } })).status).toBe(403);
 });
 
+it("mirrors legacy edits during deployment and fences the old writer after a split", async () => {
+  const owner = await person("transition-owner@example.test"), member = await person("transition-member@example.test");
+  const choirId = await drive(owner, member), id = (await state(member.cookie)).memberships[0].id;
+  const path = `/api/choirs/${choirId}/memberships`;
+  const set = (enabled: boolean) => ({ operations: enabled ? ["editDriveInfo"] : [], sharedLayers: [] });
+  // The deployed Worker only updates these legacy columns and the membership revision.
+  const legacy = (use: boolean, grant: boolean) => env.DB.prepare(`UPDATE memberships SET permissions = ?,
+    management_scope = ?, spend_credits = 0, grant_credits = 0, lifecycle_revision = lifecycle_revision + 1 WHERE id = ?`)
+    .bind(JSON.stringify(set(use)), JSON.stringify(set(grant)), id).run();
+  const read = async () => (await callWorker(path + "?rehearsal=1", { headers: { cookie: member.cookie } })).json();
+  await legacy(true, false);
+  expect(await read()).toMatchObject({ capabilities: { operations: { operations: ["editDriveInfo", "manageExercises"] } } });
+  await legacy(false, true);
+  expect(await read()).toMatchObject({ capabilities: { operations: set(false), management: { operations: ["editDriveInfo", "manageExercises"] } } });
+  const split = await callWorker(`${path}/${id}/permissions?rehearsal=1`, { method: "PUT", headers: { cookie: owner.cookie, "content-type": "application/json" },
+    body: JSON.stringify({ expectedRevision: 2, operations: { ...set(true), sharedLayers: ["S"] }, management: set(false) }) });
+  expect(split.status).toBe(204);
+  await expect(legacy(true, true)).rejects.toThrow("permission_writer_outdated");
+  await env.DB.prepare("DELETE FROM choir_shared_layer_settings WHERE choir_id = ? AND slot = 'S'").bind(choirId).run();
+  expect(await read()).toMatchObject({ capabilities: { operations: set(true) } });
+  expect(await env.DB.prepare("SELECT renameDrive, editDriveInfo, manage_exercises, grant_exercises FROM membership_capabilities WHERE id = ?")
+    .bind(id).first()).toEqual({ renameDrive: 1, editDriveInfo: 0, manage_exercises: 0, grant_exercises: 0 });
+});
+
+it("keeps rehearsal delegation bounded and preserves unseen grants on legacy saves", async () => {
+  const owner = await person("owner-rehearsal@example.test");
+  const trustee = await person("trustee-rehearsal@example.test");
+  const target = await person("target-rehearsal@example.test");
+  const choirId = await drive(owner, trustee);
+  const trusteeId = (await state(trustee.cookie)).memberships[0].id;
+  const targetId = crypto.randomUUID();
+  await env.DB.prepare("INSERT INTO memberships (id, choir_id, user_id, display_name) VALUES (?, ?, ?, '目标')").bind(targetId, choirId, target.id).run();
+  const base = `/api/choirs/${choirId}/memberships`;
+  const update = (cookie: string, id: string, expectedRevision: number, operations: string[], grants: string[] = [], query = "?rehearsal=1") =>
+    callWorker(`${base}/${id}/permissions${query}`, { method: "PUT", headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ expectedRevision, operations: { operations, sharedLayers: [] }, management: { operations: grants, sharedLayers: [] } }) });
+  expect((await update(owner.cookie, trusteeId, 0, [], ["arrangeSetlists"])).status).toBe(204);
+  expect((await update(trustee.cookie, targetId, 0, ["manageExercises"])).status).toBe(403);
+  expect((await update(trustee.cookie, targetId, 0, ["arrangeSetlists"])).status).toBe(204);
+  expect((await update(owner.cookie, targetId, 1, ["editDriveInfo"], [], "")).status).toBe(409);
+  expect((await update(owner.cookie, targetId, 1, ["spendCredits"], [], "?credits=1")).status).toBe(204);
+  const read = async (query: string) => (await callWorker(base + query, { headers: { cookie: target.cookie } })).json();
+  expect(await read("?credits=1")).toMatchObject({ capabilities: { operations: { operations: ["spendCredits"] } } });
+  expect(await read("?rehearsal=1")).toMatchObject({ capabilities: { operations: { operations: ["arrangeSetlists"] } } });
+});
+
 it("rejects future revisions before authorizing a permission update", async () => {
   const owner = await person("future-owner@example.test"); const target = await person("future-target@example.test");
   const choirId = await drive(owner, target); const member = (await state(target.cookie)).memberships[0];

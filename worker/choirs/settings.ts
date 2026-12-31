@@ -47,7 +47,7 @@ driveSettingsRoutes.patch("/choirs/:choirId/name", async context => {
   if (context.req.header("x-same-page-owner-user-id") && context.req.header("x-same-page-owner-user-id") !== principal.userId) return context.json({ error: "identity_changed" }, 403);
   const changed = await db.prepare(`UPDATE choirs SET name = ?, name_revision = name_revision + 1
     WHERE id = ? AND name_revision = ? AND EXISTS (
-      SELECT 1 FROM membership_capabilities m WHERE m.choir_id = choirs.id AND m.user_id = ? AND m.editDriveInfo = 1
+      SELECT 1 FROM membership_capabilities m WHERE m.choir_id = choirs.id AND m.user_id = ? AND m.renameDrive = 1
     ) RETURNING name_revision AS revision`)
     .bind(parsed.data.name, choirId, parsed.data.expectedRevision, principal.userId).first<{ revision: number }>();
   return changed ? context.json(changed) : context.json({ error: "revision_conflict" }, 409);

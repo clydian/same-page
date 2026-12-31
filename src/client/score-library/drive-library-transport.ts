@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { driveReadError, isSettingsReadDenied } from "../settings/settings-request";
 import { joinDrive, openDriveAdmission } from "../auth/drive-entry";
 import type { DriveCapabilities } from "../../shared/drive-permissions";
@@ -6,9 +7,18 @@ import { driveBootstrapResponseSchema, type ScoreListResponse } from "../../shar
 import { diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import type { ScoreFileChange } from "./score-file-change";
 
+// Keep live authority outside the persisted directory capabilities. Falling
+// back to local access replaces permissions and drops these flags together.
+const bootstrapSchema = driveBootstrapResponseSchema.extend({
+  permissions: driveBootstrapResponseSchema.shape.permissions.extend({
+    rehearsal: z.object({ canManageExercises: z.boolean(), canArrangeSetlists: z.boolean() }).optional(),
+  }),
+});
+type LiveScores = ScoreListResponse & { permissions: { rehearsal?: z.infer<typeof bootstrapSchema>["permissions"]["rehearsal"] } };
+
 export type DriveLibraryAccess =
   | { kind: "loading"; choir?: ChoirSummary }
-  | { kind: "opened"; choir: ChoirSummary; result: ScoreListResponse; isMember: boolean; local?: boolean; placeholder?: boolean; retained?: boolean; rememberedMembership?: boolean; managementVisible?: boolean; rememberedCapabilities?: DriveCapabilities }
+  | { kind: "opened"; choir: ChoirSummary; result: LiveScores; isMember: boolean; local?: boolean; placeholder?: boolean; retained?: boolean; rememberedMembership?: boolean; managementVisible?: boolean; rememberedCapabilities?: DriveCapabilities }
   | { kind: "join-required"; choir: ChoirSummary }
   | { kind: "denied"; admissionBlocked?: boolean }
   | { kind: "not-found" }
@@ -35,11 +45,11 @@ export function driveLibraryTransport(choirId: string): DriveLibraryTransport {
       }
       return { kind: "denied", ...(error.code === "membership_requires_admin" ? { admissionBlocked: true } : {}) };
     }
-    const payload = await parseDiagnosticResponse(response, driveBootstrapResponseSchema);
+    const payload = await parseDiagnosticResponse(response, bootstrapSchema);
     signal.throwIfAborted();
     return {
       kind: "opened", choir: payload.choir, isMember: payload.permissions.access === "membership",
-      result: { scores: payload.scores, storage: payload.storage, permissions: { capabilities: payload.permissions.capabilities } },
+      result: { scores: payload.scores, storage: payload.storage, permissions: { capabilities: payload.permissions.capabilities, rehearsal: payload.permissions.rehearsal } },
     };
   };
   return {

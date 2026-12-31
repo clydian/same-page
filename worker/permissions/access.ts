@@ -11,6 +11,17 @@ export function legacyPermissionJson(set: PermissionSet) {
   return JSON.stringify(legacyPermissions(set));
 }
 
+export interface RehearsalRights {
+  manage_exercises: number; arrange_setlists: number;
+  grant_exercises: number; grant_setlists: number;
+}
+export function withRehearsal(set: PermissionSet, exercises: number | boolean, setlists: number | boolean): PermissionSet {
+  const operations = [...set.operations];
+  if (exercises) operations.push("manageExercises");
+  if (setlists) operations.push("arrangeSetlists");
+  return { ...set, operations };
+}
+
 export interface PermissionMember {
   id: string; choirId: string; userId: string; displayName: string; status: "active" | "removed";
   permissions: string; managementScope: string; lifecycleRevision: number; isOwner: boolean;
@@ -18,18 +29,19 @@ export interface PermissionMember {
 export function memberCapabilities(member: Pick<PermissionMember, "isOwner" | "permissions" | "managementScope">) {
   return effectiveCapabilities(member.isOwner, permissionSetSchema.parse(JSON.parse(member.permissions)), permissionSetSchema.parse(JSON.parse(member.managementScope)));
 }
+type ActiveMember = PermissionMember & Pick<RehearsalRights, "manage_exercises" | "arrange_setlists">;
 export async function readPermissionMember(
   db: D1Database,
   principal: Principal | null,
   choirId: string,
   { excludePreview = false } = {},
-): Promise<PermissionMember> {
+): Promise<ActiveMember> {
   if (principal?.kind !== "user") throw new AuthorizationError();
   const row = await db.prepare(`SELECT id, choir_id AS choirId, user_id AS userId, display_name AS displayName, status,
-    permissions, management_scope AS managementScope, lifecycle_revision AS lifecycleRevision, is_owner
+    manage_exercises, arrange_setlists, permissions, management_scope AS managementScope, lifecycle_revision AS lifecycleRevision, is_owner
     FROM membership_capabilities WHERE choir_id = ? AND user_id = ?${excludePreview ? `
       AND EXISTS (SELECT 1 FROM choirs WHERE id = membership_capabilities.choir_id AND is_preview_entry = 0)` : ""}`)
-    .bind(choirId, principal.userId).first<Omit<PermissionMember, "isOwner"> & { is_owner: number }>();
+    .bind(choirId, principal.userId).first<Omit<ActiveMember, "isOwner"> & { is_owner: number }>();
   if (!row) throw new AuthorizationError();
   return { ...row, isOwner: row.is_owner === 1 };
 }
@@ -46,6 +58,10 @@ export async function requireOperation(db: D1Database, principal: Principal | nu
   return member;
 }
 // Identifiers are closed over the shared Operation union; values remain bound parameters.
-export function operationPredicate(operation: Operation): string {
+export function operationPredicate(operation: Operation | "manageExercises" | "arrangeSetlists"): string {
+  if (operation === "manageExercises" || operation === "arrangeSetlists") {
+    const column = operation === "manageExercises" ? "manage_exercises" : "arrange_setlists";
+    return `EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND (is_owner OR ${column}))`;
+  }
   return `EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ? AND ${operation} = 1)`;
 }
