@@ -12,6 +12,13 @@ it("extracts only the practice path, including repeated and legacy links", () =>
   expect(receivedPracticePath(["标题", origin + singing], "https://samepage-alt.clyapps.com")).toBe(singing);
 });
 
+it("allows colons in pasted titles and separate share fields", () => {
+  for (const title of ["BWV:253", "Soprano:Alto", "Part:1", "http:说明"]) {
+    expect(receivedPracticePath([title, link], origin)).toBe(path);
+    expect(receivedPracticePath([title + "\n" + link], origin)).toBe(path);
+  }
+});
+
 it("accepts a single practice link in Chinese text without carrying its punctuation", () => {
   expect(receivedPracticePath([`今晚练习：${link}。`], origin)).toBe(path);
   expect(receivedPracticePath([`（${origin}/app${singing}）`], origin)).toBe(singing);
@@ -28,6 +35,9 @@ it("rejects ambiguous shares, lookalike hosts and additional navigation data", (
     `${link} 另一题：（${link}-other）`,
     `${link} 参考：https://example.org/。`,
     `${link} （//example.org/）`,
+    `（${link}）。（https://example.org/）`,
+    `危险：（JaVaScRiPt:alert(1)）。 ${link}`,
+    `data:text/plain,abc ${link}`,
     `javascript:alert(1) （${link}）`,
     `https://example.org/?next=（${link}）`,
     `今晚练习：${link}&next=other。`,
