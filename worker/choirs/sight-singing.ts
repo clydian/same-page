@@ -11,9 +11,11 @@ import { scoreDisplayName } from '../../src/shared/score-display-name';
 import { AttachmentError } from '../attachments/storage';
 import { AuthorizationError } from '../auth/authorization';
 import type { AppEnvironment } from '../env';
-import { operationPredicate } from '../permissions/access';
+import { operationPredicate, requireDriveOwner } from '../permissions/access';
 import { serveStoredFile } from '../scores/serve-file';
 import { limitDriveMutation } from '../security/drive-rate-limit';
+import { resolveContextPrincipal } from '../auth/context-principal';
+import { readPreviewChoir } from './admission';
 import { readPracticeMember } from './practice-member';
 
 const base = '/choirs/:choirId/:exerciseType{sight-singing|rhythm}/questions';
@@ -26,14 +28,15 @@ const librarySource = `FROM score_attachments a JOIN scores s ON s.id = a.score_
   AND a.trashed_at IS NULL AND a.purged_at IS NULL AND s.trashed_at IS NULL AND s.purged_at IS NULL AND s.current_version_id IS NOT NULL`;
 const columns = `piece AS pieceJson, id, title, score_id AS scoreId, attachment_id AS attachmentId, attachment_revision AS revision, first_visit AS first, last_visit AS last,
   version, write_id AS writeId, exercise_type AS exerciseType, publication, publisher_membership_id AS publisherMembershipId, publisher_name AS publisherName`;
+const questionTables = `FROM sight_singing_questions q JOIN sight_singing_question_versions v
+    ON v.choir_id = q.choir_id AND v.question_id = q.id AND v.version = q.version
+  JOIN sight_singing_score_snapshots snapshot ON snapshot.choir_id = v.choir_id AND snapshot.id = v.snapshot_id`;
 const questionSelection = `SELECT q.piece AS pieceJson,
   (SELECT file_name FROM scores WHERE choir_id = q.choir_id AND id = q.score_id AND purged_at IS NULL AND trashed_at IS NULL) AS pdfName, v.singing_parts AS manifestJson, snapshot.object_key AS snapshotKey, q.id, q.title, q.score_id AS scoreId, q.attachment_id AS attachmentId, q.attachment_revision AS revision,
   q.first_visit AS first, q.last_visit AS last, v.first_beat AS firstBeat, v.last_beat AS lastBeat, q.version, snapshot.name AS snapshotName,
   v.snapshot_id AS snapshotId, v.fingerprint, q.write_id AS writeId,
   q.exercise_type AS exerciseType, q.publication, q.publisher_membership_id AS publisherMembershipId, q.publisher_name AS publisherName
-  FROM sight_singing_questions q JOIN sight_singing_question_versions v
-    ON v.choir_id = q.choir_id AND v.question_id = q.id AND v.version = q.version
-  JOIN sight_singing_score_snapshots snapshot ON snapshot.choir_id = v.choir_id AND snapshot.id = v.snapshot_id`;
+  ${questionTables}`;
 
 type Source = { kind: 'library'; scoreId: string; attachmentId: string; revision: number }
   | { kind: 'reuse' }
@@ -60,6 +63,11 @@ function derivedPiece(row: QuestionRow) {
   return piece;
 }
 
+function singingParts(json: string) {
+  const { restricted, parts } = JSON.parse(json) as SingingManifest;
+  return { restricted, parts };
+}
+
 function serialize({ snapshotName, writeId, ...row }: QuestionRow, actor: Actor) {
   if (!snapshotName || !writeId) throw new Error('published_question_snapshot_missing');
   const { id, title, scoreId, attachmentId, revision, first, last, firstBeat, lastBeat, version } = row;
@@ -68,7 +76,7 @@ function serialize({ snapshotName, writeId, ...row }: QuestionRow, actor: Actor)
   return { id, title, scoreId, attachmentId, revision, first, last, version,
     ...(row.pieceJson ? { piece: JSON.parse(row.pieceJson) }
       : row.exerciseType === 'rhythm' && row.pdfName && { piece: derivedPiece({ ...row, snapshotName, writeId }) }),
-    ...(row.manifestJson && { singing: JSON.parse(row.manifestJson) }),
+    ...(row.manifestJson && { singing: singingParts(row.manifestJson) }),
     ...(row.exerciseType === 'rhythm' && { exerciseType: row.exerciseType }),
     ...(firstBeat != null && { firstBeat }), ...(lastBeat != null && { lastBeat }),
     snapshot: { name: snapshotName, editToken: writeId }, publisher, canEdit: canEdit(row, actor) };
@@ -187,6 +195,64 @@ export const sightSingingRoutes = new Hono<AppEnvironment>();
 sightSingingRoutes.use(base, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
 sightSingingRoutes.use(`${base}/*`, async (context, next) => { context.header('Cache-Control', 'no-store'); await next(); });
 
+// Only a deliberate publication of the current snapshot in the open sample drive.
+// Renames (including bulk piece edits) rotate write_id without changing the
+// version or snapshot. Only the exact write approved for publication can resurface.
+function isPublicWrite(row: QuestionRow) {
+  return row.publication === 'official' && !!row.writeId &&
+    JSON.parse(row.manifestJson ?? 'null')?.publicWriteId === row.writeId;
+}
+
+const publicSelection = `JOIN choirs c ON q.choir_id = c.id
+  WHERE c.is_preview_entry = 1 AND c.guest_admission_mode = 'open' AND c.purged_at IS NULL
+    AND q.publication = 'official' AND q.exercise_type = 'sight-singing' AND snapshot.etag IS NOT NULL
+    AND json_extract(v.singing_parts, '$.publicWriteId') = q.write_id`;
+const publicPath = '/guest/sight-singing/questions';
+
+sightSingingRoutes.get(publicPath, async context => {
+  context.header('Cache-Control', 'no-store');
+  const db = context.env.DB;
+  const principal = await resolveContextPrincipal(context);
+  const owner = principal?.kind === 'user' && principal.userId === context.req.header('x-same-page-owner-user-id') ? await db.prepare(`SELECT c.id AS choirId, m.id AS membershipId FROM choirs c
+    JOIN membership_capabilities m ON m.id = c.owner_membership_id AND m.choir_id = c.id
+    WHERE c.is_preview_entry = 1 AND c.guest_admission_mode = 'open' AND c.purged_at IS NULL AND m.user_id = ?`)
+    .bind(principal.userId).first<{ choirId: string; membershipId: string }>() : null;
+  const rows = await db.prepare(`${questionSelection} ${publicSelection}
+    ${owner ? 'AND c.id = ? AND c.owner_membership_id = ?' : ''} ORDER BY q.title, q.id`)
+    .bind(...(owner ? [owner.choirId, owner.membershipId] : [])).all<QuestionRow>();
+  if (owner) return context.json({ choirId: owner.choirId, questions: rows.results.map(row =>
+    serialize(row, { id: owner.membershipId, canPublishOfficial: true })) });
+  return context.json({ questions: rows.results.map(row => ({
+    id: row.id, title: row.title, version: row.version, first: row.first, last: row.last,
+    ...(row.firstBeat != null && { firstBeat: row.firstBeat }), ...(row.lastBeat != null && { lastBeat: row.lastBeat }),
+    piece: row.pieceJson ? JSON.parse(row.pieceJson) : null, singing: singingParts(row.manifestJson!),
+  })) });
+});
+
+sightSingingRoutes.on(['GET', 'HEAD'], publicPath + '/:id/score', async context => {
+  context.header('Cache-Control', 'no-store');
+  const version = z.coerce.number().int().positive().safeParse(context.req.query('version'));
+  if (!version.success) return context.json({ error: 'invalid_question' }, 400);
+  const row = await context.env.DB.prepare(`SELECT snapshot.object_key AS objectKey, snapshot.size_bytes AS sizeBytes, snapshot.etag
+    ${questionTables} ${publicSelection} AND q.id = ? AND q.version = ?`).bind(context.req.param('id'), version.data)
+    .first<{ objectKey: string; sizeBytes: number; etag: string }>();
+  if (!row) return context.json({ error: 'question_score_not_found' }, 404);
+  return serveStoredFile(context, { ...row, contentType: 'application/octet-stream',
+    headers: { 'Cache-Control': 'no-store', 'Content-Disposition': 'attachment' } });
+});
+
+async function questionWriter(context: Context<AppEnvironment>, choirId: string, kind: PracticeQuestionType) {
+  if (context.req.query('audience') !== 'public') {
+    return { member: await readPracticeMember(context, choirId, 'required'), drive: activeDrive, preview: false };
+  }
+  const expected = context.req.header('x-same-page-owner-user-id');
+  if (!expected || kind !== 'sight-singing' || (await readPreviewChoir(context.env.DB))?.id !== choirId) throw new AuthorizationError();
+  const member = await requireDriveOwner(context.env.DB, await resolveContextPrincipal(context), choirId, expected);
+  const drive = `EXISTS (SELECT 1 FROM choirs WHERE id = ? AND is_preview_entry = 1 AND guest_admission_mode = 'open'
+    AND purged_at IS NULL AND owner_membership_id = ?)`;
+  return { member, drive, preview: true };
+}
+
 sightSingingRoutes.get(base, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
@@ -221,7 +287,7 @@ sightSingingRoutes.on(['GET', 'HEAD'], `${base}/:id/score`, async context => {
 sightSingingRoutes.patch(`${base}/:id/piece`, bodyLimit({ maxSize: 2048 }), async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readPracticeMember(context, choirId, 'required');
+  const { member, drive, preview } = await questionWriter(context, choirId, kind);
   if (!actorFor(member).canPublishOfficial) throw new AuthorizationError();
   const id = z.uuid().safeParse(context.req.param('id'));
   const input = z.object({ editToken: z.uuid(), name: z.string().trim().min(1).max(80) }).strict()
@@ -232,21 +298,31 @@ sightSingingRoutes.patch(`${base}/:id/piece`, bodyLimit({ maxSize: 2048 }), asyn
   const row = await readCurrent(db, choirId, id.data, kind);
   const piece = row && (row.pieceJson ? JSON.parse(row.pieceJson) : derivedPiece(row));
   if (!piece || row?.writeId !== input.data.editToken) return context.json({ error: 'question_conflict' }, 409);
-  const result = await db.prepare(`UPDATE sight_singing_questions SET piece = ?, write_id = ?
+  if (preview && !isPublicWrite(row)) throw new AuthorizationError();
+  const writeId = crypto.randomUUID();
+  const updates = [db.prepare(`UPDATE sight_singing_questions SET piece = ?, write_id = ?
     WHERE choir_id = ? AND exercise_type = ? AND
       (CASE WHEN piece IS NULL THEN json_array(score_id, attachment_id) ELSE json_extract(piece, '$.id') END) = ?
       AND EXISTS (SELECT 1 FROM sight_singing_questions anchor
         WHERE anchor.choir_id = ? AND anchor.exercise_type = ? AND anchor.id = ? AND anchor.write_id = ?)
-      AND ${operationPredicate(publishPermission)} AND ${activeDrive}`)
-    .bind(JSON.stringify({ id: piece.id, name: input.data.name }), crypto.randomUUID(), choirId, kind, piece.id,
-      choirId, kind, id.data, input.data.editToken, member.id, choirId).run();
+      AND ${operationPredicate(publishPermission)} AND ${drive}
+      ${preview ? `AND publication = 'official' AND EXISTS (SELECT 1 FROM sight_singing_question_versions v
+        WHERE v.choir_id = sight_singing_questions.choir_id AND v.question_id = sight_singing_questions.id
+          AND v.version = sight_singing_questions.version AND json_extract(v.singing_parts, '$.publicWriteId') = sight_singing_questions.write_id)` : ''}`)
+    .bind(JSON.stringify({ id: piece.id, name: input.data.name }), writeId, choirId, kind, piece.id,
+      choirId, kind, id.data, input.data.editToken, member.id, choirId, ...(preview ? [member.id] : []))];
+  if (preview) updates.push(db.prepare(`UPDATE sight_singing_question_versions SET singing_parts = json_set(singing_parts,'$.publicWriteId',?)
+    WHERE choir_id = ? AND EXISTS (SELECT 1 FROM sight_singing_questions q WHERE q.choir_id = ?
+      AND q.id = sight_singing_question_versions.question_id AND q.version = sight_singing_question_versions.version AND q.write_id = ?)`)
+    .bind(writeId, choirId, choirId, writeId));
+  const [result] = await db.batch(updates);
   return result.meta.changes ? context.body(null, 204) : context.json({ error: 'question_conflict' }, 409);
 });
 
 sightSingingRoutes.put(`${base}/:id`, async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readPracticeMember(context, choirId, 'required');
+  const { member, drive, preview } = await questionWriter(context, choirId, kind);
   const id = z.uuid().safeParse(context.req.param('id'));
   if (!id.success) return context.json({ error: 'invalid_question' }, 400);
   const limited = await limitDriveMutation(context, member.userId, 'publish-sight-singing-question', 30);
@@ -255,10 +331,14 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   if (!input) return context.json({ error: 'invalid_question' }, 400);
 
   const { source, title, first, last, expectedVersion, expectedEditToken } = input;
+  if (preview && (input.publication !== 'official' || !input.tracks)) {
+    return context.json({ error: 'invalid_question' }, 400);
+  }
   const actor = actorFor(member);
   const version = (expectedVersion ?? 0) + 1;
   const conflict = () => context.json({ error: 'question_conflict' }, 409);
   const current = await readCurrent(db, choirId, id.data, kind);
+  if (preview && current && !isPublicWrite(current)) return conflict();
   // Older clients omit both fields. Reusing the same endpoint preserves its beat.
   const firstBeat = input.firstBeat === undefined && source.kind === 'reuse' && current?.first === first
     ? current.firstBeat ?? null : input.firstBeat ?? null;
@@ -272,18 +352,18 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   if (current?.version === version && current.fingerprint === fingerprint) return context.json({ question: serialize(current, actor) });
   if ((current?.version ?? null) !== expectedVersion) return conflict();
   const memberPermission = 'EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ?)';
-  let permission = `${publication === 'official' ? operationPredicate(publishPermission) : memberPermission} AND ${activeDrive}`;
-  const permissionValues = [member.id, choirId];
+  let permission = `${publication === 'official' ? operationPredicate(publishPermission) : memberPermission} AND ${drive}`;
+  const permissionValues = [member.id, choirId, ...(preview ? [member.id] : [])];
   const { destination, tracks, tags } = input;
   if (tags && (!tracks || Object.keys(tags).some(key => !tracks.includes(Number(key))))) {
     return context.json({ error: 'invalid_parts' }, 400);
   }
-  let pieceJson = current?.pieceJson ?? null;
+  let pieceJson = current?.pieceJson ?? (preview ? 'null' : null);
   if (destination === null) pieceJson = 'null';
   else if (destination && 'name' in destination) pieceJson = JSON.stringify({ id: crypto.randomUUID(), name: destination.name });
   else if (destination) {
     const target = await readCurrent(db, choirId, destination.questionId, kind);
-    if (!target || target.writeId !== destination.editToken) return conflict();
+    if (!target || target.writeId !== destination.editToken || (preview && !isPublicWrite(target))) return conflict();
     pieceJson = target.pieceJson ?? JSON.stringify(derivedPiece(target));
     if (pieceJson === 'null') return conflict();
     permission += ` AND EXISTS (SELECT 1 FROM sight_singing_questions dest
@@ -309,6 +389,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
   }
   const sameVisits = reuse && current && current.first === first && current.last === last;
   let unchanged = sameVisits && (current.firstBeat ?? null) === firstBeat && (current.lastBeat ?? null) === lastBeat;
+  const writeId = crypto.randomUUID();
   let manifestJson = current?.manifestJson ?? null;
   if (tracks) {
     const { singingManifest } = await import('./singing-manifest');
@@ -323,7 +404,7 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
         const tag = tags?.[part.track] ?? previous?.parts.find(item => item.track === part.track && item.name === part.name)?.tag;
         if (tag) part.tag = tag;
       }
-      manifestJson = JSON.stringify(analysis.manifest);
+      manifestJson = JSON.stringify(preview ? { ...analysis.manifest, publicWriteId: writeId } : analysis.manifest);
     } catch { return context.json({ error: 'invalid_parts' }, 400); }
   } else if (!unchanged) {
     // A legacy editor cannot confirm a restricted selection against a different score.
@@ -336,17 +417,16 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
     if (!partsChanged && current.title === title && current.pieceJson === pieceJson) {
       return context.json({ question: serialize(current, actor) });
     }
-    const token = crypto.randomUUID();
     const updates = [
       db.prepare(`UPDATE sight_singing_questions SET title = ?, piece = ?, write_id = ?
         WHERE choir_id = ? AND id = ? AND exercise_type = ? AND version = ? AND write_id = ? AND ${permission} RETURNING ${columns}`)
-        .bind(title, pieceJson, token, choirId, id.data, kind, expectedVersion, expectedEditToken ?? null, ...permissionValues),
+        .bind(title, pieceJson, writeId, choirId, id.data, kind, expectedVersion, expectedEditToken ?? null, ...permissionValues),
     ];
     if (partsChanged) {
       updates.push(db.prepare(`UPDATE sight_singing_question_versions SET singing_parts = ?
         WHERE choir_id = ? AND question_id = ? AND version = ? AND EXISTS
         (SELECT 1 FROM sight_singing_questions WHERE choir_id = ? AND id = ? AND write_id = ?)`)
-        .bind(manifestJson, choirId, id.data, expectedVersion, choirId, id.data, token));
+        .bind(manifestJson, choirId, id.data, expectedVersion, choirId, id.data, writeId));
     }
     const [result] = await db.batch<QuestionRow>(updates);
     const renamed = result.results[0];
@@ -382,7 +462,6 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
     }
     if (!snapshotId || !snapshotName) return conflict();
 
-    const writeId = crypto.randomUUID();
     const guard = `${permission} AND EXISTS (SELECT 1 FROM sight_singing_score_snapshots WHERE choir_id = ? AND id = ? AND etag IS NOT NULL)
       ${source.kind === 'library' && !reuse ? `AND EXISTS (SELECT 1 ${librarySource} AND f.object_key = ?)` : ''}`;
     const guardValues = [...permissionValues, choirId, snapshotId, ...(source.kind === 'library' && !reuse ? [choirId, source.scoreId, source.attachmentId, source.revision, sourceKey] : [])];
@@ -408,7 +487,8 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
       return context.json({ question: serialize({ ...question, firstBeat, lastBeat, snapshotName, manifestJson }, actor) });
     }
     const committed = await readCurrent(db, choirId, id.data, kind);
-    return committed?.version === version && committed.publication === publication && canEdit(committed, actor) && committed.fingerprint === fingerprint
+    return committed?.version === version && committed.publication === publication && canEdit(committed, actor)
+      && (!preview || isPublicWrite(committed)) && committed.fingerprint === fingerprint
       ? context.json({ question: serialize(committed, actor) }) : conflict();
   } finally {
     if (reserved) await removeAbandonedSnapshot(db, reserved, choirId).catch(() => undefined);
@@ -418,12 +498,13 @@ sightSingingRoutes.put(`${base}/:id`, async context => {
 sightSingingRoutes.delete(`${base}/:id`, bodyLimit({ maxSize: 1024 }), async context => {
   const choirId = context.req.param('choirId'), db = context.env.DB;
   const kind = exerciseType(context.req.param('exerciseType'));
-  const member = await readPracticeMember(context, choirId, 'required');
+  const { member, drive, preview } = await questionWriter(context, choirId, kind);
   const id = z.uuid().safeParse(context.req.param('id'));
   const request = z.object({ editToken: z.uuid() }).strict().safeParse(await context.req.json().catch(() => null));
   if (!id.success || !request.success) return context.json({ error: 'invalid_question' }, 400);
   const current = await readCurrent(db, choirId, id.data, kind);
   if (!current) return context.json({ error: 'question_not_found' }, 404);
+  if (preview && !isPublicWrite(current)) throw new AuthorizationError();
   if (!canEdit(current, actorFor(member))) throw new AuthorizationError();
   const limited = await limitDriveMutation(context, member.userId, 'delete-sight-singing-question', 30);
   if (limited) return limited;
@@ -432,9 +513,9 @@ sightSingingRoutes.delete(`${base}/:id`, bodyLimit({ maxSize: 1024 }), async con
     : 'EXISTS (SELECT 1 FROM membership_capabilities WHERE id = ?)';
   const removed = await db.prepare(`DELETE FROM sight_singing_questions
     WHERE choir_id = ? AND id = ? AND exercise_type = ? AND write_id = ? AND publication = ?
-      AND (publication = 'official' OR publisher_membership_id = ?) AND ${permission} AND ${activeDrive}
+      AND (publication = 'official' OR publisher_membership_id = ?) AND ${permission} AND ${drive}
     RETURNING id`)
-    .bind(choirId, id.data, kind, request.data.editToken, current.publication, member.id, member.id, choirId).first();
+    .bind(choirId, id.data, kind, request.data.editToken, current.publication, member.id, member.id, choirId, ...(preview ? [member.id] : [])).first();
   if (!removed) return context.json({ error: 'question_conflict' }, 409);
   return context.body(null, 204);
 });

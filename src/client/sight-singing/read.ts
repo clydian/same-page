@@ -1,7 +1,8 @@
-import type { PracticeQuestionType } from '../../shared/sight-singing';
+import type { PracticeQuestionType, PublishedQuestion } from '../../shared/sight-singing';
 import { diagnosticFetch, parseDiagnosticResponse } from '../diagnostics/diagnostics';
 import { driveReadError, SettingsRequestError } from '../settings/settings-request';
 
+export const publicPath = '/api/guest/sight-singing/questions';
 export const publishedPath = (drive: string, type: PracticeQuestionType = 'sight-singing') => `/api/choirs/${encodeURIComponent(drive)}/${type}/questions`;
 
 export function isSightSingingMemberDenied(error: unknown) {
@@ -17,4 +18,16 @@ export async function readSightSinging<T>(path: string, schema: { parse(value: u
   const data = await parseDiagnosticResponse(response, schema);
   signal.throwIfAborted();
   return data;
+}
+
+export function pieceRenamer({ choirId, exerciseType, userId }: { choirId: string; exerciseType: PracticeQuestionType; userId: string },
+  refresh: () => void, publicPractice = false) {
+  return async (anchor: PublishedQuestion, name: string) => {
+    const response = await diagnosticFetch(`${publishedPath(choirId, exerciseType)}/${anchor.id}/piece${publicPractice ? '?audience=public' : ''}`, {
+      method: 'PATCH', headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': userId },
+      body: JSON.stringify({ editToken: anchor.snapshot.editToken, name }),
+    });
+    refresh();
+    return response.ok;
+  };
 }
