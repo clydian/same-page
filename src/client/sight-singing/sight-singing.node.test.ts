@@ -681,7 +681,9 @@ it('counts on input samples and captures exactly the selected duration without c
   };
   runInNewContext(readFileSync(new URL('./capture-processor.js', import.meta.url), 'utf8'), {
     currentFrame: 80,
-    AudioWorkletProcessor: class { port = { postMessage: (message: Packet) => messages.push(message) }; },
+    AudioWorkletProcessor: class {
+      port = { postMessage: (message: Packet, transfer?: ArrayBuffer[]) => messages.push(structuredClone(message, { transfer })) };
+    },
     registerProcessor: (_name: string, implementation: typeof create) => { create = implementation; },
   });
   const processor = new create!({ processorOptions: { beatFrames: 100, beats: 2, durationFrames: 2051, chunkFrames: pitchWindowSize / 2 } });
@@ -694,8 +696,11 @@ it('counts on input samples and captures exactly the selected duration without c
   expect(Array.from(messages[4].samples ?? [])).toEqual([2248, 2249, 2250]);
   expect(messages[4].done).toBe(true);
   messages.length = 0;
-  const accompanied = new create!({ processorOptions: { beatFrames: 4, beats: 1, durationFrames: 3, chunkFrames: 8, startFrame: 84 } });
+  const accompanied = new create!({ processorOptions: { beatFrames: 4, beats: 1, durationFrames: 3, chunkFrames: 3, startFrame: 84 } });
   expect(accompanied.process([[Float32Array.from({ length: 12 }, (_, i) => i)]])).toBe(false);
+  // The microphone can still drive a render quantum after the final full buffer was transferred.
+  expect(accompanied.process([[new Float32Array(128)]])).toBe(false);
+  expect(messages).toHaveLength(2);
   expect(messages[0]).toEqual({ count: 1 });
   expect(Array.from(messages[1].samples ?? [])).toEqual([8, 9, 10]);
 

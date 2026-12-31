@@ -529,13 +529,13 @@
       "intro": "Los miembros que iniciaron sesión pueden reunir avisos, el enlace al lugar y partituras en una carpeta.",
       "reference": {
         "title": "Crear un programa",
-        "step1": "Si tienes permiso para subir archivos, abre “Archivos → Materiales”.",
+        "step1": "Abre Archivos → Materiales.",
         "step2": "Agregar material → Nueva lista de repertorio",
         "step3": "Escribe el nombre del concierto.",
         "step4": "Selecciona “Guardar”.",
-        "step5": "Agregar partituras",
-        "step6": "Agrega las partituras en orden de concierto. Para repetir una pieza, elige Agregar de nuevo.",
-        "step7": "Si puedes editar, elige Reordenar. Arrastra un control o toca dos y confirma."
+        "step5": "Toca + en la esquina inferior derecha.",
+        "step6": "Elige las partituras en orden y toca Agregar. Puedes agregar la misma partitura varias veces.",
+        "step7": "Elige ⋯ → Cambiar orden. Arrastra un control o toca dos y confirma."
       },
       "merge": {
         "title": "Exportar el programa",

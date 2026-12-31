@@ -141,7 +141,7 @@ materialsRoutes.post(`${root}/scores`, async context => {
   const choirId = context.req.param("choirId");
   const data = materialScoresSchema.safeParse(await context.req.json().catch(() => null));
   if (!data.success) return context.json({ error: "invalid_material" }, 400);
-  const { parentId, references } = data.data;
+  const { parentId, references, append } = data.data;
   const writer = await materialWriter(context, choirId, "uploadFiles", "folder", parentId);
   const limited = await limitDriveMutation(context, writer.userId, "materials-create", 90);
   if (limited) return limited;
@@ -158,17 +158,38 @@ materialsRoutes.post(`${root}/scores`, async context => {
     FROM json_each(?3) r JOIN scores s ON s.id = r.value->>'scoreId' AND s.choir_id = ?1
       JOIN score_versions v ON v.id = s.current_version_id AND v.state = 'ready'
     WHERE s.file_name <> '' AND s.trashed_at IS NULL AND s.purged_at IS NULL
-      AND NOT EXISTS (SELECT 1 FROM siblings WHERE score_id = s.id)
+      AND ${append ? inSetlist("?2") : "NOT EXISTS (SELECT 1 FROM siblings WHERE score_id = s.id)"}
       AND (?2 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder' AND ready = 1))
       AND ${operationPredicate(writer.permission)} ${writer.permission === "arrangeSetlists" ? "AND " + inSetlist("?2") : ""}
     ORDER BY r.key LIMIT MAX(0, ${MAX_MATERIAL_ITEMS} - (SELECT COUNT(*) FROM siblings))
     ON CONFLICT(choir_id, id) DO NOTHING`).bind(choirId, parentId, JSON.stringify(references), Date.now(), writer.id),
     db.prepare(`SELECT ${entryColumns} FROM drive_materials
       WHERE choir_id = ? AND parent_id IS ? AND kind = 'score' AND ready = 1
-        AND score_id IN (SELECT value FROM json_each(?)) AND ${operationPredicate(writer.permission)}
-      ORDER BY position, id`).bind(choirId, parentId, JSON.stringify(references.map(row => row.scoreId)), writer.id),
+        AND ${append ? "id" : "score_id"} IN (SELECT value FROM json_each(?)) AND ${operationPredicate(writer.permission)}
+      ORDER BY position, id`).bind(choirId, parentId, JSON.stringify(references.map(row => append ? row.id : row.scoreId)), writer.id),
   ]);
   return context.json({ entries: confirmed.results.map(materialRow) });
+});
+
+materialsRoutes.post(`${root}/remove-scores`, async context => {
+  const choirId = context.req.param("choirId");
+  const data = z.object({
+    parentId: z.uuid().nullable(),
+    ids: z.array(z.uuid()).min(1).max(MAX_MATERIAL_ITEMS),
+  }).safeParse(await context.req.json().catch(() => null));
+  if (!data.success) return context.json({ error: "invalid_material" }, 400);
+  const { parentId, ids } = data.data;
+  const writer = await materialWriter(context, choirId, "trashFiles", "folder", parentId);
+  // Freeze the complete selection before removing anything, including on stale retries.
+  const removed = await context.env.DB.prepare(`WITH targets AS MATERIALIZED (
+    SELECT id FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?2 AND kind = 'score' AND ready = 1
+      AND id IN (SELECT value FROM json_each(?3))
+      AND ${operationPredicate(writer.permission)} ${writer.permission === "arrangeSetlists" ? "AND " + inSetlist("?2") : ""}
+  ) DELETE FROM drive_materials WHERE choir_id = ?1 AND id IN (SELECT id FROM targets)
+    AND (SELECT COUNT(*) FROM targets) = json_array_length(?3) RETURNING id`)
+    .bind(choirId, parentId, JSON.stringify(ids), writer.id).all<{ id: string }>();
+  if (!removed.results.length) return context.json({ error: "material_conflict" }, 409);
+  return context.json({ ids: removed.results.map(row => row.id) });
 });
 
 materialsRoutes.put(`${root}/file/:id`, async context => {

@@ -1,4 +1,5 @@
-import { playbackVersions } from './score-playback';
+import type { ScoreAttachment } from '../../shared/attachments';
+import { hasPlayback, playbackVersions } from './score-playback';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 import { FileMusic, Play, Upload } from 'lucide-react';
@@ -15,13 +16,15 @@ import './practice-player.css';
 export type ScorePlaybackPickerProps = {
   source: Omit<PlaybackSource, 'attachment'>;
   availability: 'online' | 'checking' | 'offline' | 'unavailable';
+  directory?: readonly ScoreAttachment[];
+  shared?: ReturnType<typeof useLibraryAttachments>;
   canUpload: boolean;
   onClose: () => void;
   onChanged: AttachmentChanged;
   onPlay?: (selection: PlaybackSource) => void;
 };
 
-export function ScorePlaybackPicker({ source, availability, canUpload, onClose, onChanged, onPlay = startPlayback }: ScorePlaybackPickerProps) {
+export function ScorePlaybackPicker({ source, directory, shared, availability, canUpload, onClose, onChanged, onPlay = startPlayback }: ScorePlaybackPickerProps) {
   const t = useMessages('practice');
   const library = useMessages('library');
   const identity = useApplicationIdentity();
@@ -36,10 +39,12 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
   const [uploading, setUploading] = useState(false);
   const writable = active && canUpload && Boolean(identity.authenticatedUserId);
   const { score, choirId } = source;
-  const metadata = useLibraryAttachments(choirId, [score], active && !uploading, `${owner}:${source.sessionId ?? 'guest'}`,
+  const lookup = useLibraryAttachments(choirId, shared ? [] : [score], active && !shared && !uploading, `${owner}:${source.sessionId ?? 'guest'}`,
     !valid || availability === 'unavailable' ? undefined : owner, { includeEmpty: true });
+  const metadata = shared ?? lookup;
   const directoryStatus = metadata.statusFor(score.id);
-  const items = !valid || availability === 'unavailable' ? [] : playbackVersions(score, metadata.items);
+  const rows = metadata.denied ? undefined : directoryStatus === 'ready' ? metadata.itemsFor(score.id) : directory;
+  const items = valid && availability !== 'unavailable' && rows ? playbackVersions(score, rows) : [];
   // Avoid flashing a modal during a fast read. A slow lookup remains cancellable.
   const [showProgress, setShowProgress] = useState(false);
   useEffect(() => {
@@ -54,9 +59,8 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
     onClose();
     onPlay({ ...source, attachment: single });
   }, [single, source, onClose, onPlay]);
-  const loading = !items.length && (checking || directoryStatus === 'loading' || (active && metadata.pending && !metadata.error));
-  const knownEmpty = directoryStatus === 'ready' || score.musicXmlCount === 0 || score.attachmentCount === 0;
-  const empty = !loading && !items.length && knownEmpty && (offline || (active && !metadata.error));
+  const empty = !metadata.denied && availability !== 'unavailable' && hasPlayback(score, rows) === false;
+  const loading = !empty && !items.length && (checking || directoryStatus === 'loading');
 
   // A confirmed session change invalidates any rows and unsaved input for it.
   if (!valid || single || (loading && !showProgress && !uploading)) return null;
@@ -69,7 +73,7 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
       {loading && <LoadingStatus>{t('readingPracticeScores')}</LoadingStatus>}
       {availability === 'unavailable' && <p role="status">{t('listUnavailable')}</p>}
       {offline && !loading && !items.length && !empty && <p role="status">{t('offlineNotReady')}</p>}
-      {active && metadata.error && !items.length && <div className="score-playback-feedback">
+      {active && metadata.error && !items.length && !empty && <div className="score-playback-feedback">
         <p role="status">{t('listUnavailable')}</p>
         <Button className="secondary-button" onPress={metadata.retry}>{t('retry')}</Button>
       </div>}
@@ -89,7 +93,7 @@ export function ScorePlaybackPicker({ source, availability, canUpload, onClose, 
         <p>{t('noScores')}</p>
         {writable ? <Button className="primary-button" onPress={() => setUploading(true)}>
           <Upload size={17} aria-hidden="true" />{t('uploadPlayableScore')}
-        </Button> : <p>{t('askForPlayableScore')}</p>}
+        </Button> : <p>{canUpload ? t('uploadPlayableScore') : t('askForPlayableScore')}</p>}
       </div>}
     </div>
   </LibraryTaskDialog>;
