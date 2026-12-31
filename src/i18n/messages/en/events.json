@@ -71,5 +71,6 @@
   "reply": "My reply",
   "count": "Roll call pending",
   "record": "Actual attendance",
-  "every": "All"
+  "every": "All",
+  "custom": "Custom range"
 }

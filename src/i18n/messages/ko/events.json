@@ -71,5 +71,6 @@
   "reply": "내 응답",
   "count": "출석 대기",
   "record": "실제 출석",
-  "every": "전체"
+  "every": "전체",
+  "custom": "사용자 지정"
 }
