@@ -148,8 +148,7 @@ test("remove and recover a folder after a lost response", { timeout: 90000 }, as
     for (const part of shot.toString("base64").match(/.{1,3500}/g)) console.log("FOLDER_" + label + " " + part);
   };
   await open();
-  await capture("BEFORE");
-  await button("取消").click();
+  await page.getByText("取消", { exact: true }).click();
   await expect(names).toHaveCount(2);
   await open();
   await page.route(tree, async route => {
@@ -160,6 +159,7 @@ test("remove and recover a folder after a lost response", { timeout: 90000 }, as
   await expect(page.getByText("操作未确认，请检查网络后重试。")).toBeVisible();
   await button("删除").click();
   await expect(names).toHaveText(["春季演出"]);
+  await capture("LIST");
   await button("已删除文件夹").click();
   await expect(button("恢复到资料首页")).toBeVisible();
   await capture("AFTER");
