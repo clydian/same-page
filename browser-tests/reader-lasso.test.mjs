@@ -122,9 +122,9 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   assert.deepEqual(beforeMove.map(note => note.size), [2.4, 4.6]);
 
   const handle = page.getByRole("button", { name: "移动选中的标注" });
-  const dragGroup = async () => {
+  const dragGroup = async (dy = 24) => {
     const start = toScreen(await handle.boundingBox(), [.5, .5]);
-    await stroke([start, { x: start.x + 12, y: start.y + 12 }, { x: start.x + 24, y: start.y + 24 }]);
+    await stroke([start, { x: start.x + 12, y: start.y + 12 }, { x: start.x + 24, y: start.y + dy }]);
   };
   await dragGroup();
   await expect.poll(async () => (await boundsOfText())[0].x).toBeGreaterThan(beforeMove[0].x + 4);
@@ -180,8 +180,12 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   await expect(align).toHaveCount(0);
   const shapeX = () => overlay.locator(".annotation-shape").evaluate(shape => parseFloat(shape.style.left));
   const originalX = await shapeX();
-  await dragGroup();
+  // The properties bar must leave the group grip usable near the foot of a landscape page.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await svg.boundingBox()).height).toBeLessThanOrEqual(390);
+  await dragGroup((await svg.boundingBox()).height * .43);
   await expect.poll(shapeX).toBeGreaterThan(originalX + 1);
+  await handle.click({ trial: true });
   await undo.click();
   await expect.poll(shapeX).toBe(originalX);
   await expect.poll(boundsOfText).toEqual(formatted);

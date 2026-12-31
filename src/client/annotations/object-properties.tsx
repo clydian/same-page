@@ -42,7 +42,7 @@ export function ObjectProperties({ pageRef, payload, personal, adjustment, disab
   const canUndo = useSyncExternalStore(editor.subscribe, () => editor.canUndo(layerId));
   const canRedo = useSyncExternalStore(editor.subscribe, () => editor.canRedo(layerId));
   const tool = payload.kind === "ink" ? payload.brush === "highlighter" ? "highlighter" : "ink" : payload.kind === "shape" ? payload.shape : "text";
-  const barRef = useRef<HTMLElement>(null);
+  const barRef = usePropertyBar(pageRef, payload);
   useEffect(() => {
     const commitOutside = (event: PointerEvent) => {
       const bar = barRef.current;
@@ -55,40 +55,7 @@ export function ObjectProperties({ pageRef, payload, personal, adjustment, disab
     };
     document.addEventListener("pointerdown", commitOutside, true);
     return () => document.removeEventListener("pointerdown", commitOutside, true);
-  }, [adjustment]);
-  useLayoutEffect(() => {
-    const bar = barRef.current;
-    const page = pageRef.current;
-    const toolbar = document.querySelector<HTMLElement>(".annotation-controls");
-    if (!bar || !page || !toolbar) return;
-    const place = () => {
-      // Measure the normal dock first, including the phone safe area. Only
-      // switch sides if the upper dock actually exposes more of the selection.
-      const dock = toolbar.getBoundingClientRect();
-      bar.style.setProperty("--properties-bottom", `${Math.max(12, window.innerHeight - dock.top + 10)}px`);
-      bar.removeAttribute("data-above");
-      const target = page.querySelector("[data-ink-selection], [data-annotation-id][data-selected]")?.getBoundingClientRect();
-      if (!target) return;
-      const lower = bar.getBoundingClientRect();
-      if (target.right < lower.left || target.left > lower.right) return;
-      const overlap = (rect: DOMRect) => Math.max(0, Math.min(rect.bottom, target.bottom + 8) - Math.max(rect.top, target.top - 8));
-      if (!overlap(lower)) return;
-      bar.setAttribute("data-above", "");
-      if (overlap(bar.getBoundingClientRect()) >= overlap(lower)) bar.removeAttribute("data-above");
-    };
-    const observer = new ResizeObserver(place);
-    observer.observe(toolbar);
-    observer.observe(bar);
-    observer.observe(page);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
-    place();
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
-    };
-  }, [pageRef, payload]);
+  }, [adjustment, barRef]);
   const styled = (value: AnnotationPayload, style: ToolStyle): AnnotationPayload => ({
     ...value,
     ...(value.kind === "text" ? { fontScale: style.fontScale, textAlign: style.textAlign } : { strokeWidth: style.strokeWidth }),
@@ -134,11 +101,12 @@ export function ObjectProperties({ pageRef, payload, personal, adjustment, disab
   </aside>;
 }
 
-export function GroupProperties({ selection, editor, adjustment, disabled, alignBaselines }: {
-  selection: ObjectTarget[]; editor: AnnotationEditor; adjustment: SelectedObjectAdjustment;
+export function GroupProperties({ pageRef, selection, editor, adjustment, disabled, alignBaselines }: {
+  pageRef: RefObject<HTMLDivElement | null>; selection: ObjectTarget[]; editor: AnnotationEditor; adjustment: SelectedObjectAdjustment;
   disabled: boolean; alignBaselines(): void;
 }) {
   const t = useMessages("reader");
+  const barRef = usePropertyBar(pageRef, selection);
   const layerId = selection[0].layerId;
   const canUndo = useSyncExternalStore(editor.subscribe, () => editor.canUndo(layerId));
   const canRedo = useSyncExternalStore(editor.subscribe, () => editor.canRedo(layerId));
@@ -146,7 +114,7 @@ export function GroupProperties({ selection, editor, adjustment, disabled, align
     ? [...selection].sort((a, b) => a.payload.x - b.payload.x || a.id.localeCompare(b.id)) : null;
   const baseSize = text?.[0].payload.fontScale;
   const uniformSize = text?.every(note => note.payload.fontScale === baseSize) ? baseSize : null;
-  return <aside className="annotation-object-properties annotation-group-properties" aria-label={t("selectedNotesCount", { count: selection.length })}>
+  return <aside ref={barRef} className="annotation-object-properties annotation-group-properties" aria-label={t("selectedNotesCount", { count: selection.length })}>
     <button type="button" className="annotation-property-back" aria-label={t("returnToNoteTakingTools")} onClick={() => adjustment.select(null)}><ArrowLeft size={17} aria-hidden="true" /></button>
     {text ? <fieldset className="annotation-object-controls" disabled={disabled}>
       <TextSizeField value={uniformSize ?? null} mixedBase={baseSize} onCommit={fontScale => adjustment.changeTextGroup(({ payload }) => ({ ...payload, fontScale }))} />
@@ -157,4 +125,44 @@ export function GroupProperties({ selection, editor, adjustment, disabled, align
       <button type="button" aria-label={t("redoSelectedLayerChanges")} disabled={disabled || !canRedo} onClick={() => void editor.redo(layerId)}><Redo2 size={18} aria-hidden="true" /></button>
     </div>
   </aside>;
+}
+
+function usePropertyBar(pageRef: RefObject<HTMLDivElement | null>, selection: AnnotationPayload | ObjectTarget[]) {
+  const barRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const page = pageRef.current;
+    const toolbar = document.querySelector<HTMLElement>(".annotation-controls");
+    if (!bar || !page || !toolbar) return;
+    const place = () => {
+      // Measure the normal dock first, including the phone safe area. Only
+      // switch sides if the upper dock actually exposes more of the selection.
+      const dock = toolbar.getBoundingClientRect();
+      bar.style.setProperty("--properties-bottom", `${Math.max(12, window.innerHeight - dock.top + 10)}px`);
+      bar.removeAttribute("data-above");
+      const target = page.querySelector(Array.isArray(selection)
+        ? ".annotation-group-handle"
+        : "[data-ink-selection], [data-annotation-id][data-selected]")?.getBoundingClientRect();
+      if (!target) return;
+      const lower = bar.getBoundingClientRect();
+      if (target.right < lower.left || target.left > lower.right) return;
+      const overlap = (rect: DOMRect) => Math.max(0, Math.min(rect.bottom, target.bottom + 8) - Math.max(rect.top, target.top - 8));
+      if (!overlap(lower)) return;
+      bar.setAttribute("data-above", "");
+      if (overlap(bar.getBoundingClientRect()) >= overlap(lower)) bar.removeAttribute("data-above");
+    };
+    const observer = new ResizeObserver(place);
+    observer.observe(toolbar);
+    observer.observe(bar);
+    observer.observe(page);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    place();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [pageRef, selection]);
+  return barRef;
 }

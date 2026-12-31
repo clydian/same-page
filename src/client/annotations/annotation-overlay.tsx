@@ -682,7 +682,7 @@ export function AnnotationOverlay({
         <>
           {activePage && (canStartEdit || finishing) && tool === "select" && selected?.payload && editor && <ObjectProperties pageRef={overlayRef} layers={layers} onMoved={name => moveFeedback.setMessage(t("movedNoteToLayer", { name }), { duration: 5000 })} editor={editor} layerId={selected.layerId} key={selected.id} payload={selected.payload} adjustment={adjustment} disabled={finishing || persistence === "failed"} personal={!layerColors.has(selected.layerId)} onEditText={editSelectedText} />}
           {activePage && group && tool === "select" && editor && <GroupProperties
-            selection={group} adjustment={adjustment} editor={editor}
+            pageRef={overlayRef} selection={group} adjustment={adjustment} editor={editor}
             disabled={!canMove || persistence === "failed" || transformingObject} alignBaselines={alignBaselines} />}
           <FeedbackMessage feedback={moveFeedback} />
           {activePage && !canStartEdit && !finishing && <aside className="annotation-storage-error" role="status">
