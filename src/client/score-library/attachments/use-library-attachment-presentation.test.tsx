@@ -5,6 +5,8 @@ import type { ScoreAttachment } from '../../../shared/attachments';
 import { localDatabase } from '../../platform/local-database';
 import { resolveLocalWorkspace } from '../../platform/local-workspace';
 import { captureAttachmentDirectoryWrite, readAttachmentDirectory } from './attachment-directory';
+import { usePlaybackEntries } from '../../playback/use-playback-entries';
+import { rememberPlayback, forgetPlayback } from '../../playback/verified-playback';
 import { hasPlayback } from '../../playback/score-playback';
 import { useLibraryAttachmentPresentation } from './use-library-attachment-presentation';
 
@@ -51,4 +53,18 @@ it('keeps modern collapsed summaries on demand without fetching their directorie
   const view = renderHook(() => useLibraryAttachmentPresentation('drive', [modern], collapsed, true, 'online'));
   expect(view.result.current.forScore(modern)).toMatchObject({ rows: [], count: 0 });
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('shows verified playback on the first render of a returning list only for the same owner and score revision', () => {
+  const score = { ...legacy, musicXmlCount: 1 };
+  rememberPlayback({ ownerKey: 'user:user', choirId: 'drive', sessionId: 'session', score }, generated);
+  const view = renderHook(() => {
+    const { metadata } = useLibraryAttachmentPresentation('drive', [score], collapsed, false, 'offline', 'user:user');
+    const entry = usePlaybackEntries([score], metadata, 'user:user', 'session');
+    const other = usePlaybackEntries([score], metadata, 'user:other', 'session');
+    return [entry(score).offline, entry({ ...score, updatedAt: 2 }).offline, other(score).offline];
+  });
+  expect(view.result.current).toEqual([true, false, false]);
+  view.unmount();
+  forgetPlayback();
 });

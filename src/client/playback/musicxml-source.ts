@@ -162,7 +162,7 @@ function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, cu
       await withLocalReadBudget(signal, localAbort, SAVE_CHECK_BUDGET_MS, attempt => verifyFinalAccess(access, attempt));
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
-      await access.save(bytes, signal);
+      await access.save(bytes, signal, true);
     } catch (reason) {
       if (!openingSignal.aborted && current() && isSettingsReadDenied(reason)) await revokeOfflineMusicXml(source).catch(() => undefined);
       throw reason;
@@ -200,7 +200,7 @@ export async function resolveMusicXmlSource(
   const localAbort = new AbortController();
   // Online-only preparations still require fresh metadata. An independently
   // verified offline copy can open while that same request is pending.
-  const accessRead = captureMusicXmlAccess(source, AbortSignal.any([signal, localAbort.signal]));
+  const accessRead = captureMusicXmlAccess(source, signal);
   const accessResult = accessRead.then(access => ({ access }), reason => ({ reason }));
   const assertNavigation = () => {
     signal.throwIfAborted();
@@ -208,7 +208,7 @@ export async function resolveMusicXmlSource(
   };
   let offline: ReturnType<typeof readOfflineMusicXml> | undefined;
   const localCopy = () => offline ??= readOfflineMusicXml(source, signal);
-  const fromOffline = (bytes: Uint8Array) => ({ bytes, prepared: undefined, tier: 'offline' as const, save: null, retainPreparation: undefined });
+  const fromOffline = (bytes: Uint8Array) => ({ bytes, prepared: undefined, tier: 'offline' as const, deferredSave: undefined, save: null, retainPreparation: undefined });
   const recoverOffline = async (reason: unknown) => {
     if (!temporary(reason)) throw reason;
     const bytes = await localCopy();
@@ -262,10 +262,26 @@ export async function resolveMusicXmlSource(
   const local = await boundedLocalPreparation(accessResult, preparation, signal, localAbort);
   assertNavigation();
   const access = local?.access;
+  // The fast read budget only decides when playback can use the network.
+  // A slow initial capture can still save after readiness, but must never
+  // acquire replacement fences or accept a late cache hit.
+  const deferredSave = !access && localAbort.signal.reason === localStorageTimeout
+    ? async (bytes: Uint8Array, taskSignal: AbortSignal) => {
+      const captured = await withLocalReadBudget(taskSignal, new AbortController(), SAVE_CHECK_BUDGET_MS, async attempt => {
+        const result = await accessResult;
+        attempt.throwIfAborted();
+        if ('reason' in result) throw result.reason;
+        await verifyFinalAccess(result.access, attempt);
+        return result.access;
+      });
+      assertNavigation();
+      await captured.save(bytes, taskSignal, true);
+    } : undefined;
   const result = (bytes: Uint8Array, tier: 'prepared' | 'local' | 'network', prepared?: PreparedMusicXmlDocument) => ({
     bytes,
     prepared,
     tier,
+    deferredSave,
     save: access?.save ?? lazyOriginalSave(source, signal, current),
     retainPreparation: access && ((prepared: PreparedMusicXmlDocument) => {
       if (signal.aborted) return;

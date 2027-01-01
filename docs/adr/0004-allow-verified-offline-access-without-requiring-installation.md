@@ -68,6 +68,12 @@ continuing the freshly authorized network path. Local content never grants cloud
 authority. Confirmed denial, identity changes, cleanup and late writes retain the
 existing fences. No database version or stored-record format changes are needed.
 
+The 250 ms foreground read budget controls when a network download may start.
+The original local transaction queues one account and cleanup snapshot before
+that download. If the read budget expires, background saving may wait up to
+15 seconds for that same snapshot and recheck it. A late cache hit cannot
+replace the downloaded input or populate the prepared cache.
+
 If opening loses its initially captured local access, it cannot automatically
 capture a replacement write lifetime after download or player preparation. It
 reports offline preparation as incomplete and offers an explicit retry. That
@@ -77,8 +83,13 @@ metadata response, then may save the already downloaded matching original.
 Cleanup during the retry's authorization still rejects the write. Neither the
 fallback nor its retry retains the abandoned prepared-cache identity.
 
-Automatic MusicXML saving and optional-bundle preparation begin after the current
-session is playable and its first readable notation system has been produced.
+Automatic MusicXML saving begins when the selected session becomes playable,
+including when the user is viewing the original PDF. Closing practice releases
+the player immediately while an authorized original can finish committing
+under its original workspace and cleanup fences. A delayed save cannot replace
+a newer stored attachment revision. The player and lists share the last verified
+display result for the current account, session and score revision while local
+checks run again. This result never authorizes an opening.
 Saving the raw original succeeds independently of optional public assets; it does
 not certify offline readiness. Public bytes may be copied from a previous build
 only after target size/hash and MIME checks, into the destination build's own

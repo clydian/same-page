@@ -1,6 +1,7 @@
+import { rememberPlayback } from './verified-playback';
 import type { ScoreAttachment } from '../../shared/attachments';
 import { musicXmlFiles } from '../platform/musicxml-files';
-import { localDatabase } from '../platform/local-database';
+import { findActiveOfflineFile, localDatabase } from '../platform/local-database';
 import { captureOfflineFileFence } from '../offline/preparation-tasks';
 import { createLocalWorkspace, captureLocalWorkspaceSession, withLocalWorkspaceTransaction, type LocalWorkspaceOwnerKey } from '../platform/local-workspace';
 import { attachmentDirectoryFence, attachmentWorkspace, readAttachmentDirectory, clearAttachmentDirectories } from '../score-library/attachments/attachment-directory';
@@ -19,9 +20,13 @@ async function playbackWorkspace(source: PlaybackSource) {
 /** Capture before authorization/download yields. Local files convey bytes, never authority. */
 async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal) {
   const current = captureNavigationIdentity();
-  const workspace = await playbackWorkspace(source);
-  const fence = await captureOfflineFileFence(workspace);
-  const directoryFence = await attachmentDirectoryFence(workspace);
+  // Queue a single snapshot before the download. Cleanup queued behind it
+  // must still invalidate this opening even if the foreground read times out.
+  const { workspace, fence, directoryFence } = await localDatabase.transaction('r', localDatabase.system, async () => {
+    const workspace = await playbackWorkspace(source);
+    const [fence, directoryFence] = await Promise.all([captureOfflineFileFence(workspace), attachmentDirectoryFence(workspace)]);
+    return { workspace, fence, directoryFence };
+  });
   // captureOfflineFileFence also verifies active owner and captured workspace
   // session epoch inside its read transaction; it is part of every current guard.
   const assertCurrent = async () => {
@@ -52,7 +57,7 @@ async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal)
       await assertCurrent();
       return new Uint8Array(bytes);
     },
-    async save(bytes: Uint8Array, taskSignal?: AbortSignal) {
+    async save(bytes: Uint8Array, taskSignal?: AbortSignal, prepareScore = false) {
       taskSignal?.throwIfAborted();
       if (bytes.byteLength !== source.attachment.sizeBytes) throw new Error('musicxml_size_mismatch');
       const blob = new Blob([bytes.slice().buffer]);
@@ -61,6 +66,10 @@ async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal)
         await assertCurrent();
         taskSignal?.throwIfAborted();
         const key = keyFor(source, workspace.ownerKey);
+        const files = musicXmlFiles({ ...workspace, attachmentId: source.attachment.id });
+        // A completed opening can finish saving after a later one.
+        const keys = await files.primaryKeys();
+        if (keys.some(id => JSON.parse(id).at(-1) > source.attachment.revision)) throw new Error('musicxml_superseded');
         const existing = await localDatabase.system.get(key);
         let pdfMap;
         if (existing) {
@@ -70,10 +79,24 @@ async function captureLocalMusicXml(source: PlaybackSource, signal: AbortSignal)
           } catch { /* A valid download repairs invalid local metadata. */ }
         }
         await localDatabase.system.put({ key, value: JSON.stringify({ sha256, scoreName: source.score.fileName, pdfMap }), blob });
-        await musicXmlFiles({ ...workspace, attachmentId: source.attachment.id }).filter(record => record.key !== key).delete();
+        await localDatabase.system.bulkDelete(keys.filter(id => id !== key));
         await assertCurrent(); // Roll back if cancellation/navigation arrived during the writes.
         taskSignal?.throwIfAborted();
       });
+      if (!prepareScore) return;
+      // Practice can become playable before the reader finishes saving the
+      // PDF and its authorization snapshot. Join that same score task with
+      // the original cleanup fence and an opening that survives navigation.
+      const file = await findActiveOfflineFile(workspace.ownerKey, workspace.choirId, workspace.scoreId);
+      if (file?.versionId === source.score.currentVersion.id && file.sha256 === source.score.currentVersion.sha256) return;
+      const { OfflinePreparation } = await import('../offline/offline-score');
+      await assertCurrent();
+      taskSignal?.throwIfAborted();
+      const owner = workspace.ownerKey.replace(/^experience:/, '');
+      const userId = owner.startsWith('user:') ? owner.slice(5) : null;
+      const preparation = new OfflinePreparation(workspace, source.score, userId, Promise.resolve(fence));
+      try { await preparation.prepare('opened'); }
+      finally { preparation.dispose(); }
     },
   };
 }
@@ -88,14 +111,28 @@ async function captureOfflineMusicXmlRead(source: PlaybackSource, signal: AbortS
   const directory = await readAttachmentDirectory(workspace, source.score, source.score.attachmentCount === undefined);
   if (!directory?.some(item => item.id === source.attachment.id && item.scoreId === source.score.id && item.revision === source.attachment.revision && item.sizeBytes === source.attachment.sizeBytes && item.kind === 'musicxml' && !item.trashExpiresAt)) return null;
   // Retained PDF authority is required in addition to original-byte integrity.
-  if (!await findVerifiedOfflineScore(workspace)) return null;
+  const pdf = await findVerifiedOfflineScore(workspace);
+  if (pdf?.versionId !== source.score.currentVersion.id || pdf.sha256 !== source.score.currentVersion.sha256) return null;
   return read;
 }
 export async function readOfflineMusicXml(source: PlaybackSource, signal: AbortSignal = new AbortController().signal) {
   const read = await captureOfflineMusicXmlRead(source, signal);
   // Independent reads always audit the currently stored public bundle.
   if (!read || !await offlinePlayerAssetsReady()) return null;
-  return read();
+  const bytes = await read();
+  if (bytes) rememberPlayback(source, source.attachment);
+  return bytes;
+}
+// A newer version retires only the selected revision. Other files and
+// versions in this drive remain authorized.
+export async function discardPlaybackVersion(source: PlaybackSource) {
+  const current = captureNavigationIdentity();
+  const workspace = await playbackWorkspace(source);
+  await withLocalWorkspaceTransaction(workspace, 'rw', [], async () => {
+    if (!current()) return;
+    await localDatabase.system.delete(keyFor(source, workspace.ownerKey));
+    rememberPlayback(source);
+  });
 }
 export async function revokeOfflineMusicXml(source: PlaybackSource) {
   const current = captureNavigationIdentity();
@@ -118,6 +155,7 @@ export async function prepareOfflineMusicXml(source: PlaybackSource, save: () =>
   // private read still checks directory/PDF authority, raw SHA and all fences.
   const read = await captureOfflineMusicXmlRead(source, signal ?? new AbortController().signal);
   if (!read || !await read()) throw new Error('offline_musicxml_incomplete');
+  rememberPlayback(source, source.attachment);
 }
 
 // Optional geometry lives with the already-authorized XML, so access revocation,
@@ -143,7 +181,7 @@ export async function pdfMapCache(source: PlaybackSource, digest: string, signal
 }
 
 // Skip PDF verification for absent originals. The list checks the public shell once.
-export async function hasOfflineVersion(source: Omit<PlaybackSource, 'attachment'>, versions: ScoreAttachment[]) {
+export async function findOfflineVersion(source: Omit<PlaybackSource, 'attachment'>, versions: ScoreAttachment[]) {
   const signal = new AbortController().signal;
   for (const attachment of versions) {
     const candidate = { ...source, attachment };
@@ -151,8 +189,8 @@ export async function hasOfflineVersion(source: Omit<PlaybackSource, 'attachment
       const workspace = await playbackWorkspace(candidate);
       if (!await localDatabase.system.get(keyFor(candidate, workspace.ownerKey))) continue;
       const read = await captureOfflineMusicXmlRead(candidate, signal);
-      if (read && await read()) return true;
+      if (read && await read()) return attachment;
     } catch { /* A missing or damaged copy does not rule out other versions. */ }
   }
-  return false;
+  return undefined;
 }

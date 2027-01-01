@@ -149,10 +149,10 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             await expect(page.locator('.practice-notation .at-surface svg text').filter({ hasText: '\uE0A2' }).first()).toBeVisible();
             const result = await page.evaluate(() => window.__xmlStartup);
             const retryRequired = result.metrics.some(record => record.name === 'musicxml:offline-retry-required');
-            // ADR-0004 permits a fresh network open when local reuse exceeds
-            // its budget. Only this explicit loss of automatic-save eligibility
-            // changes source expectations; render/write failures still fail.
-            const actualTier = retryRequired ? 'network' : tier;
+            // A foreground timeout can download immediately while the same
+            // opening's initial workspace transaction remains queued.
+            const deferred = result.metrics.some(record => record.name === 'musicxml:offline-save-deferred');
+            const actualTier = retryRequired || deferred ? 'network' : tier;
             assert.equal(result.midi, 1, 'one generated playback payload per new score');
             assert.ok(result.metrics.some(record => record.name === `musicxml:source:${actualTier}`));
             assert.equal(requests.slice(start).filter(path => path === base).length, 1, 'one freshly authorized metadata read per explicit opening');
@@ -162,7 +162,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
               tier: actualTier, expectedTier: tier, retryRequired, midiGenerations: result.midi,
               milestones: result.metrics.filter(record => record.name.startsWith('musicxml:')).map(record => ({ name: record.name, milliseconds: Math.max(0, record.startTime - (intent ?? record.startTime)) })),
             });
-            return { retryRequired };
+            return { retryRequired, deferred };
           };
           const saveOriginal = async retryRequired => {
             if (retryRequired) {
@@ -203,7 +203,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
             await expandDirectory(page, 2);
             if (scenario === 'local-storage-timeout') storageLock = await holdOriginalStorage(page);
             const initial = await open('network', scenario === 'prepared-reopen');
-            if (scenario === 'local-storage-timeout') assert.equal(initial.retryRequired, true, 'a stalled store must not block authorized playback');
+            if (scenario === 'local-storage-timeout') assert.equal(initial.deferred, true, 'a stalled store defers saving without blocking playback');
             await saveOriginal(initial.retryRequired);
             if (scenario === 'local-storage-timeout') {
               const saved = await page.evaluate(id => new Promise((resolve, reject) => {
@@ -226,16 +226,16 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
                   keys.onerror = () => { db.close(); reject(keys.error); };
                 };
               }), attachmentId);
-              assert.deepEqual(Buffer.from(saved), musicXmlFixture(48), 'explicit retry preserves the exact downloaded original');
+              assert.deepEqual(Buffer.from(saved), musicXmlFixture(48), 'deferred save preserves the exact downloaded original');
             }
             if (scenario === 'prepared-reopen' || scenario === 'local-storage-timeout') {
               let reopenTier = 'prepared';
               await returnToLibrary();
-              if (initial.retryRequired) {
-                // The abandoned opening cannot retain a prepared-cache identity.
+              if (initial.retryRequired || initial.deferred) {
+                // An opening without fast local access cannot retain a prepared-cache identity.
                 // A later local open establishes its own authorized preparation.
                 const local = await open('local');
-                reopenTier = local.retryRequired ? 'local' : 'prepared';
+                reopenTier = local.retryRequired || local.deferred ? 'local' : 'prepared';
                 await returnToLibrary();
               }
               await open(reopenTier);

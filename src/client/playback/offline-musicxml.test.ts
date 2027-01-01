@@ -7,12 +7,12 @@ import { clearLocalFiles } from '../offline/local-files';
 import { captureAttachmentDirectoryWrite } from '../score-library/attachments/attachment-directory';
 import { beginLogout } from '../auth/logout-fence';
 import { clearPrivateLocalDataAfterLogout } from '../auth/logout-local-data';
-import { hasOfflineVersion, pdfMapCache, captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
+import { findOfflineVersion, pdfMapCache, captureMusicXmlAccess, readOfflineMusicXml, revokeOfflineMusicXml, prepareOfflineMusicXml } from './offline-musicxml';
 import { resetNavigation } from '../settings/navigation-events';
 import type { PlaybackSource } from './playback-store';
 import { offlinePlayerAssetsReady, prepareOfflinePlayerAssets } from './offline-player-assets';
 vi.mock('./offline-player-assets', () => ({ offlinePlayerAssetsReady: vi.fn(async () => true), prepareOfflinePlayerAssets: vi.fn(async () => {}) }));
-vi.mock('../offline/offline-score-verification', async original => ({ ...await original<typeof import('../offline/offline-score-verification')>(), findVerifiedOfflineScore: vi.fn(async () => ({})) }));
+vi.mock('../offline/offline-score-verification', async original => ({ ...await original<typeof import('../offline/offline-score-verification')>(), findVerifiedOfflineScore: vi.fn(async () => ({ versionId: 'v', sha256: 'hash' })) }));
 const source: PlaybackSource = { ownerKey:'user:one',sessionId:'session',choirId:'drive',score:{id:'score',choirId:'drive',fileName:'a.pdf',updatedAt:1,attachmentCount:1,currentVersion:{id:'v',versionNumber:1,sizeBytes:1,sha256:'hash',etag:'etag',pageCount:1,createdAt:1}},attachment:{id:'a',scoreId:'score',kind:'musicxml',name:'a.xml',url:null,revision:1,sizeBytes:4,updatedAt:1,trashExpiresAt:null} };
 const signal = () => new AbortController().signal;
 const bytes = new Uint8Array([80,75,3,4]);
@@ -40,11 +40,20 @@ it('requires one intact current XML from the matching directory, even if another
   const workspace = createLocalWorkspace('user:one' as never, 'drive', 'score');
   const save = await captureAttachmentDirectoryWrite(workspace);
   await save(source.score, versions, signal());
-  expect(await hasOfflineVersion(source, versions)).toBe(false);
+  expect(await findOfflineVersion(source, versions)).toBeUndefined();
   await (await captureMusicXmlAccess(source, signal())).save(bytes);
-  expect(await hasOfflineVersion(source, versions)).toBe(true);
+  expect(await findOfflineVersion(source, versions)).toBe(source.attachment);
   await save(source.score, [other, { ...source.attachment, revision: 2 }], signal());
-  expect(await hasOfflineVersion(source, versions)).toBe(false);
+  expect(await findOfflineVersion(source, versions)).toBeUndefined();
+});
+
+it('never lets a delayed save replace a newer revision', async () => {
+  const old = await captureMusicXmlAccess(source, signal());
+  const newer = await captureMusicXmlAccess({ ...source, attachment: { ...source.attachment, revision: 2 } }, signal());
+  await newer.save(bytes);
+  await expect(old.save(bytes)).rejects.toThrow('musicxml_superseded');
+  expect(await newer.read()).toEqual(bytes);
+  expect(await old.read()).toBeNull();
 });
 
 it('rejects late writes after file cleanup, denial, navigation reset and switching away and back',async()=>{
