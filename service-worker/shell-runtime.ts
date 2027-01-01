@@ -432,6 +432,7 @@ export class ShellRuntime {
         return response && await this.valid(response, root) ? response : undefined;
       };
       let shell = record.complete && record.entries.every(entry => present.has(entry.url)) ? await readShell() : undefined;
+      const cached = shell && record.activated && !record.candidateOnly;
       if (!shell) {
         // Repair can fetch assets. Do not repair a shell we cannot show.
         if (!offline && this.permission && !await this.permission.permits(record.buildId)) throw new Error('release_not_permitted');
@@ -441,7 +442,7 @@ export class ShellRuntime {
         if (!shell) throw new Error('shell_disappeared');
       }
       // For a healthy shell, this locked check is the only release readback.
-      await this.permission?.displayed(record.buildId);
+      await this.permission?.displayed(record.buildId, cached ? "cached-navigation" : "normal");
       if (record.candidateOnly) await this.locked(() => this.permitDisplay(record));
       return shell;
     } catch {

@@ -3,8 +3,8 @@ import type { ReleaseTarget } from "../src/shared/release-channels";
 // One public registry record coordinates selection, recovery and display permission.
 export class ReleasePermission {
   constructor(private origin: string, private buildId: string, private enabled: boolean) {}
-  async target(): Promise<ReleaseTarget> {
-    const response = await fetch(new URL('/api/client-release', this.origin), { credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000) });
+  async target(timeoutMs = 5000): Promise<ReleaseTarget> {
+    const response = await fetch(new URL('/api/client-release', this.origin), { credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
     if (!response.ok) throw new Error('release_target_unavailable');
     const value = await response.json() as ReleaseTarget;
     if (!/^[a-f0-9]{40}$/.test(value.target) || !['stable','beta'].includes(value.channel) || typeof value.intent !== 'string' || !Number.isSafeInteger(value.revision) || value.contract !== 'same-page-storage-v15-sync-v1') throw new Error('invalid_release_target');
@@ -19,12 +19,20 @@ export class ReleasePermission {
   private async locked<T>(fn: () => Promise<T>) {
     return navigator.locks ? navigator.locks.request(releaseSelectionLock, fn) : fn();
   }
-  async displayed(id: string) {
+  async displayed(id: string, mode: "normal" | "cached-navigation" = "normal") {
     if (!this.enabled) return;
     await this.locked(async () => {
       const prior = await readReleaseReceipt(this.origin);
+      // Decide inside the selection lock. A pending switch or a newer
+      // confirmation must still get the full authoritative readback.
+      const cached = mode === "cached-navigation" && navigator.locks && !prior.pending &&
+        prior.permitted?.target === id && sameReleaseTarget(prior.confirmed, prior.permitted);
+      if (cached && navigator.onLine === false) return;
+      // Only stable is also the default when the HttpOnly Cookie expires.
+      // A slow stable response must still be able to retire a beta shell.
+      const fast = cached && prior.permitted?.channel === "stable";
       let target: ReleaseTarget;
-      try { target = await this.target(); }
+      try { target = await this.target(fast ? 900 : undefined); }
       catch { if (prior.permitted?.target === id) return; throw new Error('release_not_permitted'); }
       if (target.target !== id) {
         if (prior.permitted?.target === id && prior.permitted.channel === target.channel) return;
