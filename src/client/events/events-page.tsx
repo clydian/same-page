@@ -23,7 +23,7 @@ import { useAppLocale } from "../../i18n";
 import { TaskHeader } from "../components/task-header";
 import { useAppNavigation } from "../navigation/navigation-context";
 import { useEventAccess } from "./access";
-import { eventDate, eventTimes, useNow } from "./agenda";
+import { deviceZone, eventDate, eventTimes, useNow } from "./agenda";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { marks, replies, type DriveEvent } from "../../shared/events";
@@ -34,7 +34,7 @@ import { laterRevisions } from "./series";
 import { categoryKey, day } from "./report";
 import { categoryLabel, useLabels } from "./labels";
 import { readerHref } from "../reader/reader-entry";
-import { startOfWeek, today, getLocalTimeZone } from "@internationalized/date";
+import { startOfWeek, today } from "@internationalized/date";
 import { Calendar } from "./calendar";
 import "./events.css";
 
@@ -82,7 +82,8 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
     }>();
   const [editing, edit] = useState<string>();
   const now = useNow();
-  const localToday = today(getLocalTimeZone());
+  const zone = deviceZone();
+  const localToday = today(zone);
   const [selected, select] = useState<typeof localToday>();
   const [focused, focusDay] = useState(false);
   const dateCursor = selected ?? localToday;
@@ -94,14 +95,14 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
     if (calendar) {
       for (const event of data?.events ?? []) {
         if (category && categoryKey(event) !== category) continue;
-        const key = day(event.starts, event.zone);
+        const key = day(event.starts, zone);
         const group = byDay.get(key);
         if (group) group.push(event);
         else byDay.set(key, [event]);
       }
     }
     return byDay;
-  }, [calendar, category, data?.events]);
+  }, [calendar, category, data?.events, zone]);
   const home = "/choirs/" + encodeURIComponent(choirId) + "/drives";
   const date = (e: DriveEvent) => eventDate(e, locale, now);
   const [previous, setPrevious] = useState(eventId);
@@ -266,7 +267,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
             {!visible.length && <p className="ev-empty">{t.empty}</p>}
             {visible.map((e, i) => {
               const mine = e.people.find((p) => p.member === actor);
-              const today = day(e.starts, e.zone) === day(now, e.zone);
+              const today = day(e.starts, zone) === localToday.toString();
               const count = e.resources.filter((id) => resources.has(id)).length;
               let state = "";
               if (e.cancelled) state = t.cancelled;
@@ -283,7 +284,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
                   )}
                   <Link className="ev-row" data-cancelled={!!e.cancelled || undefined} to={root + "/" + e.id}>
                     <span className="ev-clock">
-                      {eventTimes(e).map((time, index) => (
+                      {eventTimes(e, locale).map((time, index) => (
                         <time key={index}>{time}</time>
                       ))}
                     </span>
@@ -357,8 +358,13 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
         <p className="ev-info">
           <Clock3 aria-hidden="true" />
           <span>{date(e)}</span>
-          <span>{eventTimes(e).join(" – ")}</span>
+          <span>{eventTimes(e, locale).join(" – ")}</span>
         </p>
+        {e.zone !== zone && (
+          <div className="ev-meta">
+            {eventDate(e, locale, now, e.zone)} · {eventTimes(e, locale, e.zone).join(" – ")}
+          </div>
+        )}
         {e.place && (
           <p className="ev-info">
             <MapPin aria-hidden="true" />

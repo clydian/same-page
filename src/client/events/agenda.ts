@@ -28,9 +28,11 @@ export function nearest(events: DriveEvent[], now: number) {
   return current ?? next ?? past;
 }
 
-export function eventDate(event: DriveEvent, locale: string, now: number) {
+// Resolve on render so returning to an open calendar after travel picks up the device zone.
+export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+export function eventDate(event: DriveEvent, locale: string, now: number, timeZone?: string) {
   const date = new Date(event.starts);
-  const timeZone = event.zone;
   const year = new Intl.DateTimeFormat(locale, { timeZone, year: "numeric" });
   return date.toLocaleDateString(locale, {
     year: year.format(now) === year.format(date) ? undefined : "numeric",
@@ -38,9 +40,22 @@ export function eventDate(event: DriveEvent, locale: string, now: number) {
     day: "numeric",
     weekday: "short",
     timeZone,
+    timeZoneName: timeZone ? "long" : undefined,
   });
 }
-export const eventTimes = (e: DriveEvent) =>
-  [e.starts, e.ends].map((ms) =>
-    new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: e.zone }),
-  );
+
+export function eventTimes(e: DriveEvent, locale: string, timeZone?: string) {
+  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
+  const date = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", timeZone });
+  const start = clock.format(e.starts), end = clock.format(e.ends);
+  const endDay = date.format(e.ends);
+  if (date.format(e.starts) !== endDay) return [start, endDay + " " + end];
+  // A fall-back hour can otherwise read as 01:30 – 01:30.
+  if (end <= start && e.ends - e.starts >= 60000) {
+    const offset = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit", minute: "2-digit", timeZone, timeZoneName: "shortOffset",
+    });
+    return [offset.format(e.starts), offset.format(e.ends)];
+  }
+  return [start, end];
+}

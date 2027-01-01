@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { openFixtureStorage } from './fixture-storage.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 // Browser regressions consume the original sealed production bytes via ASSETS.
@@ -29,10 +30,10 @@ export async function preparePreviewRelease({ cwd, statePath, configPath, bindin
   if (bindings) return seed(bindings);
 
   // Standalone previews (visual and loading) have no prior storage setup.
-  const { getPlatformProxy, unstable_splitSqlQuery } = await import('wrangler');
+  const { unstable_splitSqlQuery } = await import('wrangler');
   const schema = (await readFile(path.join(cwd, 'migrations/0034_release_channels.sql'), 'utf8'))
     .split('CREATE TABLE release_compatibility')[0];
-  const platform = await getPlatformProxy({ configPath, persist: { path: path.join(statePath, 'v3') } });
+  const platform = await openFixtureStorage(statePath, configPath);
   try {
     const { DB } = platform.env;
     await DB.batch(unstable_splitSqlQuery(schema).map(query => DB.prepare(query)));
