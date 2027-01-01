@@ -116,13 +116,14 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
   }, [store, home]);
   useEffect(() => {
     const wake = () => refresh();
-    window.addEventListener("online", wake);
+    // On Home the writable transition already starts the reconnect read.
+    if (!home) window.addEventListener("online", wake);
     window.addEventListener("focus", wake);
     return () => {
       window.removeEventListener("online", wake);
       window.removeEventListener("focus", wake);
     };
-  }, [refresh]);
+  }, [refresh, home]);
   const expired = homeNow !== undefined && recent?.refreshAt != null && homeNow >= recent.refreshAt;
   useEffect(() => {
     if (expired) refresh();
