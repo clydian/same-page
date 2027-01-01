@@ -130,31 +130,32 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   const liveTaps = live.locator('[data-lane=you]');
   await expect(live).toBeVisible();
   assert.ok(box.y + box.height <= phone.viewport.height);
+  // Hold the display clock at the early tap until the frame is inspected.
+  // Real audio and event timestamps continue independently of runner load.
+  await page.evaluate(() => {
+    const [first, second] = window.rhythmEvidence.attacks.filter(item => item.context === window.rhythmEvidence.contexts);
+    const early = first.stamp + (second.when - first.when) * 4000 - 75;
+    const frame = window.requestAnimationFrame;
+    window.rhythmEvidence.originalFrame = frame;
+    window.requestAnimationFrame = callback => frame.call(window, now => callback(Math.min(now, early)));
+  });
   await at(-600); await page.keyboard.press('Space');
   assert.equal(await page.evaluate(() => window.rhythmEvidence.flashes), 0);
   await at(-500); await page.keyboard.press('Space');
   assert.equal(await page.evaluate(() => window.rhythmEvidence.flashes), 1);
   await expect(liveTaps).toHaveCount(0);
-  // Leave wall-clock room to observe the DOM before the count-in changes
-  // phase. The trusted touch/key event carries the pinned -75 ms timestamp.
-  await at(-75, 250);
+  await at(-75, 90);
   await touch();
-  // Sample the first frame with both marks in the browser. Several round trips
-  // to the test runner can outlast the short opening window on a busy host.
-  const snapshot = await page.waitForFunction(() => {
-    const element = document.querySelector('.rhythm-live-track');
-    const tap = element?.querySelector('[data-lane=you]');
-    const cursor = element?.querySelector('.rhythm-track-cursor:not([hidden])');
-    if (!tap || !cursor) return;
-    return {
-      phase: element.closest('.rhythm-run').dataset.phase,
-      score: element.querySelector('[data-lane=score]').getBoundingClientRect().left,
-      tap: tap.getBoundingClientRect().left,
-      playhead: cursor.getBoundingClientRect().left,
-    };
-  });
-  const earlyPositions = await snapshot.jsonValue();
   await expect(liveTaps).toHaveCount(1);
+  // The tap is timestamped independently of the next animation frame.
+  await expect(live.locator('.rhythm-track-cursor')).toBeVisible();
+  const earlyPositions = await live.evaluate(element => ({
+    phase: element.closest('.rhythm-run').dataset.phase,
+    score: element.querySelector('[data-lane=score]').getBoundingClientRect().left,
+    tap: element.querySelector('[data-lane=you]').getBoundingClientRect().left,
+    playhead: element.querySelector('.rhythm-track-cursor:not([hidden])')?.getBoundingClientRect().left,
+  }));
+  await page.evaluate(() => { window.requestAnimationFrame = window.rhythmEvidence.originalFrame; });
   assert.equal(earlyPositions.phase, 'count');
   assert.ok(earlyPositions.tap < earlyPositions.score);
   assert.ok(earlyPositions.playhead < earlyPositions.score);
