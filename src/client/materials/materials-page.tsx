@@ -32,6 +32,7 @@ import { sortMaterials, type MaterialsSortPreference } from "./materials-view-st
 import { MaterialOrderControls } from "./material-order-controls";
 import { useMaterialOrder } from "./use-material-order";
 import { SetlistOfflineDialog, DeleteSetlistDialog } from "./setlist-dialogs";
+import { DeleteFolderDialog } from "./folder-removal";
 import "./materials.css";
 
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
@@ -145,12 +146,25 @@ export function MaterialsView({ rootActions, choirId, folderId, userId, sessionI
         if (error.status === 404) directories.delete(folderId);
         else directories.clear();
         setDirectory(undefined);
+        setPreview(undefined);
         setTask(null);
       }
     });
     return () => controller.abort();
   }, [choirId, folderId, attempt, directories, userId, sessionId, writable]);
   useEffect(() => () => operation.current?.abort(), []);
+  useEffect(() => {
+    if (!writable) return;
+    const refresh = () => {
+      if (!operation.current && !document.hidden) setAttempt(value => value + 1);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [writable]);
   useEffect(() => {
     if (!restoreFolderFocus.current) return;
     // Wait for the menu overlay to release focus before focusing its replacement.
@@ -251,7 +265,7 @@ export function MaterialsView({ rootActions, choirId, folderId, userId, sessionI
     return { entry, created };
   }
 
-  async function mutate({ suffix, method, body, entryId, references, removedIds, onSaved }: MaterialWrite) {
+  async function mutate({ suffix, method, body, entryId, references, removedIds, onSaved, removalId }: MaterialWrite & { removalId?: string }) {
     const addingScores = task?.action === "add" && task.kind === "score";
     if (operation.current || !writable || (addingScores && !canAdd) || (removedIds && !canDelete)) return;
     const controller = operation.current = new AbortController();
@@ -266,6 +280,9 @@ export function MaterialsView({ rootActions, choirId, folderId, userId, sessionI
         method, body, signal: controller.signal,
         headers: { "X-Same-Page-Owner-User-Id": userId, ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}) },
       });
+      if (removalId && (response.status !== 204 || response.headers.get("X-Same-Page-Removal-Id") !== removalId)) {
+        throw new Error("unconfirmed_removal");
+      }
       // Legacy Workers return 204 or just an id. A missing receipt never
       // turns an accepted write into a retry or invents a local revision.
       const receipt = (entryId || references || removedIds) && response.status !== 204 ? await response.json().catch(() => null) : null;
@@ -331,7 +348,7 @@ export function MaterialsView({ rootActions, choirId, folderId, userId, sessionI
         return;
       }
       // A conflicting edit refreshes on explicit reload or close, keeping the draft in place.
-      if (addingScores || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
+      if (removalId || addingScores || (error instanceof MaterialRequestError && (error.status === 403 || error.status === 409 && task?.action !== "edit"))) {
         setAttempt(value => value + 1);
       }
     } finally {
@@ -556,8 +573,11 @@ export function MaterialsView({ rootActions, choirId, folderId, userId, sessionI
       refreshDirectory={refreshDirectory} items={items} scores={scoresById} writable={writable} onClose={() => show(null)} />}
     {task?.action === "remove" && task.entry.isSetlist && <DeleteSetlistDialog userId={userId} choirId={choirId} entry={task.entry}
       busy={busy} writable={trash} error={message} onClose={() => show(null)} onSave={mutate} />}
-    {task?.action === "remove" && !task.entry.isSetlist && <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={() => show(null)}>
-      <p>{t(task.entry.kind === "folder" ? "materials.deleteFolder" : task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
+    {task?.action === "remove" && task.entry.kind === "folder" && !task.entry.isSetlist &&
+      <DeleteFolderDialog key={task.entry.id} userId={userId} choirId={choirId} entry={task.entry} scores={scoresById}
+        busy={busy} writable={trash} error={issue && t(errors?.status === 403 ? "apiCurrentlyThereNoOperation" : "materials.removalUnknown")} onClose={() => show(null)} onSave={mutate} />}
+    {task?.action === "remove" && task.entry.kind !== "folder" && <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={() => show(null)}>
+      <p>{t(task.entry.kind === "score" ? "materials.deleteReference" : "materials.deleteEntry", { name: displayName(task.entry, scoresById) })}</p>
       {message && <p role="alert">{message}</p>}
       <div className="material-actions">
         <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
