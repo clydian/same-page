@@ -1,4 +1,10 @@
 {
+  "month": "月",
+  "week": "週",
+  "prevMonth": "上個月",
+  "nextMonth": "下個月",
+  "prevWeek": "上一週",
+  "nextWeek": "下一週",
   "recent": "最近行程",
   "full": "全部行程",
   "ongoing": "進行中",

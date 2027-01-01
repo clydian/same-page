@@ -197,3 +197,30 @@
  .ev .ev-roll .ev-options { column-gap:.5rem; }
  .ev .ev-times input[type=date] { padding-inline: .2rem; }
 }
+
+.ev-period, .ev-period button, .ev-dots { display: flex; align-items: center; justify-content: center; }
+.ev-period { margin: .65rem 0 .35rem; }
+.ev-period h2 { margin-inline-end: auto; font-size: 1rem; }
+.ev .ev-period button { min-width: 44px; padding: 0 .35rem; font-size: .9rem; font-weight: 600; }
+.ev-calendar button { background: transparent; border: none; border-radius: .65rem; }
+.ev-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); text-align: center; padding: .6rem .2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; }
+.ev-grid > span { color: var(--muted); font-size: .82rem; line-height: 2rem; }
+.ev .ev-grid button { color: var(--ink); display: grid; align-content: center; justify-items: center; padding: .15rem 0; gap: .2rem; }
+.ev-grid button > span:first-child { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; }
+.ev .ev-grid [data-outside] { color: var(--muted); opacity: .65; }
+.ev-grid [aria-current] > span:first-child { color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); font-weight: 650; }
+.ev-grid [aria-pressed=true] > span:first-child { background: var(--brand); color: var(--surface); font-weight: 650; }
+.ev-dots { gap: 3px; height: 5px; }
+.ev-dots i { background: var(--brand); width: 5px; height: 5px; border-radius: 50%; }
+@media (hover:hover) {
+ .ev-calendar button:hover { background: color-mix(in srgb,var(--brand) 8%,transparent); }
+}
+@media (max-width: 760px) {
+ .ev-views nav { gap: .2rem; justify-content: space-between; flex: 1; flex-wrap: wrap; }
+ .ev-views nav a { justify-content: center; min-width: 40px; }
+ .ev-views nav svg { display: none; }
+ .ev-views .ev-filter select { width: 44px; padding: 0; color: transparent; }
+ .ev-views .ev-filter option { color: var(--ink); }
+ .ev-views .ev-filter svg:first-child { inset-inline-start: .35rem; }
+ .ev-views .ev-filter:has(option:not(:first-child):checked) { background: color-mix(in srgb,var(--brand) 12%,transparent); border-radius: .7rem; }
+}

@@ -1,5 +1,7 @@
 import {
   CalendarDays,
+  CalendarRange,
+  List,
   ChartNoAxesColumn,
   Check,
   ChevronDown,
@@ -22,7 +24,7 @@ import { TaskHeader } from "../components/task-header";
 import { useAppNavigation } from "../navigation/navigation-context";
 import { useEventAccess } from "./access";
 import { eventDate, eventTimes, useNow } from "./agenda";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { marks, replies, type DriveEvent } from "../../shared/events";
 import { useSchedule } from "./use-schedule";
@@ -32,9 +34,17 @@ import { laterRevisions } from "./series";
 import { categoryKey, day } from "./report";
 import { categoryLabel, useLabels } from "./labels";
 import { readerHref } from "../reader/reader-entry";
+import { startOfWeek, today, getLocalTimeZone } from "@internationalized/date";
+import { Calendar } from "./calendar";
 import "./events.css";
 
-const tabIcons = { upcoming: CalendarDays, past: History, stats: ChartNoAxesColumn };
+const tabIcons = {
+  upcoming: List,
+  month: CalendarDays,
+  week: CalendarRange,
+  past: History,
+  stats: ChartNoAxesColumn,
+};
 const replyIcons = { yes: Check, no: X, maybe: CircleHelp };
 
 export default function SchedulePage() {
@@ -72,6 +82,28 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
     }>();
   const [editing, edit] = useState<string>();
   const now = useNow();
+  const localToday = today(getLocalTimeZone());
+  const [selected, select] = useState<typeof localToday>();
+  const [focused, focusDay] = useState(false);
+  const dateCursor = selected ?? localToday;
+  const tabs = ["upcoming", "month", "week", "past", "stats"] as const;
+  const view = tabs.find((k) => k === eventId) ?? "upcoming";
+  const calendar = view === "month" || view === "week";
+  const { counts, byDay } = useMemo(() => {
+    const counts = new Map<string, number>();
+    const byDay = new Map<string, DriveEvent[]>();
+    if (calendar) {
+      for (const event of data?.events ?? []) {
+        if (category && categoryKey(event) !== category) continue;
+        const key = day(event.starts, event.zone);
+        const group = byDay.get(key);
+        if (group) group.push(event);
+        else byDay.set(key, [event]);
+        if (!event.cancelled) counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    }
+    return { counts, byDay };
+  }, [calendar, category, data?.events]);
   const home = "/choirs/" + encodeURIComponent(choirId) + "/drives";
   const date = (e: DriveEvent) => eventDate(e, locale, now);
   const [previous, setPrevious] = useState(eventId);
@@ -120,9 +152,14 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
   const resources = new Set(data.resources.map((r) => r.id));
   const categories = new Map(events.map((e) => [categoryKey(e), categoryLabel(e, t)]));
   const list = events.filter((e) => !category || categoryKey(e) === category);
-  const tabs = ["upcoming", "past", "stats"] as const;
-  const view = eventId === "past" ? "past" : eventId === "stats" ? "stats" : "upcoming";
-  const visible = view === "past" ? list.filter((e) => e.ends <= now).reverse() : list.filter((e) => e.ends > now);
+  const start = startOfWeek(dateCursor, locale);
+  const week = view === "week" && !focused;
+  const visible = calendar
+    ? Array.from({ length: week ? 7 : 1 }, (_, days) => (week ? start.add({ days }) : dateCursor).toString())
+        .flatMap((key) => byDay.get(key) ?? [])
+    : view === "past"
+      ? list.filter((e) => e.ends <= now).reverse()
+      : list.filter((e) => e.ends > now);
   const close = (id?: string) => {
     edit(undefined);
     if (!event && id) void nav(root + "/" + id, { replace: true });
@@ -132,7 +169,14 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
     return (
       <main className="ev">
         {status}
-        <Editor event={event} data={data} disabled={disabled} save={save} close={close} />
+        <Editor
+          initialDate={origin?.calendarDate}
+          event={event}
+          data={data}
+          disabled={disabled}
+          save={save}
+          close={close}
+        />
       </main>
     );
   const backTo = origin?.fromHome ? home : root;
@@ -152,7 +196,11 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
           backBehavior="parent"
           actions={
             data.edit && (
-              <Link className="primary-link" to={root + "/new"}>
+              <Link
+                className="primary-link"
+                to={root + "/new"}
+                state={calendar ? { calendarDate: dateCursor.toString() } : undefined}
+              >
                 <Plus size={18} aria-hidden="true" />
                 {t.create}
               </Link>
@@ -167,6 +215,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
               return (
                 <Link
                   key={k}
+                  onClick={() => focusDay(false)}
                   replace
                   to={root + (k === "upcoming" ? "" : "/" + k)}
                   aria-current={view === k ? "page" : undefined}
@@ -192,6 +241,19 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
             </label>
           )}
         </div>
+        {calendar && (
+          <Calendar
+            mode={view}
+            date={dateCursor}
+            today={localToday}
+            counts={counts}
+            focused={focused}
+            select={(d, focus = false) => {
+              select(d);
+              focusDay(focus);
+            }}
+          />
+        )}
         {view === "stats" ? (
           <Statistics
             labels={categories}
@@ -445,7 +507,11 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
             disabled={disabled || !!pending.length}
             onClick={() => {
               if (!window.confirm(t.confirm)) return;
-              void save({ ...(cancelBatch ?? change), action: "cancel", future: !!cancelBatch });
+              void save({
+                ...(cancelBatch ?? change),
+                action: "cancel",
+                future: !!cancelBatch,
+              });
               setCancelBatch(undefined);
             }}
           >

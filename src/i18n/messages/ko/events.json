@@ -1,4 +1,10 @@
 {
+  "month": "월",
+  "week": "주",
+  "prevMonth": "이전 달",
+  "nextMonth": "다음 달",
+  "prevWeek": "이전 주",
+  "nextWeek": "다음 주",
   "recent": "최근 일정",
   "full": "전체 일정",
   "ongoing": "진행 중",

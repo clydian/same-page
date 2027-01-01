@@ -1,4 +1,10 @@
 {
+  "month": "Month",
+  "week": "Week",
+  "prevMonth": "Previous month",
+  "nextMonth": "Next month",
+  "prevWeek": "Previous week",
+  "nextWeek": "Next week",
   "recent": "Recent schedule",
   "full": "Full schedule",
   "ongoing": "In progress",

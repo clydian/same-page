@@ -1,4 +1,10 @@
 {
+  "month": "Mois",
+  "week": "Semaine",
+  "prevMonth": "Mois précédent",
+  "nextMonth": "Mois suivant",
+  "prevWeek": "Semaine précédente",
+  "nextWeek": "Semaine suivante",
   "recent": "À l’agenda",
   "full": "Tout l’agenda",
   "ongoing": "En cours",

@@ -1,4 +1,10 @@
 {
+  "month": "月",
+  "week": "週",
+  "prevMonth": "前月",
+  "nextMonth": "翌月",
+  "prevWeek": "前週",
+  "nextWeek": "翌週",
   "recent": "直近の予定",
   "full": "すべての予定",
   "ongoing": "進行中",

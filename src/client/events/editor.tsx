@@ -23,12 +23,14 @@ function clock(ms: number, zone: string) {
 }
 export function Editor({
   event: latest,
+  initialDate,
   data,
   disabled,
   save,
   close,
 }: {
   event?: DriveEvent;
+  initialDate?: string;
   data: Schedule;
   disabled: boolean;
   save: (body: { action: string; [key: string]: unknown }) => Promise<boolean>;
@@ -82,7 +84,10 @@ export function Editor({
           : parseDateTime(date + "T" + time)
               .toDate(zone)
               .getTime();
-      slots.push({ starts: instant(get("start"), start), ends: instant(get("end"), end) });
+      slots.push({
+        starts: instant(get("start"), start),
+        ends: instant(get("end"), end),
+      });
     } else {
       const a = new Date(date + "T" + get("start")),
         b = new Date(date + "T" + get("end"));
@@ -178,7 +183,7 @@ export function Editor({
         <label className="ev-field">
           <CalendarDays aria-hidden="true" />
           <span>{t.date}</span>
-          <input type="date" required name="date" defaultValue={day(start, zone)} />
+          <input type="date" required name="date" defaultValue={(!event && initialDate) || day(start, zone)} />
         </label>
         <div className="ev-times">
           <label>
