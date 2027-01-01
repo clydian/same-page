@@ -31,6 +31,7 @@ export interface ReaderSessionSnapshot {
   score: ScoreSummary | null;
   // The active saved file may advance while this document is in use.
   displayedOfflineScore?: ScoreSummary;
+  displayedSnapshot?: OfflineScoreRecord["annotationSnapshot"];
   document: PDFDocumentProxy | null;
   displayMessage: string | null;
   offline: OfflineScoreRecord | null;
@@ -192,7 +193,8 @@ export class ReaderSession {
       this.prepareAutomaticOfflineCopy();
     });
     this.unsubscribeSync = subscribeReaderSync(this.workspace, result => this.applyCloud(result), score => {
-      if (this.state.cloudState === "checking" && this.source?.kind !== "offline") return this.applyCloud({ state: "active", score });
+      // Freeze the old page before the first batch of newer notes enters the live store.
+      if (this.state.cloudState === "checking" || this.source?.kind === "offline") return this.applyCloud({ state: "active", score });
     });
     if (navigator.onLine) void this.refresh();
     else void this.applyCloud({ state: "network-unavailable" });
@@ -339,7 +341,7 @@ export class ReaderSession {
     }
     if (!await this.current() || generation !== this.generation || !this.canOpenOffline(offline)) return;
     const displayedOfflineScore = scoreFromOffline(offline);
-    this.publish({ displayedOfflineScore, score: this.cloudInvalidated ? displayedOfflineScore : this.state.score ?? displayedOfflineScore });
+    this.publish({ displayedOfflineScore, displayedSnapshot: offline.annotationSnapshot, score: this.cloudInvalidated ? displayedOfflineScore : this.state.score ?? displayedOfflineScore });
     this.openSource({ kind: "offline", versionId: offline.versionId }, data);
   }
   private openSource(source: Source, data?: ArrayBuffer) {

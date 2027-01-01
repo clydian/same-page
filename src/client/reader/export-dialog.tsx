@@ -8,11 +8,11 @@ import { groupReaderLayers } from "./reader-layer-groups";
 import { useExportSession } from "./use-export-session";
 import "./export-dialog.css";
 
-type Props = ExportTarget & { onClose(): void };
+type Props = ExportTarget & { originalOnly?: boolean; onClose(): void };
 
 export function ExportDialog(props: Props) {
   const { workspace, score, authenticatedUserId } = props;
-  const key = JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, workspace.syncLockToken, score.currentVersion.id, score.fileName, authenticatedUserId]);
+  const key = JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, workspace.syncLockToken, score.currentVersion.id, score.fileName, authenticatedUserId, props.originalOnly]);
   return <ExportDialogContent key={key} {...props} />;
 }
 
@@ -39,7 +39,7 @@ function ExportDialogContent(props: Props) {
     {prepared && <>
       <fieldset className="export-mode" disabled={sharing}><legend>{t("shareContents")}</legend>
         <label><input type="radio" name="export-content" checked={!includeNotes} onChange={() => { session.setIncludeNotes(false); }} />{t("originalScoreOnly")}</label>
-        <label><input type="radio" name="export-content" checked={includeNotes} onChange={() => { session.setIncludeNotes(true); }} />{t("containsNotes")}</label>
+        <label><input type="radio" name="export-content" disabled={props.originalOnly} checked={includeNotes} onChange={() => { session.setIncludeNotes(true); }} />{t("containsNotes")}</label>
       </fieldset>
       {includeNotes && <div className="export-layers">
         <p className="export-help">{t("selectedNotesVisibleToRecipients")}</p>

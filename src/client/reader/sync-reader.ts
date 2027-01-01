@@ -113,7 +113,7 @@ async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore
       await confirmScore(result.score);
       signal.throwIfAborted();
     }
-    await applyLayerCapabilities(workspace, result.layers, preferenceVersion, signal);
+    await applyLayerCapabilities(workspace, { ...result.layers, scoreVersionId: result.score.currentVersion.id }, preferenceVersion, signal);
     const previousLayerIds = layerIds;
     layerIds = result.layers.layers.map(layer => layer.id).sort();
     await applyPulledAnnotations(workspace, result.annotations.cursor, result.annotations.objects, layerIds);

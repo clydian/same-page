@@ -50,6 +50,8 @@ export type OfflineScoreFile = Omit<OfflineScoreRecord, "annotationSnapshot">;
 export type OfflineSnapshotRecord = Pick<OfflineScoreRecord, "key" | "ownerKey" | "scopeKey" | "choirId" | "scoreId"> & { annotationSnapshot: OfflineAnnotationSnapshot };
 
 export interface OfflineAnnotationSnapshot {
+  // Set before applying notes synced against a different PDF, also for cold offline opens.
+  superseded?: boolean;
   layers: LocalAnnotationLayerRecord[];
   annotations: LocalAnnotationRecord[];
   cursor: number;

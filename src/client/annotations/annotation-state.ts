@@ -55,7 +55,7 @@ export interface DraftInput {
   deleted?: boolean;
 }
 
-export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: AnnotationLayerSummary[], sharedLayerRevision?: number, preferenceVersion?: string) {
+export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: AnnotationLayerSummary[], sharedLayerRevision?: number, preferenceVersion?: string, scoreVersionId?: string) {
   layers = availableAnnotationLayers(workspace, layers);
   return withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.annotationLayers,
     localDatabase.annotations, localDatabase.annotationSyncCursors, localDatabase.offlineSnapshots, localDatabase.readingPreferences], async () => {
@@ -87,6 +87,7 @@ export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: A
     // Metadata is authoritative for every saved PDF version too. Keep paused shared
     // notes in the main annotation store, but snapshots contain only readable layers.
     for (const record of offlineRecords) {
+      if (scoreVersionId) record.annotationSnapshot.superseded = record.key !== localWorkspaceRecordKey(workspace, scoreVersionId);
       record.annotationSnapshot.layers = layers.filter(layer => record.annotationSnapshot.layers.some(saved => saved.id === layer.id)).map(layer => ({ ...layer,
         key: localWorkspaceRecordKey(workspace, layer.id), ...workspace }));
       record.annotationSnapshot.annotations = record.annotationSnapshot.annotations.filter(annotation => ids.has(annotation.layerId));
@@ -132,7 +133,8 @@ async function acceptSharedLayerAvailability(workspace: LocalWorkspace, state: S
 
 export async function removeCachedPublications(workspace: LocalWorkspace) {
   const layers = await readAnnotationLayers(workspace);
-  await cacheAnnotationLayers(workspace, layers.filter(layer => layer.kind !== "personal" || layer.canEdit));
+  await cacheAnnotationLayers(workspace, layers.filter(layer => layer.kind !== "personal" || layer.canEdit)
+    .map(layer => layer.kind === "shared" ? { ...layer, canEdit: false } : layer));
 }
 
 function planDeleteBeforeCreateConfirmation(operations: readonly AnnotationOutboxRecord[]) {

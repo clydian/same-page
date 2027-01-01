@@ -834,6 +834,17 @@ it("keeps a single exit while the PDF never settles", async () => {
 
   it("keeps the verified local version and its cache key when sync confirms a newer score", async () => {
     rememberReaderScore("user-1", scoreSummary);
+    const layers = completeReaderLayers();
+    const layer = layers[0];
+    layer.canEdit = true;
+    const note = (text: string) => ({
+      ...localWorkspace, key: "note", id: "note", layerId: layer.id, version: 1, baseVersion: 1,
+      payload: { kind: "text" as const, text, pageNumber: 1, x: .2, y: .2, fontScale: .025 },
+      state: "synced" as const, deleted: false, updatedAt: 1, lastOpId: null, syncErrorCode: null,
+    });
+    await localDatabase.annotations.put(note("新版封面"));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => readerLayersResponse(url,
+      { layers, sharedLayerRevision: 0, permissions: { canManageLayers: false } })));
     vi.mocked(findVerifiedOfflineScore).mockResolvedValueOnce({
       key: "offline-old",
       ...localWorkspace,
@@ -844,7 +855,7 @@ it("keeps a single exit while the PDF never settles", async () => {
       blob: new Blob([new Uint8Array([1, 2, 3])], { type: "application/pdf" }),
       active: 1,
       verifiedAt: 1,
-      annotationSnapshot: { layers: [], annotations: [], cursor: 0, verifiedAt: 1 },
+      annotationSnapshot: { layers: [{ ...localWorkspace, ...layer, key: layer.id }], annotations: [note("旧版第一小节")], cursor: 0, verifiedAt: 1 },
     });
     render(
       <MemoryRouter initialEntries={["/choirs/choir-1/scores/score-1"]}>
@@ -863,6 +874,10 @@ it("keeps a single exit while the PDF never settles", async () => {
     await screen.findByLabelText("翻页阅读");
     expect(loadPdfDocument).toHaveBeenCalledWith(expect.any(ArrayBuffer), "version-old", expect.any(Function));
     expect(loadPdfDocument).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("旧版第一小节")).toBeVisible();
+    expect(screen.queryByText("新版封面")).toBeNull();
+    await toggleChrome();
+    expect(await screen.findByRole("button", { name: "编辑" })).toBeDisabled();
   });
 
   it("does not apply an old route's deferred offline blob", async () => {

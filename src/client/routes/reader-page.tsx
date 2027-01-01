@@ -47,6 +47,7 @@ import {
 } from "lucide-react";
 import {
   useEffect,
+  useLayoutEffect,
   useCallback,
   lazy,
   useRef,
@@ -274,14 +275,16 @@ function ReaderPageContent() {
     };
   }, [reader.snapshot.status]);
 
-  const { score: latest, displayedOfflineScore, document, offline: loadedOffline, cloudState, downloading, downloadMessage, preparation } = reader.snapshot;
+  const { score: latest, displayedOfflineScore, displayedSnapshot, document, offline: loadedOffline, cloudState, downloading, downloadMessage, preparation } = reader.snapshot;
   const score = displayedOfflineScore && displayedOfflineScore.currentVersion.id !== latest?.currentVersion.id ? displayedOfflineScore : latest;
   const documentScopeKey = document ? workspace?.scopeKey ?? null : null;
   const [inspectionAttempt, setInspectionAttempt] = useState(0);
   const offlineStatus = useOfflineScore(workspace, inspectionAttempt);
   const offline = offlineStatus?.scopeKey === workspace?.scopeKey ? offlineStatus?.record ?? null : loadedOffline;
-  const readingOlder = latest && score !== latest;
-  const versionMessage = readingOlder ? t(offline?.versionId === latest.currentVersion.id ? "reopenUpdatedScore" : "readingSavedVersion") : null;
+  const savedChanged = !!displayedOfflineScore && !!offline && offline.versionId !== displayedOfflineScore.currentVersion.id;
+  const readingOlder = !!displayedOfflineScore && (score !== latest || savedChanged || !!(offline?.annotationSnapshot ?? displayedSnapshot)?.superseded);
+  const updated = savedChanged && offline.versionId === latest?.currentVersion.id && !offline.annotationSnapshot.superseded;
+  const versionMessage = readingOlder ? t(updated ? "reopenUpdatedScore" : "readingSavedVersion") : null;
   const versionFeedback = useFeedbackMessage();
   const { setMessage: showVersion } = versionFeedback;
   useEffect(() => {
@@ -304,7 +307,11 @@ function ReaderPageContent() {
     retry: manualSync, refreshConflicts, resolveConflict, lastCheckedAt } = sync;
   const layers = useReadingPreferenceProjection(workspace, [...activeAnnotations?.layers ?? []])
     .map(layer => layer.id === GUEST_NOTE_LAYER_ID ? { ...layer, name: t("previewNotes") } : layer).sort(compareLayers);
-  const annotations = activeAnnotations?.annotations ?? [];
+  // Only the saved objects belong to this copy. Live layers still govern visibility and revocation.
+  const annotations = readingOlder ? displayedSnapshot?.annotations ?? [] : activeAnnotations?.annotations ?? [];
+  useLayoutEffect(() => {
+    editor?.setWritableLayers(readingOlder ? [] : layers.filter(layer => layer.canEdit).map(layer => layer.id));
+  }, [editor, layers, readingOlder]);
   const pausedKey = syncStatus.kind === "paused" && workspace
     ? JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, sync.paused.map(note => [note.id, note.updatedAt])])
     : null;
@@ -316,8 +323,8 @@ function ReaderPageContent() {
       .map(note => [note.id, note.syncErrorCode]).sort()])
     : null;
   const pendingCount = activeAnnotations?.pendingCount ?? 0;
-  const conflicts = activeAnnotations?.conflicts ?? [];
-  const editAvailability = reader.snapshot.capability === "ready" && !activeAnnotations?.layersReady
+  const conflicts = readingOlder ? [] : activeAnnotations?.conflicts ?? [];
+  const editAvailability = readingOlder ? "read-only" : reader.snapshot.capability === "ready" && !activeAnnotations?.layersReady
     ? "preparing" : reader.snapshot.capability;
   const { layout, currentPage, setLayout, setCurrentPage } =
     useReaderPreferences({
@@ -405,6 +412,7 @@ function ReaderPageContent() {
   }, [editing, layout, moreOpen, playbackEntryOpen, guide.visible, readerPanel, requestPage, setZoom, showingPlayback, comparing]);
 
   const beginEditing = (pencil = false) => {
+    if (readingOlder) return;
     if (cloudState === "trashed") {
       reportOutcome("trash-preserved");
       return;
@@ -544,14 +552,14 @@ function ReaderPageContent() {
     setActiveLayerId(layerId);
     writeStringPreference(`reader-edit-layer:${workspace.scopeKey}`, layerId);
   };
-  const canEnterWithPencil = !editing && layout === "page" && !guestReadOnly && !practicing &&
+  const canEnterWithPencil = !readingOlder && !editing && layout === "page" && !guestReadOnly && !practicing &&
     !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !reviewingPaused && !guide.visible &&
     cloudState !== "trashed" && persistence !== "finishing" && layers.some(layer => layer.kind === "personal" && layer.canEdit);
   const annotationPageProps: AnnotationPageProps = {
     propertySlot,
     playingBox: follow.box,
     seekPdf: follow.seek,
-    layers,
+    layers: readingOlder && editing ? layers.map(layer => ({ ...layer, canEdit: false })) : layers,
     annotations,
     editing,
     tool,
@@ -621,11 +629,11 @@ function ReaderPageContent() {
                 aria-description={editing ? t("resumeReadingHint") : t("startEditingHint")}
                 className={editing ? "reader-icon-button reader-done-button" : "reader-icon-button"}
                 data-state={editAvailability}
-                isDisabled={
-                  editAvailability === "preparing" ||
+                isDisabled={!editing && (
+                  readingOlder || editAvailability === "preparing" ||
                   (editAvailability === "read-only" && !guestReadOnly) ||
                   editAvailability === "trashed"
-                }
+                )}
                 onPress={() => editing ? navigation.afterEditing(() => { /* Completion is performed by the editing exit layer. */ }) : requestEditing()}
               >
                 {editing ? <Check aria-hidden="true" size={24} strokeWidth={2.4} /> : <Pencil aria-hidden="true" size={21} />}
@@ -658,6 +666,7 @@ function ReaderPageContent() {
               >
                 {editAvailability === "preparing"
                   ? t("preparingToEdit")
+                  : readingOlder ? t("scoreReadOnly")
                   : editAvailability === "failed"
                     ? t("retryEditPreparation")
                     : editAvailability === "read-only"
@@ -824,7 +833,7 @@ function ReaderPageContent() {
               settingsSlot={settingsSlot}
               dockEdge={dockEdge}
               localOnly={guestExperience}
-              isDisabled={persistence === "failed"}
+              isDisabled={readingOlder || persistence === "failed"}
               editor={editor}
               layers={layers}
               tool={tool}
@@ -862,7 +871,7 @@ function ReaderPageContent() {
           {t("newerOfflineVersionAvailable")}
         </aside>
       ) : null}
-      {exportOpen && workspace && <ExportDialog layers={layers} workspace={workspace} source={document} score={score} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
+      {exportOpen && workspace && <ExportDialog originalOnly={readingOlder} layers={layers} workspace={workspace} source={document} score={score} authenticatedUserId={identity.authenticatedUserId} onClose={() => setExportOpen(false)} />}
       {readerPanel === "layers" ? (
         <ModalOverlay className="reader-panel-backdrop reader-layers-backdrop" isOpen isDismissable
           onOpenChange={(open) => { if (!open) setReaderPanel(null); }}>
@@ -893,7 +902,7 @@ function ReaderPageContent() {
           <Button ref={conflictTrigger} onPress={() => { setMoreOpen(false); setReaderPanel(null); setConflictOpen(true); }}>{t("view")}</Button>
         </aside>
       ) : null}
-      {!editing && conflictOpen && <ReaderConflictDialog key={`${workspace.scopeKey}:${workspace.sessionEpoch}:${score.currentVersion.id}`}
+      {!readingOlder && !editing && conflictOpen && <ReaderConflictDialog key={`${workspace.scopeKey}:${workspace.sessionEpoch}:${score.currentVersion.id}`}
         conflicts={conflicts} document={document} layers={layers} annotations={annotations} online={online}
         onRefresh={refreshConflicts} onResolve={resolveConflict} syncStatus={syncStatus} canRetry={sync.canRetry} onRetry={manualSync} onClose={() => setConflictOpen(false)} />}
       {!editing && pausedKey && pausedKey === pausedReview && <PausedNotesDialog

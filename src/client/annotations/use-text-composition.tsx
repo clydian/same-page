@@ -49,11 +49,12 @@ interface TextSelection {
 
 // Owns the native text interaction as well as its finish/navigation registration.
 // Callers deliver intent and render the form; they do not coordinate draft flags.
-export function useTextComposition({ editor, pageNumber, activeLayerId, editing, toolStyle, toolColor, displayColor, pageRef, layerName, onComposingChange, onDiscard, onTextStyleChange }: {
+export function useTextComposition({ editor, pageNumber, activeLayerId, editing, canEditLayer = true, toolStyle, toolColor, displayColor, pageRef, layerName, onComposingChange, onDiscard, onTextStyleChange }: {
   editor: AnnotationEditor | null;
   pageNumber: number;
   activeLayerId: string | null;
   editing: boolean;
+  canEditLayer?: boolean;
   toolStyle: ToolStyle;
   toolColor: string;
   displayColor?: string;
@@ -204,6 +205,7 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
 
   const commitTextEditor = async () => {
     if (!textEditor) return true;
+    if (!canEditLayer) return false;
     const textDraft = textEditor;
     if (currentDraft.current !== textDraft) return false;
     const target = textDraft.target;
@@ -349,9 +351,10 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
           backdropTap.current = null;
         }}
       >
-        {textEditor && <button type="submit" ref={textDoneRef} className="reader-composer-done" aria-label={t("finishTextInput")} disabled={textSaving || finishing}>{t("done")}</button>}
+        {textEditor && !canEditLayer && <button type="button" className="reader-composer-done" disabled={textSaving || finishing} onClick={closeTextEditor}>{t("discardPaused")}</button>}
+        {textEditor && canEditLayer && <button type="submit" ref={textDoneRef} className="reader-composer-done" aria-label={t("finishTextInput")} disabled={textSaving || finishing}>{t("done")}</button>}
         {textEditor && <p className="reader-edit-gesture-hint annotation-composer-hint" data-no-native-selection ref={textHintRef}>
-          <strong>{t("enteringText")}</strong>
+          <strong>{canEditLayer ? t("enteringText") : t("scoreReadOnly")}</strong>
         </p>}
         <div ref={textToolbarRef} className="annotation-composer-styles" data-no-native-selection role="group" aria-label={t("textStyle")} onPointerDown={event => {
           const input = textInputRef.current;
@@ -386,7 +389,7 @@ export function useTextComposition({ editor, pageNumber, activeLayerId, editing,
             aria-label={t("noteText")}
             autoFocus
             name="text"
-            readOnly={textSaving || finishing}
+            readOnly={!canEditLayer || textSaving || finishing}
             ref={textInputRef}
             inputMode="text"
             maxLength={1000}
