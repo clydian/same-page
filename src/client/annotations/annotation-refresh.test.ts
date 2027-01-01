@@ -334,6 +334,8 @@ it.each([
   [401, "authentication_required", false], [403, "forbidden", false], [404, "score_not_found", false],
   ["network", null, true], ["identity", null, false],
 ] as const)("handles layer refresh failure %s %s without erasing own drafts", async (failure, code, retained) => {
+  const shared = { ...own, kind: "shared" as const, id: crypto.randomUUID(), sharedSlot: "E", sharing: undefined, canShare: undefined };
+  await cacheAnnotationLayers(workspace, [...serverLayers, shared]);
   const draftId = crypto.randomUUID();
   await saveAnnotationDraft(workspace, { id: draftId, layerId: own.id,
     payload: { kind: "text", pageNumber: 1, x: .2, y: .3, fontScale: .024, text: "我的草稿" } });
@@ -343,7 +345,9 @@ it.each([
     return code ? Response.json({ error: code }, { status: failure }) : new Response(null, { status: failure });
   }));
   await expect(syncAnnotations(workspace, { pull: true })).rejects.toThrow();
-  expect((await readAnnotationLayers(workspace)).some(layer => layer.id === published.id)).toBe(retained);
+  const layers = await readAnnotationLayers(workspace);
+  expect(layers.some(layer => layer.id === published.id)).toBe(retained);
+  expect(layers.find(layer => layer.id === shared.id)?.canEdit).toBe(retained);
   expect((await readScoreAnnotationState(workspace)).annotations).toEqual([expect.objectContaining({ id: draftId, state: "draft" })]);
 });
 

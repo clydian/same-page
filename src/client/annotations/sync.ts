@@ -194,7 +194,7 @@ export async function refreshLayerCapabilities(workspace: LocalWorkspace, signal
 }
 
 export async function applyLayerCapabilities(workspace: LocalWorkspace,
-  { layers, sharedLayerRevision }: { layers: AnnotationLayerSummary[]; sharedLayerRevision: number },
+  { layers, sharedLayerRevision, scoreVersionId }: { layers: AnnotationLayerSummary[]; sharedLayerRevision: number; scoreVersionId?: string },
   preferenceVersion: Awaited<ReturnType<typeof readingPreferenceVersion>>, signal: AbortSignal, report = diagnosticScope()) {
   const diagnostics = { report, signal };
   await assertLocalWorkspaceActive(workspace);
@@ -217,7 +217,7 @@ export async function applyLayerCapabilities(workspace: LocalWorkspace,
   }));
   signal.throwIfAborted();
   await diagnoseLocalOperation("sync-layers-cache", async () => {
-    if (!await cacheAnnotationLayers(workspace, applied, sharedLayerRevision, preferenceVersion)) throw new Error("shared_layer_state_changed");
+    if (!await cacheAnnotationLayers(workspace, applied, sharedLayerRevision, preferenceVersion, scoreVersionId)) throw new Error("shared_layer_state_changed");
   }, diagnostics);
   await assertLocalWorkspaceActive(workspace);
   signal.throwIfAborted();

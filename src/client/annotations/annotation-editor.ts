@@ -19,6 +19,10 @@ type PendingEdit = { revision: number; edit: Edit; complete: (saved: boolean) =>
 // One mounted reader owns one editor. All local edits, including history, cross
 // this queue; durable draft/OCC semantics remain in annotation-state.
 export class AnnotationEditor {
+  // An open composer or a pending gesture can outlive its layer permission.
+  private readOnlyLayers: "all" | string[] = [];
+  setReadOnlyLayers(ids: "all" | string[]) { this.readOnlyLayers = ids; }
+  private readOnly(id: string) { return this.readOnlyLayers === "all" || this.readOnlyLayers.includes(id); }
   private readonly workspace: Promise<LocalWorkspace>;
   private readonly listeners = new Set<() => void>();
   private historyListener?: (action: "undo" | "redo", page: number) => void;
@@ -202,6 +206,7 @@ export class AnnotationEditor {
 
   async moveToLayer(target: DraftInput & { payload: NonNullable<DraftInput["payload"]> }, layerId: string) {
     if (this.moving || !await this.prepareNavigation() || this.moving) return false;
+    if (this.readOnly(target.layerId) || this.readOnly(layerId)) return false;
     this.moving = true;
     const generation = this.generation;
     this.publish("saving");
@@ -249,6 +254,7 @@ export class AnnotationEditor {
 
   private enqueue(edit: Edit) {
     if (!this.active || this.moving) return Promise.resolve(false);
+    if (this.readOnly(edit.kind === "write" ? edit.input.layerId : edit.layerId)) return Promise.resolve(false);
     this.editRevision++;
     const completion = new Promise<boolean>(resolve => {
       // Editing a failed text again replaces that unwritten intent, without

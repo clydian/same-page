@@ -31,6 +31,14 @@ async function savedText() {
   return annotations.find(note => note.id === "note")?.payload;
 }
 
+it("keeps the draft but refuses late input and undo after the open page becomes read-only", async () => {
+  await editor.persist(text("draft"));
+  editor.setReadOnlyLayers("all");
+  expect(await editor.persist(text("late"))).toBe(false);
+  expect(await editor.undo("personal")).toBe(false);
+  expect(await savedText()).toMatchObject({ text: "draft" });
+});
+
 it("serializes consecutive writes and history operations before allowing completion", async () => {
   const a = editor.persist(text("A"));
   const b = editor.persist(text("B"));

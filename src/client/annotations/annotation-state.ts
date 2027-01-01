@@ -34,17 +34,20 @@ export function readAnnotationLayers(workspace: LocalWorkspace) {
       workspace.ownerKey.startsWith("guest:") ? availableAnnotationLayers(workspace, layers) : layers));
 }
 
+const supersededCopyKey = (workspace: LocalWorkspace) => "superseded-copy:" + workspace.scopeKey;
+
 export function readScoreAnnotationState(workspace: LocalWorkspace) {
   return withLocalWorkspaceTransaction(workspace, "r", [localDatabase.annotationLayers, localDatabase.annotations, localDatabase.annotationOutbox, localDatabase.annotationConflicts], async () => {
-    const [cachedLayers, cachedAnnotations, pendingCount, conflicts] = await Promise.all([
+    const [cachedLayers, cachedAnnotations, pendingCount, conflicts, superseded] = await Promise.all([
       localDatabase.annotationLayers.where("scopeKey").equals(workspace.scopeKey).sortBy("sortOrder"),
       localDatabase.annotations.where("scopeKey").equals(workspace.scopeKey).toArray(),
       localDatabase.annotationOutbox.where("scopeKey").equals(workspace.scopeKey).count(),
       localDatabase.annotationConflicts.where("scopeKey").equals(workspace.scopeKey).toArray(),
+      localDatabase.system.get(supersededCopyKey(workspace)),
     ]);
     const layers = workspace.ownerKey.startsWith("guest:") ? availableAnnotationLayers(workspace, cachedLayers) : cachedLayers;
     const annotations = workspace.ownerKey.startsWith("guest:") ? cachedAnnotations.filter(note => layers.some(layer => layer.id === note.layerId)) : cachedAnnotations;
-    return { scopeKey: workspace.scopeKey, layersReady: hasCompleteOfflineLayers(layers, workspace.ownerKey), layers, annotations, pendingCount, conflicts, syncErrorCount: annotations.filter((annotation) => annotation.state === "sync-error").length };
+    return { scopeKey: workspace.scopeKey, supersededCopy: superseded?.value, layersReady: hasCompleteOfflineLayers(layers, workspace.ownerKey), layers, annotations, pendingCount, conflicts, syncErrorCount: annotations.filter((annotation) => annotation.state === "sync-error").length };
   });
 }
 
@@ -55,7 +58,7 @@ export interface DraftInput {
   deleted?: boolean;
 }
 
-export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: AnnotationLayerSummary[], sharedLayerRevision?: number, preferenceVersion?: string) {
+export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: AnnotationLayerSummary[], sharedLayerRevision?: number, preferenceVersion?: string, scoreVersionId?: string) {
   layers = availableAnnotationLayers(workspace, layers);
   return withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.annotationLayers,
     localDatabase.annotations, localDatabase.annotationSyncCursors, localDatabase.offlineSnapshots, localDatabase.readingPreferences], async () => {
@@ -86,6 +89,14 @@ export async function cacheAnnotationLayers(workspace: LocalWorkspace, layers: A
       .filter(annotation => revoked.has(annotation.layerId)).delete();
     // Metadata is authoritative for every saved PDF version too. Keep paused shared
     // notes in the main annotation store, but snapshots contain only readable layers.
+    // Mark the existing copy before the next pull, including for cold offline opens.
+    // A verified replacement has a different key and never inherits this hint.
+    if (scoreVersionId && offlineRecords.length) {
+      const key = supersededCopyKey(workspace);
+      const copy = offlineRecords.find(record => record.key !== localWorkspaceRecordKey(workspace, scoreVersionId));
+      if (copy) await localDatabase.system.put({ key, value: copy.key });
+      else if (await localDatabase.system.get(key)) await localDatabase.system.delete(key);
+    }
     for (const record of offlineRecords) {
       record.annotationSnapshot.layers = layers.filter(layer => record.annotationSnapshot.layers.some(saved => saved.id === layer.id)).map(layer => ({ ...layer,
         key: localWorkspaceRecordKey(workspace, layer.id), ...workspace }));
@@ -132,7 +143,8 @@ async function acceptSharedLayerAvailability(workspace: LocalWorkspace, state: S
 
 export async function removeCachedPublications(workspace: LocalWorkspace) {
   const layers = await readAnnotationLayers(workspace);
-  await cacheAnnotationLayers(workspace, layers.filter(layer => layer.kind !== "personal" || layer.canEdit));
+  await cacheAnnotationLayers(workspace, layers.filter(layer => layer.kind !== "personal" || layer.canEdit)
+    .map(layer => layer.kind === "shared" ? { ...layer, canEdit: false } : layer));
 }
 
 function planDeleteBeforeCreateConfirmation(operations: readonly AnnotationOutboxRecord[]) {
