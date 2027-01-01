@@ -32,10 +32,12 @@ export function RouteContent({ children, showHeader = true, resetKey }: { childr
 export function RouteFeedback({ failed = false, showHeader = true }: { failed?: boolean; showHeader?: boolean }) {
   const t = useMessages("common");
   const practice = useMessages("practice");
+  const library = useMessages("library");
   const glossary = useMessages("glossary");
   const { pathname, search, state } = useLocation();
   const readerDrive = useMatch("/choirs/:choirId/scores/:scoreId")?.params.choirId;
   const drive = pathname.match(/^\/choirs\/([^/]+)/)?.[1];
+  const schedule = /^\/choirs\/[^/]+\/events(?:\/|$)/.test(pathname);
   const drivePath = drive ? `/choirs/${drive}` : "";
   const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
@@ -49,6 +51,7 @@ export function RouteFeedback({ failed = false, showHeader = true }: { failed?: 
   const title = metronome ? practice("metronome")
     : musicGlossary ? glossary("title")
     : piano ? practice("piano.title")
+    : schedule ? library("events.title")
     : tab ? t(tab)
     : pathname.includes("/scores/") ? t("reader")
     : pathname.endsWith("/settings") ? t("driveSettings")
@@ -69,9 +72,10 @@ export function RouteFeedback({ failed = false, showHeader = true }: { failed?: 
     : pathname === "/privacy" ? t("privacy") : drive ? t("scoreDrive") : t("brandShort");
   const home = pathname === "/" || pathname === appLaunchPath || pathname === "/drives";
   const backTo = metronome || musicGlossary || piano ? `${drivePath}/tools${search}`
+    : schedule ? drivePath + "/drives"
     : drive ? driveSettingsParent(drive, state?.driveSettingsReturn) : "/drives";
   const back = drive && pathname !== drivePath
-    ? { to: drivePath, label: t("backToDrive") }
+    ? { to: schedule ? backTo : drivePath, label: t("backToDrive") }
     : { to: "/", label: t("backHome") };
   const feedback = <div className={failed ? "app-page route-feedback--failed" : "app-page"}>
     {!home && !tab && showHeader && <TaskHeader title={title} backTo={backTo} />}
@@ -88,7 +92,7 @@ export function RouteFeedback({ failed = false, showHeader = true }: { failed?: 
   return readerDrive || piano ? <OrdinaryPage>{feedback}</OrdinaryPage> : feedback;
 }
 
-class RouteErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+export class RouteErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch(error: unknown) {

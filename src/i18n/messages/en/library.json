@@ -1,4 +1,5 @@
 {
+  "events": {"title": "Schedule", "manage": "Manage events", "attendance": "Manage attendance", "manageHint": "Create, edit and cancel events, select invitees and resources", "attendanceHint": "Review replies, record and correct attendance and export reports"},
   "pdfUploadCheckResult": "Check save result",
   "pdfUploadChooseAgain": "Select the original PDF again",
   "pdfUploadWaitingForResult": "Save result pending. Same Page will check again when you reconnect or reopen this window.",

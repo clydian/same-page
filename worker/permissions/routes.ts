@@ -10,6 +10,7 @@ export const permissionRoutes = new Hono<AppEnvironment>();
 const updateSchema = z.object({ expectedRevision: z.number().int().nonnegative(), operations: permissionSetSchema, management: permissionSetSchema }).strict();
 
 type PermissionEditSnapshot = RehearsalRights & {
+  actorEvents: number | null; actorAttendance: number | null;
   actorExercises: number; actorSetlists: number;
   actorId: string; actorName: string; actorRevision: number; actorPermissions: string; actorManagementScope: string;
   actorGrant: number; targetSpend: number; targetGrant: number;
@@ -26,6 +27,7 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
   const db = context.env.DB;
   const snapshot = await db.prepare(`SELECT actor.id AS actorId, actor.display_name AS actorName, actor.lifecycle_revision AS actorRevision,
     (SELECT grant_credits FROM memberships WHERE id = actor.id) AS actorGrant,
+    a.grant_events AS actorEvents, a.grant_attendance AS actorAttendance, r.manage_events, r.manage_attendance, r.grant_events, r.grant_attendance,
     actor.grant_exercises AS actorExercises, actor.grant_setlists AS actorSetlists,
     target.manage_exercises, target.arrange_setlists, target.grant_exercises, target.grant_setlists,
     target.spend_credits AS targetSpend, target.grant_credits AS targetGrant,
@@ -34,6 +36,7 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
     (SELECT json_group_array(slot) FROM choir_shared_layer_settings WHERE choir_id = drive.id) AS validSlots
     FROM membership_capabilities actor JOIN choirs drive ON drive.id = actor.choir_id
     LEFT JOIN memberships target ON target.id = ? AND target.choir_id = drive.id AND target.status = 'active'
+    LEFT JOIN event_rights a ON a.membership_id=actor.id LEFT JOIN event_rights r ON r.membership_id=target.id
     WHERE drive.id = ? AND actor.user_id = ?`).bind(membershipId, choirId, principal.userId).first<PermissionEditSnapshot>();
   if (!snapshot) throw new AuthorizationError();
   const parsed = updateSchema.safeParse(await context.req.json().catch(() => null));
@@ -41,8 +44,8 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
   if (snapshot.targetRevision === null) return context.json({ error: "membership_not_found" }, 404);
   if (snapshot.targetRevision !== parsed.data.expectedRevision) return context.json({ error: "membership_conflict" }, 409);
   const before = {
-    operations: withRehearsal(withCreditPermission(permissionSetSchema.parse(JSON.parse(snapshot.targetPermissions)), snapshot.targetSpend), snapshot.manage_exercises, snapshot.arrange_setlists),
-    management: withRehearsal(withCreditPermission(permissionSetSchema.parse(JSON.parse(snapshot.targetManagementScope)), snapshot.targetGrant), snapshot.grant_exercises, snapshot.grant_setlists),
+    operations: withRehearsal(withCreditPermission(permissionSetSchema.parse(JSON.parse(snapshot.targetPermissions)), snapshot.targetSpend), snapshot.manage_exercises, snapshot.arrange_setlists, snapshot.manage_events, snapshot.manage_attendance),
+    management: withRehearsal(withCreditPermission(permissionSetSchema.parse(JSON.parse(snapshot.targetManagementScope)), snapshot.targetGrant), snapshot.grant_exercises, snapshot.grant_setlists, snapshot.grant_events, snapshot.grant_attendance),
   };
   const after = parsed.data;
   if (context.req.query("credits") !== "1") {
@@ -63,10 +66,18 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
       after[kind] = withRehearsal(after[kind], old.includes("manageExercises"), old.includes("arrangeSetlists"));
     }
   }
+  if (context.req.query("events") !== "1") {
+    for (const kind of ["operations", "management"] as const) {
+      for (const key of ["manageEvents", "manageAttendance"] as const) {
+        if (after[kind].operations.includes(key)) return context.json({ error: "invalid_permissions" }, 400);
+        if (before[kind].operations.includes(key)) after[kind].operations.push(key);
+      }
+    }
+  }
   const { actorId, actorName, actorRevision, ownerId, targetRevision } = snapshot;
   const isOwner = ownerId === actorId;
   const capabilities = memberCapabilities({ isOwner, permissions: snapshot.actorPermissions, managementScope: snapshot.actorManagementScope });
-  const management = withRehearsal(withCreditPermission(capabilities.management, snapshot.actorGrant), snapshot.actorExercises, snapshot.actorSetlists);
+  const management = withRehearsal(withCreditPermission(capabilities.management, snapshot.actorGrant), snapshot.actorExercises, snapshot.actorSetlists, snapshot.actorEvents, snapshot.actorAttendance);
   if (!isOwner && (actorId === membershipId || ownerId === membershipId || isDelegated(before.management)
     || isDelegated(after.management) || !isDelegated(management)
     || !mayChangePermissions(management, before.operations, after.operations))) throw new AuthorizationError();
@@ -85,11 +96,16 @@ permissionRoutes.put("/choirs/:choirId/memberships/:membershipId/permissions", a
     db.prepare(`INSERT INTO permission_changes SELECT ?, ?, ?, display_name, ?, ?, ? FROM memberships WHERE ${condition}`)
       .bind(changeId, choirId, actorName, JSON.stringify(before), JSON.stringify({ operations: after.operations, management: after.management }), Date.now(), ...bindings),
     db.prepare(`UPDATE memberships SET permissions = ?, management_scope = ?, spend_credits = ?, grant_credits = ?,
-      manage_exercises = ?, arrange_setlists = ?, grant_exercises = ?, grant_setlists = ?, rehearsal_revision = rehearsal_revision + 1, lifecycle_revision = lifecycle_revision + 1
+      manage_exercises = ?, arrange_setlists = ?, grant_exercises = ?, grant_setlists = ?, rehearsal_revision = rehearsal_revision + 2, lifecycle_revision = lifecycle_revision + 1
       WHERE ${condition}`).bind(legacyPermissionJson(after.operations), legacyPermissionJson(after.management),
         Number(after.operations.operations.includes("spendCredits")), Number(after.management.operations.includes("spendCredits")),
         Number(after.operations.operations.includes("manageExercises")), Number(after.operations.operations.includes("arrangeSetlists")),
         Number(after.management.operations.includes("manageExercises")), Number(after.management.operations.includes("arrangeSetlists")), ...bindings),
+    db.prepare(`INSERT INTO event_rights SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM permission_changes WHERE id=?)
+      ON CONFLICT(membership_id) DO UPDATE SET manage_events=excluded.manage_events, manage_attendance=excluded.manage_attendance,
+      grant_events=excluded.grant_events, grant_attendance=excluded.grant_attendance`).bind(membershipId,
+      Number(after.operations.operations.includes("manageEvents")), Number(after.operations.operations.includes("manageAttendance")),
+      Number(after.management.operations.includes("manageEvents")), Number(after.management.operations.includes("manageAttendance")), changeId),
   ]);
   return results[1].meta.changes ? context.body(null, 204) : context.json({ error: "membership_conflict" }, 409);
 });

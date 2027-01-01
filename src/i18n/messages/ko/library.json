@@ -1,4 +1,5 @@
 {
+  "events": {"title": "일정", "manage": "행사 관리", "attendance": "출석 관리", "manageHint": "행사 생성, 수정, 취소 및 초대 대상과 자료 선택", "attendanceHint": "응답 확인, 출석 기록 및 수정, 통계 내보내기"},
   "pdfUploadCheckResult": "저장 결과 확인",
   "pdfUploadChooseAgain": "원본 PDF 다시 선택",
   "pdfUploadWaitingForResult": "저장 결과를 아직 확인하지 못했습니다. 다시 연결하거나 이 창을 다시 열면 합보가 확인합니다.",

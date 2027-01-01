@@ -14,6 +14,7 @@ export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, cho
   await withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.driveDirectories], async () => {
     signal.throwIfAborted();
     if (!membership) {
+      await localDatabase.system.delete(JSON.stringify(["events", workspace.ownerKey, choir.id]));
       await publishedQuestionFiles(workspace.ownerKey, choir.id).delete();
       if (workspace.ownerKey.startsWith("user:")) await clearDriveMaterialCache(workspace.ownerKey, choir.id);
     }
@@ -65,6 +66,7 @@ export async function rememberDriveAccessRevoked(workspace: LocalWorkspace, sign
     signal.throwIfAborted();
     const key = JSON.stringify([workspace.ownerKey, workspace.choirId]);
     const directory = await localDatabase.driveDirectories.get(key);
+    await localDatabase.system.delete(JSON.stringify(["events", workspace.ownerKey, workspace.choirId]));
     await clearDriveUsage(workspace);
     await clearAttachmentDirectories(workspace);
     await clearDriveMaterialCache(workspace.ownerKey, workspace.choirId);

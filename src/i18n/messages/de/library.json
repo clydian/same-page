@@ -1,4 +1,5 @@
 {
+  "events": {"title": "Termine", "manage": "Termine verwalten", "attendance": "Anwesenheit verwalten", "manageHint": "Termine erstellen, ändern, absagen, einladen und Material zuordnen", "attendanceHint": "Antworten prüfen, Anwesenheit erfassen, korrigieren und exportieren"},
   "pdfUploadCheckResult": "Speicherstatus prüfen",
   "pdfUploadChooseAgain": "Ursprüngliche PDF erneut auswählen",
   "pdfUploadWaitingForResult": "Das Speicherergebnis steht noch aus. Same Page prüft erneut, wenn du wieder online bist oder das Fenster erneut öffnest.",

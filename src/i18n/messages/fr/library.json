@@ -1,4 +1,5 @@
 {
+  "events": {"title": "Agenda", "manage": "Gérer les événements", "attendance": "Gérer les présences", "manageHint": "Créer, modifier, annuler, inviter et associer des documents", "attendanceHint": "Voir les réponses, noter et corriger les présences, exporter"},
   "pdfUploadCheckResult": "Vérifier l’enregistrement",
   "pdfUploadChooseAgain": "Sélectionner à nouveau le PDF d’origine",
   "pdfUploadWaitingForResult": "L’enregistrement reste à confirmer. Same Page vérifiera à nouveau au retour de la connexion ou à la réouverture de cette fenêtre.",

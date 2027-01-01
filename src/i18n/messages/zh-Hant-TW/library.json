@@ -1,4 +1,5 @@
 {
+  "events": {"title": "行程", "manage": "管理活動", "attendance": "管理出席", "manageHint": "建立、修改和取消活動，選擇邀請對象和資料", "attendanceHint": "查看回覆、記錄出席、更正和匯出統計"},
   "pdfUploadCheckResult": "檢查儲存結果",
   "pdfUploadChooseAgain": "重新選擇原 PDF",
   "pdfUploadWaitingForResult": "儲存結果待確認。恢復連線或重新開啟視窗時，合譜會再檢查。",

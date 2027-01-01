@@ -44,7 +44,8 @@ export async function getLogoutLocalSummary(): Promise<LogoutLocalSummary> {
     return { pendingOperations: 0, conflicts: 0, syncErrors: 0, attachmentDrafts: 0 };
   }
   const owners = [ownerKey, experienceOwnerKey(ownerKey)];
-  const [results, pendingOperations, conflicts, syncErrors, drafts] = await Promise.all([
+  const [marks, results, pendingOperations, conflicts, syncErrors, drafts] = await Promise.all([
+    localDatabase.system.where("key").startsWith(JSON.stringify(["event-mark", ownerKey]).slice(0, -1) + ",").count(),
     pendingResults(ownerKey.slice(5)).count(),
     localDatabase.annotationOutbox.where("ownerKey").anyOf(owners).count(),
     localDatabase.annotationConflicts.where("ownerKey").anyOf(owners).count(),
@@ -55,7 +56,7 @@ export async function getLogoutLocalSummary(): Promise<LogoutLocalSummary> {
       .count(),
     localDatabase.annotations.where("ownerKey").anyOf(owners).filter(annotation => annotation.state === "draft").count(),
   ]);
-  return { pendingOperations: pendingOperations + drafts + results, conflicts, syncErrors, attachmentDrafts: countMarkdownDrafts(ownerKey) };
+  return { pendingOperations: pendingOperations + drafts + results + marks, conflicts, syncErrors, attachmentDrafts: countMarkdownDrafts(ownerKey) };
 }
 
 export async function clearPrivateLocalDataAfterLogout() {
@@ -84,7 +85,7 @@ export async function clearPrivateLocalDataAfterLogout() {
       await pendingResults(ownerKey.slice(5)).delete();
       if (ownerKey === `user:${(await readOfflineSession())?.userId}`) await rememberOfflineSession(null);
       else await publishedQuestionFiles(ownerKey).delete();
-      await localDatabase.system.filter(record => owners.some(owner => record.key === membershipSnapshotKey(owner) || isDriveUsageKey(record.key, owner) || isAttachmentDirectoryKey(record.key, owner) || isMaterialCacheKey(record.key, owner) || isMusicXmlFileKey(record.key, owner) || isRetiredPracticeKey(record.key, owner) || record.key.startsWith(JSON.stringify(["reading-defaults", owner]).slice(0, -1)) || record.key.startsWith(JSON.stringify(["reading-preference-version", owner]).slice(0, -1)))).delete();
+      await localDatabase.system.filter(record => owners.some(owner => ["events", "event-mark"].some(kind => record.key.startsWith(JSON.stringify([kind, owner]).slice(0, -1) + ",")) || record.key === membershipSnapshotKey(owner) || isDriveUsageKey(record.key, owner) || isAttachmentDirectoryKey(record.key, owner) || isMaterialCacheKey(record.key, owner) || isMusicXmlFileKey(record.key, owner) || isRetiredPracticeKey(record.key, owner) || record.key.startsWith(JSON.stringify(["reading-defaults", owner]).slice(0, -1)) || record.key.startsWith(JSON.stringify(["reading-preference-version", owner]).slice(0, -1)))).delete();
       await localDatabase.readingPreferences.where("ownerKey").anyOf(owners).delete();
       await localDatabase.driveDirectories.where("ownerKey").anyOf(owners).delete();
       const offlineScores = await localDatabase.offlineScores
