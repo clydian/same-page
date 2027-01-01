@@ -44,6 +44,8 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
   const [data, setData] = useState<Schedule | null>(null),
     [queue, setQueue] = useState<Pending[]>([]);
   const [issue, setIssue] = useState<Issue>(),
+    [unconfirmed, setUnconfirmed] = useState(false),
+    [created, setCreated] = useState<string>(),
     [busy, setBusy] = useState(false),
     [tick, retry] = useState(0);
   const [conflicts, setConflicts] = useState<string[]>([]);
@@ -73,6 +75,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
                 : "failed",
         );
       }
+      if (body && res.status !== 204) throw new Error("failed");
       return res;
     },
     [url, user],
@@ -123,6 +126,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
       loaded.current = true;
       verified.current = { tick, data: result };
       setData(result);
+      setCreated(undefined);
       await store.cache(result, signal).catch(() => {
         if (!signal.aborted) setIssue("storage");
       });
@@ -222,14 +226,24 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
   async function save(body: { action: string; [key: string]: unknown }) {
     if (!writable || busy) return false;
     setBusy(true);
+    setUnconfirmed(false);
     try {
       await request(body);
+      if (body.action === "create") setCreated(body.series + "-0");
+      setIssue(undefined);
       refresh();
       return true;
     } catch (error) {
-      const conflict = error instanceof Error && error.message === "conflict";
-      setIssue(conflict ? "conflict" : "failed");
-      if (conflict && body.action === "edit") refresh();
+      const code = error instanceof Error ? error.message : "failed";
+      if (code === "login" || code === "revoked") {
+        refresh();
+      } else if (code === "conflict") {
+        setIssue("conflict");
+        if (body.action === "edit") refresh();
+      } else if (body.action === "create" || body.action === "edit") {
+        // A successful background read is not a write receipt.
+        setUnconfirmed(true);
+      } else setIssue("failed");
       return false;
     } finally {
       setBusy(false);
@@ -239,6 +253,9 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
     data,
     queue,
     issue,
+    unconfirmed,
+    setUnconfirmed,
+    created,
     refresh,
     mark,
     save,

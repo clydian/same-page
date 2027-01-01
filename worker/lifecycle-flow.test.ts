@@ -545,6 +545,11 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  const create={action:"create",series,details,slots:[{starts,ends:starts+60000},{starts:starts+604800000,ends:starts+604860000}]};
  expect((await send(member,create)).status).toBe(409);
  expect((await send(owner,create)).status).toBe(204);
+ // Lost confirmation: same form and every occurrence must match, with current rights.
+ expect((await send(owner,create)).status).toBe(204);
+ expect((await send(member,create)).status).toBe(409);
+ expect((await send(owner,{...create,slots:create.slots.slice(0,1)})).status).toBe(409);
+ expect((await send(owner,{...create,details:{...details,title:"Another"}})).status).toBe(409);
  const event={id:series+"-0",revision:0};
  const later={id:series+"-1",revision:0};
  const batch={...event,action:"edit",slot:create.slots[0],future:true,following:[later],

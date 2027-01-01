@@ -1,14 +1,14 @@
 import { useParams } from "react-router-dom";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { useNetworkStatus } from "../platform/use-network-status";
-import { useWorkspaceDriveSnapshot } from "../score-library/use-drive-library";
+import { useWorkspaceDriveResource } from "../score-library/use-drive-library";
 
 export function useEventAccess() {
   const { choirId = "", eventId } = useParams();
   const identity = useApplicationIdentity();
   const { localUserId: userId, authenticatedUserId } = identity;
   const online = useNetworkStatus();
-  const { access, reading } = useWorkspaceDriveSnapshot(choirId, identity);
+  const { library, snapshot: { access, reading } } = useWorkspaceDriveResource(choirId, identity);
   if (identity.restoring || access.kind === "loading") return undefined;
   if (
     !userId ||
@@ -24,6 +24,9 @@ export function useEventAccess() {
     choirId,
     userId,
     eventId,
+    online,
+    // A schedule refresh alone cannot restore a session or a cached membership.
+    recoverAccess: authenticatedUserId === userId ? library.refresh : identity.session.refetch,
     writable: online && authenticatedUserId === userId && access.isMember && !access.local,
   };
 }

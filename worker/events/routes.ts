@@ -174,6 +174,19 @@ eventRoutes.post(root, async (c) => {
         x.series,
         JSON.stringify(slots),
       );
+      // A lost 204 can leave the same editor submitting the same series again.
+      // Acknowledge only the complete original write, still visible to an editor.
+      if (!result.meta.changes) {
+        const same = await db.prepare(auth + `
+ SELECT count(*) FROM actor a JOIN drive_events e USING(choir_id)
+ LEFT JOIN json_each(?5) j ON j.value->>'$.id'=e.id
+ WHERE a.edit AND e.series=?4 AND ${refs}
+ HAVING count(*)=json_array_length(?5) AND count(*)=sum(
+   j.value IS NOT NULL AND e.revision=0 AND NOT e.cancelled
+   AND e.starts=j.value->>'$.starts' AND e.details=json_set(?3,'$.ends',j.value->>'$.ends'))`)
+          .bind(drive, p.userId, JSON.stringify(x.details), x.series, JSON.stringify(slots)).first();
+        if (same) return c.body(null, 204);
+      }
       break;
     }
     case "edit": {
