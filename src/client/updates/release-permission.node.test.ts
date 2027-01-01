@@ -149,3 +149,51 @@ it('rejects channel selection on the browser offline signal before any API or re
  expect(await readReleaseReceipt(origin)).toEqual({confirmed:stable,permitted:stable});
  expect(useReleaseChannel().error).toBe('当前离线，请联网后再切换版本。');
 });
+
+it('only bounds an unchanged committed stable navigation and still honors channel changes', async () => {
+  const permission = new ReleasePermission(origin, A, true);
+  const receipt = { confirmed: stable, permitted: stable };
+  await writeReleaseReceipt(origin, receipt);
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms =>
+    ms <= 1000 ? AbortSignal.abort() : new AbortController().signal);
+  try {
+    vi.stubGlobal('fetch', vi.fn(async (_url: URL, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return Response.json(beta);
+    }));
+    await expect(permission.displayed(A, 'cached-navigation')).resolves.toBeUndefined();
+    expect(await readReleaseReceipt(origin)).toEqual(receipt);
+    await expect(permission.displayed(A)).rejects.toThrow('release_target_changed');
+    for (const prior of [
+      { ...receipt, pending: { channel: beta.channel, intent: beta.intent } },
+      { ...receipt, confirmed: beta },
+      { confirmed: stable },
+    ]) {
+      await writeReleaseReceipt(origin, prior);
+      await expect(permission.displayed(A, 'cached-navigation')).rejects.toThrow('release_target_changed');
+    }
+    await writeReleaseReceipt(origin, { confirmed: beta, permitted: beta });
+    vi.stubGlobal('fetch', vi.fn(async (_url: URL, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return Response.json(stable);
+    }));
+    await expect(permission.displayed(B, 'cached-navigation')).rejects.toThrow('release_target_changed');
+  } finally {
+    timeout.mockRestore();
+  }
+  await writeReleaseReceipt(origin, receipt);
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(beta)));
+  await expect(permission.displayed(A, 'cached-navigation')).rejects.toThrow('release_target_changed');
+});
+
+it('skips the offline request only for the committed shell and never grants first display offline', async () => {
+  const permission = new ReleasePermission(origin, A, true);
+  const fetcher = vi.fn().mockRejectedValue(new TypeError('offline'));
+  vi.stubGlobal('fetch', fetcher);
+  vi.stubGlobal('navigator', { onLine: false, locks: navigator.locks });
+  await writeReleaseReceipt(origin, { confirmed: stable, permitted: stable });
+  await permission.displayed(A, 'cached-navigation');
+  expect(fetcher).not.toHaveBeenCalled();
+  await expect(permission.displayed(B, 'cached-navigation')).rejects.toThrow('release_not_permitted');
+  expect(fetcher).toHaveBeenCalledOnce();
+});
