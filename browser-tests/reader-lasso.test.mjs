@@ -212,17 +212,18 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   const viewport = page.locator(".page-reader__viewport");
   const height = (await viewport.boundingBox()).height;
   await grip.tap();
-  const dockAt = name => page.getByRole("menuitemradio", { name, exact: true });
-  await dockAt("固定到底部").tap();
+  const dockActions = page.getByRole("menu").getByRole("menuitem");
+  await dockActions.filter({ hasText: "固定到底部" }).tap();
   await expect.poll(async () => (await viewport.boundingBox()).height).toBeLessThan(height);
   await grip.tap();
-  await dockAt("固定到左侧").tap();
+  await dockActions.filter({ hasText: "固定到左侧" }).tap();
   await grip.tap();
-  await expect(dockAt("固定到左侧")).toBeChecked();
-  await dockAt("恢复浮动").tap();
-  await expect.poll(async () => (await viewport.boundingBox()).height).toBe(height);
-  await button("返回笔记工具").click();
+  await expect(dockActions).toHaveText(["固定到底部", "固定到右侧", "恢复浮动"]);
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dockActions).toHaveText(["恢复浮动"]);
+  await dockActions.tap();
+  await expect.poll(async () => (await viewport.boundingBox()).height).toBe(844);
+  await button("返回笔记工具").click();
   await expect.poll(async () => (await controls.boundingBox()).y).toBeLessThan(200);
   await button("完成编辑").click();
 

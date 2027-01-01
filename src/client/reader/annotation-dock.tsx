@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
-import { Check, GripVertical, PanelBottom, PanelLeft, PanelRight, Move } from "lucide-react";
+import { GripVertical, PanelBottom, PanelLeft, PanelRight, Move } from "lucide-react";
 import { Menu, MenuItem, Popover } from "react-aria-components";
 import { useMessages } from "../../i18n";
 import { useInputVisibility } from "../platform/use-input-visibility";
@@ -68,13 +68,13 @@ export function AnnotationDock({ placement, propertiesRef, children }: {
         <GripVertical size={20} aria-hidden="true" />
       </button>
       <Popover className="annotation-dock-menu" triggerRef={grip} isOpen={open} onOpenChange={setOpen} placement={edge === "left" ? "right" : edge === "right" ? "left" : "top end"} offset={6}>
-        <Menu aria-label={t("noteTools")} selectionMode="single" selectedKeys={edge ? [edge] : []} onAction={id => {
+        <Menu aria-label={t("noteTools")} onAction={id => {
           save({ point, edge: id === "left" || id === "right" || id === "bottom" ? id : undefined });
           setOpen(false);
         }}>
-          <MenuItem id="bottom">{edge === "bottom" ? <Check size={18} /> : <PanelBottom size={18} />}{t("dockToolbar")}</MenuItem>
-          {wide && <MenuItem id="left">{edge === "left" ? <Check size={18} /> : <PanelLeft size={18} />}{t("dockLeft")}</MenuItem>}
-          {wide && <MenuItem id="right">{edge === "right" ? <Check size={18} /> : <PanelRight size={18} />}{t("dockRight")}</MenuItem>}
+          {edge !== "bottom" && <MenuItem id="bottom"><PanelBottom size={18} />{t("dockToolbar")}</MenuItem>}
+          {wide && edge !== "left" && <MenuItem id="left"><PanelLeft size={18} />{t("dockLeft")}</MenuItem>}
+          {wide && edge !== "right" && <MenuItem id="right"><PanelRight size={18} />{t("dockRight")}</MenuItem>}
           {edge && <MenuItem id="float"><Move size={18} />{t("floatToolbar")}</MenuItem>}
         </Menu>
       </Popover>

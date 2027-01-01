@@ -829,8 +829,8 @@
   & .annotation-group-properties .annotation-property-history { grid-area: 1 / 2; }
 }
 .annotation-dock-menu { overflow: auto; padding: 4px; border-radius: 16px; background: var(--reader-surface); color: var(--reader-ink); box-shadow: var(--reader-shadow); }
-.annotation-dock-menu [role="menuitemradio"] { display: flex; gap: 8px; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: 12px; cursor: pointer; font-size: 14px; }
-.annotation-dock-menu [role="menuitemradio"]:is([data-focused], [data-hovered]) { background: var(--reader-selected); }
+.annotation-dock-menu [role="menuitem"] { display: flex; gap: 8px; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: 12px; cursor: pointer; font-size: 14px; }
+.annotation-dock-menu [role="menuitem"]:is([data-focused], [data-hovered]) { background: var(--reader-selected); }
 @media (max-width: 640px) {
   .reader-shell[data-dock="bottom"] .annotation-object-properties:not(.annotation-group-properties) {
     position: relative;
