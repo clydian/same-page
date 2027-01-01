@@ -43,6 +43,8 @@ test('webkit: appearance preferences, PDF/annotation separation and live practic
   await page.goto(`${server.origin}/choirs/visual-choir`);
   const systemBar = page.locator('meta[name="theme-color"]');
   await expect(systemBar).toHaveAttribute('content', '#f8faf9');
+  // The startup fallback has the same tabs but is replaced when the library mounts.
+  await expect(page.getByText('晨光练习', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: '我的', exact: true }).click();
   await expect(page.getByRole('link', { name: '外观', exact: true })).toHaveAttribute('href', '/app/appearance');
   await page.getByRole('link', { name: '外观', exact: true }).click();

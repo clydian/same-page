@@ -329,17 +329,21 @@ it.each([0, 1])("keeps committed revocations and local drafts when content page 
   expect(state.annotations).toEqual([expect.objectContaining({ id: draftId, state: "draft" })]);
 });
 
-it.each([401, 403, 404, 503, "network", "identity"])("handles layer refresh failure %s without erasing own drafts", async failure => {
+it.each([
+  [401, null, true], [403, null, true], [404, null, true], [503, null, true],
+  [401, "authentication_required", false], [403, "forbidden", false], [404, "score_not_found", false],
+  ["network", null, true], ["identity", null, false],
+] as const)("handles layer refresh failure %s %s without erasing own drafts", async (failure, code, retained) => {
   const draftId = crypto.randomUUID();
   await saveAnnotationDraft(workspace, { id: draftId, layerId: own.id,
     payload: { kind: "text", pageNumber: 1, x: .2, y: .3, fontScale: .024, text: "我的草稿" } });
   vi.stubGlobal("fetch", vi.fn(async () => {
     if (failure === "network") throw new TypeError("offline");
     if (failure === "identity") return Response.json({ layers: [], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
-    return new Response(null, { status: Number(failure) });
+    return code ? Response.json({ error: code }, { status: failure }) : new Response(null, { status: failure });
   }));
   await expect(syncAnnotations(workspace, { pull: true })).rejects.toThrow();
-  expect((await readAnnotationLayers(workspace)).some(layer => layer.id === published.id)).toBe(failure === 503 || failure === "network");
+  expect((await readAnnotationLayers(workspace)).some(layer => layer.id === published.id)).toBe(retained);
   expect((await readScoreAnnotationState(workspace)).annotations).toEqual([expect.objectContaining({ id: draftId, state: "draft" })]);
 });
 
@@ -403,7 +407,7 @@ it("rejects an old fallback holder after an expired lease has been taken over", 
 });
 
 it.each([
-  { response: () => new Response(null, { status: 403 }), step: 'sync-layers-request', errorCode: 'annotation_layer_access_denied' },
+  { response: () => Response.json({ error: "forbidden" }, { status: 403 }), step: 'sync-layers-request', errorCode: 'annotation_layer_access_denied' },
   { response: () => new Response('not json'), step: 'sync-layers-response', errorCode: 'invalid_server_response' },
   { response: () => Response.json({ layers: [], sharedLayerRevision: 0, permissions: { canManageLayers: false } }), step: 'sync-layers-identity', errorCode: 'annotation_layer_identity_mismatch' },
 ])('identifies $step without exporting response or exception text', async ({ response, step, errorCode }) => {

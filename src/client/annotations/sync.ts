@@ -115,6 +115,24 @@ function observeRefresh(task: RefreshTask, signal?: AbortSignal) {
   });
 }
 
+// /sync, /layers and /annotations share these Worker errors. A generic
+// "not_found" can mean the route itself was missing, even on our own Worker.
+export async function handleScoreReadFailure(workspace: LocalWorkspace, response: Response, signal: AbortSignal) {
+  const { status } = response;
+  if (![401, 403, 404, 409].includes(status)) return "service-unavailable";
+  const body: unknown = await untilAborted(response.json().catch(() => null), signal);
+  await assertLocalWorkspaceActive(workspace);
+  signal.throwIfAborted();
+  const code = body && typeof body === "object" && "error" in body ? body.error : undefined;
+  if (status === 409 && code === "identity_changed") throw new LocalWorkspaceOwnerChangedError();
+  if ((status === 401 && code === "authentication_required") || (status === 403 && code === "forbidden") ||
+      (status === 404 && code === "score_not_found")) {
+    await removeCachedPublications(workspace);
+    return status === 404 ? "missing" : "permission-denied";
+  }
+  return "service-unavailable";
+}
+
 async function syncWithLayers(
   workspace: LocalWorkspace,
   layers: AnnotationLayerSummary[],
@@ -141,7 +159,7 @@ async function syncWithLayers(
     await assertLocalWorkspaceActive(workspace);
     signal.throwIfAborted();
     if (!response.ok) {
-      if ([401, 403, 404].includes(response.status)) await removeCachedPublications(workspace);
+      await handleScoreReadFailure(workspace, response, signal);
       throw new Error("annotation_pull_failed");
     }
     const body = await parseDiagnosticResponse(response, annotationPullResponseSchema);
@@ -166,11 +184,8 @@ export async function refreshLayerCapabilities(workspace: LocalWorkspace, signal
     await assertLocalWorkspaceActive(workspace);
     signal.throwIfAborted();
     if (!response.ok) {
-      if ([401, 403, 404].includes(response.status)) {
-        await removeCachedPublications(workspace);
-        throw new Error("annotation_layer_access_denied");
-      }
-      throw new Error("annotation_layers_unavailable");
+      const state = await handleScoreReadFailure(workspace, response, signal);
+      throw new Error(state === "service-unavailable" ? "annotation_layers_unavailable" : "annotation_layer_access_denied");
     }
     return response;
   }, diagnostics);
