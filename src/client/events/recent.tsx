@@ -63,9 +63,9 @@ function Preview({ userId, choirId, writable }: NonNullable<ReturnType<typeof us
                   : null}
           </span>
         </Link>
-      ) : (
-        <p>{issue || !writable ? t.failed : data ? t.empty : "…"}</p>
-      )}
+      ) : data ? (
+        <p>{t.empty}</p>
+      ) : null}
     </section>
   );
 }
