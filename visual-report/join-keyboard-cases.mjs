@@ -37,7 +37,12 @@ export function registerJoinKeyboardTests(cases) {
           await page.goto(`${app.origin}/drives`);
         } else {
           await withBrowserEvidence(page.context(), `artifacts/verification/join-library-startup/${name}`, async () => {
-            await page.goto(`${app.origin}/choirs/visual-choir`);
+            // The lazy library starts its bootstrap after the shell loads.
+            // Measure row rendering only once the fixture has responded.
+            await Promise.all([
+              page.waitForResponse("**/api/choirs/visual-choir/bootstrap"),
+              page.goto(`${app.origin}/choirs/visual-choir`),
+            ]);
             await expect(page.locator(".file-row")).toHaveCount(30);
           });
           await page.evaluate(() => scrollTo(0, 350));

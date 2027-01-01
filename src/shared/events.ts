@@ -35,6 +35,10 @@ export type DriveEvent = Details &
     revision: number;
     people: Participant[];
   };
+export type RecentEvent = Pick<DriveEvent, "id" | "starts" | "ends" | "title" | "place"> & {
+  reply: Reply | "waiting";
+};
+export type RecentSchedule = { event: RecentEvent | null; refreshAt: number | null };
 export type Schedule = {
   actor: string;
   edit: boolean;

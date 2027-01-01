@@ -539,6 +539,8 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  const path=`/api/choirs/${choirId}/events`;
  const send=(user:typeof owner,data?:unknown)=>callWorker(path,{method:data?"POST":"GET",headers:{cookie:user.cookie,"X-Same-Page-Owner-User-Id":user.id,"content-type":"application/json"},body:data?JSON.stringify(data):undefined});
  const read=async(user=owner)=> (await send(user)).json<import("../src/shared/events").Schedule>();
+ const recent=(user:typeof owner)=>callWorker(path+"?recent=1",{headers:{cookie:user.cookie,"X-Same-Page-Owner-User-Id":user.id}});
+ expect(await (await recent(owner)).json()).toEqual({event:null,refreshAt:null});
  const target=(await state(member.cookie)).memberships[0].id;
  const series=crypto.randomUUID(),starts=Date.now()+100000;
  const details={title:"Meeting",category:"",place:"",note:"",zone:"UTC",invite:null,resources:[],attendance:true,rsvp:true};
@@ -581,9 +583,14 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  expect((await read(member)).events[0].people).toHaveLength(1);
  expect((await send(member,{...event,action:"reply",reply:"yes"})).status).toBe(204);
  expect((await read()).events[0].people.find(p=>p.member===target)).toMatchObject({reply:"yes",mark:null});
+ expect(await (await recent(member)).json()).toEqual({
+   event:{id:event.id,...create.slots[0],title:"Renamed",place:"",reply:"yes"},refreshAt:starts,
+ });
+ expect(await (await recent(owner)).json()).toMatchObject({event:{id:event.id,reply:"waiting"}});
  await env.DB.prepare("UPDATE drive_events SET starts=? WHERE id=?").bind(Date.now(),event.id).run();
  await env.DB.prepare("UPDATE memberships SET status='removed' WHERE id=?").bind(target).run();
  expect((await send(member)).status).toBe(403);
+ expect((await recent(member)).status).toBe(403);
  await env.DB.prepare("DELETE FROM memberships WHERE id=?").bind(target).run();
  await env.DB.prepare("INSERT INTO memberships(id,choir_id,user_id,display_name) VALUES('later',?,?,'Later')").bind(choirId,member.id).run();
  const mark={...event,action:"mark",actor:(await read()).actor,member:target,op:crypto.randomUUID(),mark:"late",version:0};
@@ -596,4 +603,5 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  expect(events[0].people.some(p=>p.member==="later")).toBe(false);
  expect(events[1].people.some(p=>p.member==="later")).toBe(true);
  expect((await read(member)).events).toHaveLength(1);
+ expect(await (await recent(member)).json()).toMatchObject({event:{id:later.id}});
 });

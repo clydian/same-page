@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DriveEvent, Mark, MarkChange, Participant, Schedule } from "../../shared/events";
+import type { DriveEvent, Mark, MarkChange, Participant, RecentSchedule, Schedule } from "../../shared/events";
+import { eventCacheKeys } from "./cache-keys";
 import { localDatabase } from "../platform/local-database";
 import {
   authenticatedLocalOwnerKey,
@@ -18,29 +19,42 @@ function storage(user: string, drive: string) {
   let session: ReturnType<typeof captureLocalWorkspaceSession> | undefined;
   const scope = () => session ??= captureLocalWorkspaceSession(createLocalWorkspace(owner, drive, "events"));
   const run = async <T>(apply: () => Promise<T>) => withLocalWorkspaceTransaction(await scope(), "rw", [], apply);
-  const key = JSON.stringify(["events", owner, drive]);
+  const [key, recentKey] = eventCacheKeys(owner, drive);
   const prefix = JSON.stringify(["event-mark", owner, drive]).slice(0, -1) + ",";
   const db = localDatabase.system;
+  const full = async () => JSON.parse((await db.get(key))?.value ?? "null") as Schedule | null;
   const pending = () => db.where("key").startsWith(prefix);
   return {
-    read: () =>
-      run(async () => ({
-        data: JSON.parse((await db.get(key))?.value ?? "null") as Schedule | null,
-        queue: (await pending().toArray()).map((r) => JSON.parse(r.value) as Pending),
-      })),
-    cache: async (data: Schedule | null, signal: AbortSignal) =>
+    readFull: () => run(full),
+    read: (home: boolean) =>
+      run(async () => {
+        const recent = home ? JSON.parse((await db.get(recentKey))?.value ?? "null") as RecentSchedule | null : null;
+        const expired = recent?.refreshAt != null && recent.refreshAt <= Date.now();
+        const data = !recent || expired ? await full() : null;
+        const queue = (await pending().toArray()).map((r) => JSON.parse(r.value) as Pending);
+        return { data, recent: data ? null : recent, queue };
+      }),
+    cache: async (data: Schedule | RecentSchedule | null, signal: AbortSignal) =>
       withLocalWorkspaceTransaction(await scope(), "rw", [localDatabase.driveDirectories], async () => {
         const directory = await localDatabase.driveDirectories.get(JSON.stringify([owner, drive]));
         signal.throwIfAborted();
-        if (data && directory?.membership && !directory.accessRevoked) await db.put({ key, value: JSON.stringify(data) });
-        else await db.delete(key);
+        if (!data || !directory?.membership || directory.accessRevoked) {
+          await db.bulkDelete([key, recentKey]);
+        } else if ("events" in data) {
+          await db.put({ key, value: JSON.stringify(data) });
+          await db.delete(recentKey);
+        } else {
+          await db.put({ key: recentKey, value: JSON.stringify(data) });
+        }
       }),
     add: (change: Pending) => run(() => db.put({ key: prefix + change.op, value: JSON.stringify(change) })),
     remove: (change: Pending) => run(() => db.delete(prefix + change.op)),
   };
 }
-export function useSchedule(user: string, drive: string, writable: boolean) {
+export function useSchedule(user: string, drive: string, writable: boolean, homeNow?: number) {
+  const home = homeNow !== undefined;
   const store = useMemo(() => storage(user, drive), [user, drive]);
+  const [recent, setRecent] = useState<RecentSchedule | null>(null);
   const [data, setData] = useState<Schedule | null>(null),
     [queue, setQueue] = useState<Pending[]>([]);
   const [issue, setIssue] = useState<Issue>(),
@@ -49,15 +63,15 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
     [busy, setBusy] = useState(false),
     [tick, retry] = useState(0);
   const [conflicts, setConflicts] = useState<string[]>([]);
-  const refresh = () => retry((i) => i + 1);
+  const refresh = useCallback(() => retry((i) => i + 1), []);
   const loaded = useRef(false);
   // A confirmed snapshot can serve several consecutive marks. Revalidate on
   // mount, focus, reconnect and explicit changes, never upload from cache alone.
   const verified = useRef<{ tick: number; data: Schedule } | null>(null);
   const url = "/api/choirs/" + encodeURIComponent(drive) + "/events";
   const request = useCallback(
-    async (body?: unknown, signal?: AbortSignal) => {
-      const res = await diagnosticFetch(url, {
+    async (body?: unknown, signal?: AbortSignal, summary = false) => {
+      const res = await diagnosticFetch(summary ? url + "?recent=1" : url, {
         method: body ? "POST" : "GET",
         body: body ? JSON.stringify(body) : undefined,
         headers: { "Content-Type": "application/json", "X-Same-Page-Owner-User-Id": user },
@@ -83,10 +97,13 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
   useEffect(() => {
     let alive = true;
     void store
-      .read()
-      .then(({ data, queue }) => {
+      .read(home)
+      .then(({ data, recent, queue }) => {
         if (alive) {
-          if (!loaded.current) setData(data);
+          if (!loaded.current) {
+            setData(data);
+            setRecent(recent);
+          }
           if (queue.length) setQueue((current) => [...queue, ...current.filter((c) => !queue.some((saved) => saved.op === c.op))]);
         }
       })
@@ -96,16 +113,38 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
     return () => {
       alive = false;
     };
-  }, [store]);
+  }, [store, home]);
   useEffect(() => {
     const wake = () => refresh();
-    window.addEventListener("online", wake);
+    // On Home the writable transition already starts the reconnect read.
+    if (!home) window.addEventListener("online", wake);
     window.addEventListener("focus", wake);
     return () => {
       window.removeEventListener("online", wake);
       window.removeEventListener("focus", wake);
     };
-  }, []);
+  }, [refresh, home]);
+  const expired = homeNow !== undefined && recent?.refreshAt != null && homeNow >= recent.refreshAt;
+  useEffect(() => {
+    if (expired) refresh();
+  }, [expired, refresh]);
+  // The card can expire while Home stays open. Fall back to the full
+  // snapshot only when needed, without restoring or verifying marks again.
+  useEffect(() => {
+    if (!expired || (writable && issue !== "failed")) return;
+    let alive = true;
+    void store.readFull().then((snapshot) => {
+      if (alive && snapshot) {
+        setData(snapshot);
+        setRecent(null);
+      }
+    }).catch(() => {
+      if (alive) setIssue("storage");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [expired, writable, issue, store]);
   const forget = useCallback(
     async (change: Pending) => {
       await store.remove(change);
@@ -120,16 +159,30 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
     }
     const controller = new AbortController();
     const { signal } = controller;
+    const cache = (snapshot: Schedule | RecentSchedule) => store.cache(snapshot, signal).catch(() => {
+      if (!signal.aborted) setIssue("storage");
+    });
     const read = async () => {
-      const result = (await (await request(undefined, signal)).json()) as Schedule;
+      // Pending marks always need a fresh full snapshot to confirm authority and versions.
+      // Older Workers ignore ?recent=1 and return the ordinary schedule.
+      const summary = home && !queue.length;
+      const result = (await (await request(undefined, signal, summary)).json()) as Schedule | RecentSchedule;
       signal.throwIfAborted();
+      if (!("events" in result)) {
+        if (!summary || !("event" in result)) throw new Error("failed");
+        loaded.current = true;
+        verified.current = null;
+        setRecent(result);
+        setData(null);
+        await cache(result);
+        return null;
+      }
+      setRecent(null);
       loaded.current = true;
       verified.current = { tick, data: result };
       setData(result);
       setCreated(undefined);
-      await store.cache(result, signal).catch(() => {
-        if (!signal.aborted) setIssue("storage");
-      });
+      await cache(result);
       return result;
     };
     let timer: number | undefined;
@@ -138,7 +191,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
         const result = verified.current?.tick === tick ? verified.current.data : await read();
         signal.throwIfAborted();
         setIssue(undefined);
-        if (!result.take) return;
+        if (!result?.take) return;
         const blocked: string[] = [],
           accepted: Pending[] = [];
         for (const change of queue) {
@@ -174,9 +227,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
           };
           verified.current = { tick, data: next };
           setData(next);
-          await store.cache(next, signal).catch(() => {
-            if (!signal.aborted) setIssue("storage");
-          });
+          await cache(next);
         }
         if (accepted.length) {
           signal.throwIfAborted();
@@ -190,6 +241,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
         if (code === "revoked" || code === "login") {
           loaded.current = true;
           setData(null);
+          setRecent(null);
           setIssue(code);
           await store.cache(null, signal).catch(() => {});
         } else {
@@ -203,7 +255,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [writable, tick, queue, store, request]);
+  }, [writable, tick, queue, store, request, home, refresh]);
   async function mark(event: DriveEvent, person: Participant, mark: Mark) {
     if (!data?.take) return;
     const change: Pending = {
@@ -251,6 +303,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
   }
   return {
     data,
+    recent,
     queue,
     issue,
     unconfirmed,

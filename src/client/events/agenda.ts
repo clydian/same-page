@@ -31,7 +31,7 @@ export function nearest(events: DriveEvent[], now: number) {
 // Resolve on render so returning to an open calendar after travel picks up the device zone.
 export const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-export function eventDate(event: DriveEvent, locale: string, now: number, timeZone?: string) {
+export function eventDate(event: Pick<DriveEvent, "starts">, locale: string, now: number, timeZone?: string) {
   const date = new Date(event.starts);
   const year = new Intl.DateTimeFormat(locale, { timeZone, year: "numeric" });
   return date.toLocaleDateString(locale, {
@@ -44,7 +44,7 @@ export function eventDate(event: DriveEvent, locale: string, now: number, timeZo
   });
 }
 
-export function eventTimes(e: DriveEvent, locale: string, timeZone?: string) {
+export function eventTimes(e: Pick<DriveEvent, "starts" | "ends">, locale: string, timeZone?: string) {
   const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
   const date = new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", timeZone });
   const start = clock.format(e.starts), end = clock.format(e.ends);
