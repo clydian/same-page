@@ -78,7 +78,7 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
   const saved = offline?.scopeKey === workspace?.scopeKey && !offline?.invalid ? offline?.record : null;
   // A stale offline hint must not block uncached downloads. With an actual
   // verified copy, a disconnected list can still open the last saved version.
-  const canOpenSaved = () => props.local || (!!saved && (!navigator.onLine || saved.versionId === score.currentVersion.id));
+  const openLocalCopy = () => props.local || (!!saved && !navigator.onLine);
   const open = async () => {
     const scrollY = window.scrollY;
     const enterReader = () => {
@@ -186,10 +186,10 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
   return <div ref={container} className="prepared-score-open">
     <div className="prepared-score-target" aria-busy={opening || undefined}>
       <ScoreLink {...props} onClick={event => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || canOpenSaved()) return;
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || openLocalCopy() || saved?.versionId === score.currentVersion.id) return;
         event.preventDefault();
         void open();
-      }} onOpen={() => { selection = null; props.onOpen(undefined, props.local || saved?.versionId !== score.currentVersion.id); }}>{typeof children === "function" ? children(opening, percent) : children}</ScoreLink>
+      }} onOpen={() => { selection = null; props.onOpen(undefined, openLocalCopy()); }}>{typeof children === "function" ? children(opening, percent) : children}</ScoreLink>
     </div>
     <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">{opening ? t("scoreOpeningNamed", { name: props.label }) : ""}</span>
     {percent !== null && <span className="prepared-score-progress"><ScoreDownloadProgress percent={percent} /></span>}
