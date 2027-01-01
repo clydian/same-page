@@ -3,7 +3,7 @@ import { createHash, createHmac, randomUUID, randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
-import { getPlatformProxy } from "wrangler";
+import { openFixtureStorage } from "../scripts/fixture-storage.mjs";
 import { createSampleScorePdf } from "../visual-report/fixtures.mjs";
 import { preparePreviewRelease } from "../scripts/preview-release-fixture.mjs";
 import { startViteServer } from "../scripts/vite-server.mjs";
@@ -37,7 +37,7 @@ export async function startStorageFixture({ assistantProbe = false, secondScore 
         if (transcriptionMusicXml) config.vars.TRANSCRIPTION_LOCAL_FIXTURE = { pdfSha256: hash, musicXml: transcriptionMusicXml };
         await writeFile(configPath, JSON.stringify(config));
       }
-      const platform = await getPlatformProxy({ configPath, persist: { path: path.join(statePath, "v3") } });
+      const platform = await openFixtureStorage(statePath, configPath);
       try {
         signal.throwIfAborted();
         const { DB, SCORES_BUCKET } = platform.env;
