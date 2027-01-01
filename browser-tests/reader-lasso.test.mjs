@@ -80,6 +80,20 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
     await button("完成文字输入").click();
     await expect(notes.filter({ hasText: label })).toBeVisible();
   };
+  // A note beside the property bar must not send the tools to the opposite edge.
+  await page.setViewportSize({ width: 1600, height: 1200 });
+  await expect.poll(async () => (await svg.boundingBox()).width).toBeGreaterThan(850);
+  await write("左", .06, .88, 24);
+  await button("选择").click();
+  await notes.filter({ hasText: "左" }).tap();
+  await expect(button("编辑文字")).toBeVisible();
+  assert.ok((await controls.boundingBox()).y > 600);
+  await button("返回笔记工具").click();
+  await button("撤销").click();
+  await expect(notes).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await svg.boundingBox()).width).toBeLessThanOrEqual(390);
+
   await write("dolce", .31, .225, 24);
   await write("espressivo", .67, .265, 46);
 
