@@ -341,7 +341,7 @@
   "practiceTrial": "開發未完 · 練習先行",
   "musicTools": "音樂工具",
   "pasteLinkAction": "貼上連結",
-  "openLink": "開啟題目連結",
+  "openLink": "開啟別人分享的合譜連結",
   "pasteLink": "貼上視唱或節奏練習連結",
   "invalidLink": "找不到有效的合譜題目連結，請確認後再試。",
   "openExercise": "開啟題目",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "轉譜",
-    "costNote": "很花錢 · 正在尋找更便宜的方案",
+    "costNote": "正在尋找更便宜的方案",
     "localFixture": "本機示範僅支援合成範例樂譜，不會連線至 AI 服務。",
     "source": "樂譜來源",
     "library": "從雲端硬碟選譜",

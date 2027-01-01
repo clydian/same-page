@@ -341,7 +341,7 @@
   "practiceTrial": "开发未完 · 练习先行",
   "musicTools": "音乐工具",
   "pasteLinkAction": "粘贴链接",
-  "openLink": "打开题目链接",
+  "openLink": "打开别人分享的合谱链接",
   "pasteLink": "粘贴视唱或节奏练习链接",
   "invalidLink": "未识别到有效的合谱题目链接，请检查后重试。",
   "openExercise": "打开题目",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "转谱",
-    "costNote": "费钱 · 探索低价方案中",
+    "costNote": "探索低价方案中",
     "localFixture": "本地演示仅支持合成样谱，不会联系 AI 服务。",
     "source": "乐谱来源",
     "library": "从云盘选谱",

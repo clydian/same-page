@@ -341,7 +341,7 @@
   "practiceTrial": "Noch in Arbeit · Jetzt testen",
   "musicTools": "Musikwerkzeuge",
   "pasteLinkAction": "Link einfügen",
-  "openLink": "Übungslink öffnen",
+  "openLink": "Geteilten Same Page-Link öffnen",
   "pasteLink": "Link zu einer Blattsing- oder Rhythmusübung einfügen",
   "invalidLink": "Kein gültiger Übungslink für Same Page gefunden. Prüfe den Link und versuche es erneut.",
   "openExercise": "Übung öffnen",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "Partitur transkribieren",
-    "costNote": "Teuer · Wir suchen günstigere Lösungen",
+    "costNote": "Wir suchen günstigere Lösungen",
     "localFixture": "Diese lokale Demo verwendet eine synthetische Partitur und kontaktiert keinen KI-Dienst.",
     "source": "Quelle der Partitur",
     "library": "Aus dem Laufwerk auswählen",

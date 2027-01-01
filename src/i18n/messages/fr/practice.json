@@ -341,7 +341,7 @@
   "practiceTrial": "En cours · À essayer",
   "musicTools": "Outils musicaux",
   "pasteLinkAction": "Coller le lien",
-  "openLink": "Ouvrir un lien d’exercice",
+  "openLink": "Ouvrir un lien Same Page partagé",
   "pasteLink": "Collez le lien d’un exercice de chant à vue ou de rythme",
   "invalidLink": "Aucun lien d’exercice Same Page valide trouvé. Vérifiez le lien et réessayez.",
   "openExercise": "Ouvrir l’exercice",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "Transcrire une partition",
-    "costNote": "Coûteux · On cherche moins cher",
+    "costNote": "Recherche de solutions moins chères",
     "localFixture": "Cette démo locale utilise une partition synthétique et ne contacte aucun service d’IA.",
     "source": "Source de la partition",
     "library": "Choisir dans l’espace de stockage",

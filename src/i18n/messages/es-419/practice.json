@@ -341,7 +341,7 @@
   "practiceTrial": "Aún en desarrollo · Pruébalo",
   "musicTools": "Herramientas musicales",
   "pasteLinkAction": "Pegar enlace",
-  "openLink": "Abrir enlace de ejercicio",
+  "openLink": "Abrir un enlace compartido de Same Page",
   "pasteLink": "Pega un enlace de ejercicio de lectura cantada o ritmo",
   "invalidLink": "No se encontró un enlace válido de ejercicio de Same Page. Verifica el enlace e inténtalo de nuevo.",
   "openExercise": "Abrir ejercicio",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "Transcribir partitura",
-    "costNote": "Costoso · Buscamos opciones más económicas",
+    "costNote": "Buscamos opciones más económicas",
     "localFixture": "Esta demostración local usa una partitura sintética y no se conecta a ningún servicio de IA.",
     "source": "Origen de la partitura",
     "library": "Elegir de la unidad",

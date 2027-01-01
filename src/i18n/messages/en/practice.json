@@ -341,7 +341,7 @@
   "practiceTrial": "Still refining · Try it now",
   "musicTools": "Music tools",
   "pasteLinkAction": "Paste link",
-  "openLink": "Open exercise link",
+  "openLink": "Open a shared Same Page link",
   "pasteLink": "Paste a sight-singing or rhythm exercise link",
   "invalidLink": "No valid Same Page exercise link found. Check the link and try again.",
   "openExercise": "Open exercise",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "Transcribe score",
-    "costNote": "Pricey · Exploring cheaper options",
+    "costNote": "Exploring cheaper options",
     "localFixture": "This local demo uses a synthetic score and never contacts an AI service.",
     "source": "Score source",
     "library": "Choose from the drive",

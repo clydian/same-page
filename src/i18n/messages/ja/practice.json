@@ -341,7 +341,7 @@
   "practiceTrial": "調整中・お試し可",
   "musicTools": "音楽ツール",
   "pasteLinkAction": "リンクを貼り付け",
-  "openLink": "課題リンクを開く",
+  "openLink": "共有された Same Page リンクを開く",
   "pasteLink": "視唱またはリズム練習のリンクを貼り付けてください",
   "invalidLink": "有効な課題リンクが見つかりません。リンクを確認してもう一度お試しください。",
   "openExercise": "課題を開く",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "楽譜を変換",
-    "costNote": "高コスト・低価格の方法を検討中",
+    "costNote": "より安価な方法を検討中",
     "localFixture": "ローカルデモでは合成サンプル譜を使用し、AI サービスには接続しません。",
     "source": "楽譜の選択元",
     "library": "ドライブから選択",

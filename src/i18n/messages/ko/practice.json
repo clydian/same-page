@@ -341,7 +341,7 @@
   "practiceTrial": "조정 중 · 체험 가능",
   "musicTools": "음악 도구",
   "pasteLinkAction": "링크 붙여넣기",
-  "openLink": "문제 링크 열기",
+  "openLink": "공유받은 Same Page 링크 열기",
   "pasteLink": "시창 또는 리듬 연습 링크를 붙여넣으세요",
   "invalidLink": "유효한 문제 링크를 찾지 못했습니다. 링크를 확인하고 다시 시도하세요.",
   "openExercise": "문제 열기",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "악보 변환",
-    "costNote": "비용이 높아요 · 더 저렴한 방법을 찾고 있어요",
+    "costNote": "더 저렴한 방법을 찾고 있어요",
     "localFixture": "이 로컬 데모는 합성 악보를 사용하며 AI 서비스에 연결하지 않습니다.",
     "source": "악보 출처",
     "library": "드라이브에서 선택",
