@@ -60,3 +60,13 @@ it("edits in the event's calendar and preserves exact instants for a title chang
   fireEvent.submit(container.querySelector("form")!);
   expect(save.mock.calls[1][0].slot.starts).toBe(Date.UTC(2026, 11, 31, 16, 45));
 });
+
+it("creates an uncategorized event without collecting replies or attendance by default", () => {
+  const save = vi.fn().mockResolvedValue(false);
+  render(<Editor disabled={false} save={save} close={vi.fn()}
+    data={{ events: [], members: [], resources: [], actor: "owner", take: true, edit: true }} />);
+  fireEvent.change(screen.getByLabelText("活动名称"), { target: { value: "交流会" } });
+  expect(screen.getByLabelText("分类")).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  expect(save.mock.calls[0][0].details).toMatchObject({ category: "", rsvp: false, attendance: false });
+});

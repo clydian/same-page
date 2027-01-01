@@ -17,7 +17,7 @@ const slot = z
 const details = z.object({
   title: z.string().trim().min(1).max(140),
   preset: z.enum(presets).optional(),
-  category: z.string().trim().min(1).max(48),
+  category: z.string().trim().max(48),
   place: z.string().max(200),
   note: z.string().max(3000),
   zone: z
@@ -35,7 +35,7 @@ const details = z.object({
   attendance: z.boolean(),
   invite: z.array(id).min(1).max(2000).nullable(),
   resources: z.array(z.uuid()).max(40),
-});
+}).refine((v) => !v.preset || v.category.length > 0);
 const request = z.discriminatedUnion("action", [
   z.object({ action: z.literal("create"), series: z.uuid(), details, slots: z.array(slot).min(1).max(53) }),
   batch.extend({ action: z.literal("edit"), details, slot }),

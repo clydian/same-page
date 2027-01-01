@@ -43,11 +43,11 @@ export function Calendar({
     <section className="ev-calendar">
       <div className="ev-period">
         <h2 aria-live="polite">{title}</h2>
+        <button className="ev-today" type="button" onClick={() => select(today)}>
+          {t.today}
+        </button>
         <button type="button" aria-label={month ? t.prevMonth : t.prevWeek} onClick={() => step(-1)}>
           <ChevronLeft size={19} />
-        </button>
-        <button type="button" onClick={() => select(today)}>
-          {t.today}
         </button>
         <button type="button" aria-label={month ? t.nextMonth : t.nextWeek} onClick={() => step(1)}>
           <ChevronRight size={19} />
@@ -63,12 +63,14 @@ export function Calendar({
           const key = d.toString();
           const active = byDay.get(key)?.filter((e) => !e.cancelled) ?? [];
           const count = active.length;
-          const selected = !date.compare(d) && (month || focused);
+          const cursor = !date.compare(d);
+          const selected = cursor && (month || focused);
           return (
             <div className="ev-cell" key={key}>
               <button
                 type="button"
                 data-date={key}
+                data-cursor={(cursor && !selected) || undefined}
                 data-outside={(month && d.month !== date.month) || undefined}
                 aria-current={!today.compare(d) ? "date" : undefined}
                 aria-pressed={selected}

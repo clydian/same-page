@@ -541,7 +541,7 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  const read=async(user=owner)=> (await send(user)).json<import("../src/shared/events").Schedule>();
  const target=(await state(member.cookie)).memberships[0].id;
  const series=crypto.randomUUID(),starts=Date.now()+100000;
- const details={title:"Meeting",category:"Board",place:"",note:"",zone:"UTC",invite:null,resources:[],attendance:true,rsvp:true};
+ const details={title:"Meeting",category:"",place:"",note:"",zone:"UTC",invite:null,resources:[],attendance:true,rsvp:true};
  const create={action:"create",series,details,slots:[{starts,ends:starts+60000},{starts:starts+604800000,ends:starts+604860000}]};
  expect((await send(member,create)).status).toBe(409);
  expect((await send(owner,create)).status).toBe(204);
@@ -557,7 +557,7 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  await env.DB.prepare("UPDATE drive_events SET details=json_set(details,'$.zone','Asia/Shanghai') WHERE id=?")
    .bind(later.id).run();
  const exception={...later,action:"edit",slot:{...create.slots[1],ends:starts+604920000},future:false,
-   details:{...details,place:"Room B",invite:[target]}};
+   details:{...details,category:"Board",place:"Room B",invite:[target]}};
  expect((await send(owner,exception)).status).toBe(204);
  expect((await send(owner,batch)).status).toBe(409);
  expect((await send(owner,{...batch,following:[]})).status).toBe(409);
@@ -568,8 +568,8 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  ]);
  expect((await send(owner,{...batch,following:[{...later,revision:1}]})).status).toBe(204);
  expect((await read()).events).toMatchObject([
-   {...create.slots[0],zone:"UTC",title:"Renamed",invite:null},
-   {...exception.slot,zone:"Asia/Shanghai",title:"Renamed",place:"Room B",invite:[target]},
+   {...create.slots[0],category:"",zone:"UTC",title:"Renamed",invite:null},
+   {...exception.slot,category:"Board",zone:"Asia/Shanghai",title:"Renamed",place:"Room B",invite:[target]},
  ]);
  expect((await send(owner,{...exception,revision:2,details:{...exception.details,invite:null}})).status).toBe(204);
  event.revision++;
