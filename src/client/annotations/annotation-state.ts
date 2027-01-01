@@ -156,15 +156,17 @@ export function newPrivateCopyOp() {
   return "copy:" + crypto.randomUUID();
 }
 
+export function draftPayload(payload: AnnotationPayload | null) {
+  // Older clients omit the alignment for centered text.
+  return payload?.kind === "text" && payload.textAlign === undefined
+    ? { ...payload, textAlign: "center" as const } : payload;
+}
+
 export async function saveAnnotationDraft(
   workspace: LocalWorkspace,
   input: DraftInput,
 ) {
-  // New-client intent must be explicit, including undo of legacy centered text.
-  // The server reserves an omitted alignment for writes from older clients.
-  if (input.payload?.kind === "text" && input.payload.textAlign === undefined) {
-    input = { ...input, payload: { ...input.payload, textAlign: "center" } };
-  }
+  input = { ...input, payload: draftPayload(input.payload) };
   await assertLocalWorkspaceActive(workspace);
   if (workspace.ownerKey.startsWith("guest:")) throw new Error("guest_notes_are_read_only");
   if (isLocalExperience(workspace) && input.layerId !== GUEST_NOTE_LAYER_ID) throw new Error("guest_notes_are_local_only");

@@ -383,3 +383,27 @@ it("lets an active object retain ownership instead of interrupting it for a pend
   expect(await editor.prepareNavigation()).toBe(false);
   expect(commit).not.toHaveBeenCalled();
 });
+
+it("does not undo a newer edit from another tab or lose unrelated history", async () => {
+  await editor.persist(text("unrelated", "other"));
+  await editor.persist(text("first"));
+  await editor.persist(text("second"));
+  await annotationState.saveAnnotationDraft(workspace, text("newer"));
+  expect(await editor.undo("personal")).toBe(false);
+  expect(editor.canRedo("personal")).toBe(false);
+  expect(await editor.undo("personal")).toBe(true);
+  expect(await savedText()).toMatchObject({ text: "newer" });
+  expect(editor.canUndo("personal")).toBe(false);
+});
+
+it("rejects a whole group redo if another tab deleted one member", async () => {
+  await editor.persist(text("A"));
+  await editor.persist(text("B", "b"));
+  await editor.persistBatch([text("A2"), text("B2", "b")]);
+  expect(await editor.undo("personal")).toBe(true);
+  await annotationState.saveAnnotationDraft(workspace, { id: "b", layerId: "personal", payload: null });
+  expect(await editor.redo("personal")).toBe(false);
+  expect(editor.canRedo("personal")).toBe(false);
+  expect(await savedText()).toMatchObject({ text: "A" });
+  expect(await localDatabase.annotations.count()).toBe(1);
+});

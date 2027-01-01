@@ -1,6 +1,7 @@
+import { dequal } from "dequal/lite";
 import { annotationRecordKey, localDatabase } from "../platform/local-database";
 import { assertLocalWorkspaceActive, captureLocalWorkspaceSession, withLocalWorkspaceTransaction, type LocalWorkspace } from "../platform/local-workspace";
-import { queueScoreDrafts, saveAnnotationDraft, type DraftInput } from "./annotation-state";
+import { draftPayload, queueScoreDrafts, saveAnnotationDraft, type DraftInput } from "./annotation-state";
 import { untilAborted } from "../platform/abortable";
 import { diagnoseLocalOperation } from "../diagnostics/local-operation";
 import { moveAnnotation } from "./sync";
@@ -210,16 +211,20 @@ export class AnnotationEditor {
       if (!object || generation !== this.generation) return false;
       // Older property/drag history belongs to the old layer and cannot move
       // this object back implicitly through an ordinary undo.
-      for (const history of [this.undoByLayer, this.redoByLayer]) {
-        for (const [id, entries] of history) history.set(id, entries.filter(entry => !entry.some(change => change.after.id === target.id)));
-      }
-      this.committedObjects.delete(target.id);
+      this.forgetHistory(new Set([target.id]));
       this.editRevision++;
       return true;
     } catch { return false; }
     finally {
       if (generation === this.generation) { this.moving = false; this.publish("idle"); }
     }
+  }
+
+  private forgetHistory(ids: Set<string>) {
+    for (const history of [this.undoByLayer, this.redoByLayer]) {
+      for (const [id, entries] of history) history.set(id, entries.filter(entry => !entry.some(change => ids.has(change.after.id))));
+    }
+    for (const id of ids) this.committedObjects.delete(id);
   }
 
   discard(id: string) {
@@ -329,10 +334,27 @@ export class AnnotationEditor {
     const entry = stack.at(-1);
     if (!entry) return false;
     const inputs = entry.map(change => edit.kind === "undo" ? change.before : change.after);
-    await this.writeDrafts(workspace, async () => {
-      for (const input of inputs) await saveAnnotationDraft(workspace, input);
+    // Another tab or sync may have changed a note since this history entry.
+    // Compare the whole group inside the write transaction, ignoring sync metadata.
+    const stale = await this.writeDrafts(workspace, async () => {
+      const current = await localDatabase.annotations.bulkGet(inputs.map(input => annotationRecordKey(workspace.scopeKey, input.id)));
+      const changed = new Set<string>();
+      for (const [index, change] of entry.entries()) {
+        const expected = edit.kind === "undo" ? change.after : change.before;
+        const note = current[index];
+        const actual = note && !note.deleted ? note.payload : null;
+        if ((note && note.layerId !== expected.layerId) || !dequal(draftPayload(actual), draftPayload(expected.payload))) {
+          changed.add(expected.id);
+        }
+      }
+      if (!changed.size) for (const input of inputs) await saveAnnotationDraft(workspace, input);
+      return changed;
     });
     if (generation !== this.generation) return false;
+    if (stale.size) {
+      this.forgetHistory(stale);
+      return false;
+    }
     for (const input of inputs) this.committedObjects.set(input.id, { revision, input });
     stack.pop();
     const target = destination.get(edit.layerId) ?? [];
