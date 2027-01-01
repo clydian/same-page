@@ -152,7 +152,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await page.reload();
   await expect(names).toHaveText([b, a, b]);
   await expect(button("添加乐谱")).toHaveCount(0);
-  await names.first().click();
+  // Cached titles appear before local verification turns each row into a reader link.
+  const savedLinks = page.locator(".material-list").getByRole("link", { name: b, exact: true });
+  await expect(savedLinks).toHaveCount(2);
+  await savedLinks.first().click();
   await expect(page.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
 
   await context.setOffline(false);
