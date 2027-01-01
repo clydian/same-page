@@ -122,7 +122,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   const run = await openRhythmQuestion(page, fullTitle);
   await run.getByRole('button', { name: 'Start tapping' }).click();
   await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
-  const pad = run.getByRole('button', { name: /^Tap / }), box = await pad.boundingBox();
+  const pad = run.getByRole('button', { name: 'Tap', exact: true }), box = await pad.boundingBox();
   assert.ok(box);
   const touch = () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   const at = (ms, lead = 0) => pinTap(page, ms, lead);
@@ -370,7 +370,7 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   const short = await openRhythmQuestion(wide, shortTitle);
   await short.getByRole('button', { name: 'Start tapping' }).click();
   await expect(short).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
-  const tabletPad = short.getByRole('button', { name: /^Tap / });
+  const tabletPad = short.getByRole('button', { name: 'Tap', exact: true });
   await expect(tabletPad).toBeInViewport({ ratio: 1 });
   await pinTap(wide, -75, 90);
   await tabletPad.tap();
@@ -409,6 +409,7 @@ ${notes.join('')}<note><rest/><duration>1</duration><type>16th</type></note><not
     response.request().method() === 'POST' && new URL(response.url()).pathname.endsWith(`/${questionId}/results`));
   await run.getByRole('button', { name: 'Start tapping' }).click();
   await expect(run).toHaveAttribute('data-phase', 'count', { timeout: 15_000 });
+  await expect(run.locator('.rhythm-pad kbd')).toBeVisible();
   // Pin real Space events to the same offsets using the observed count-in clock.
   for (const offset of [45, 295, 500, 533.75, 625]) {
     await pinTap(page, offset);
