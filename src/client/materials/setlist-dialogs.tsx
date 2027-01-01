@@ -90,13 +90,12 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirecto
       if (!fresh?.ancestors.at(-1)?.isSetlist) { setPhase("unconfirmed"); return; }
       const order = fresh.items.map(item => item.id);
       const originals = new Map(fresh.items.map(item => [item.scoreId, item]));
-      let catalog = scores;
-      if ([...originals.keys()].some(id => id && !scores.has(id))) {
-        const latest = await refreshScores().catch(() => undefined);
-        if (!active()) return;
-        if (!latest) { setPhase("unconfirmed"); return; }
-        catalog = new Map(latest.map(score => [score.id, score]));
-      }
+      // A replacement keeps both the score ID and the setlist order. Only a
+      // fresh catalog can tell us whether an existing offline copy still matches.
+      const latest = originals.size ? await refreshScores().catch(() => undefined) : [];
+      if (!active()) return;
+      if (!latest) { setPhase("unconfirmed"); return; }
+      const catalog = new Map(latest.map(score => [score.id, score]));
       // Two workers share the unique originals. A slow PDF need not block the
       // next one, and failures stay in setlist order regardless of finish time.
       const pending = [...originals.values()].entries();

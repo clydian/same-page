@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { startStorageFixture } from "./storage-fixture.mjs";
+import { createSampleScorePdf } from "../visual-report/fixtures.mjs";
 
 test("a shared setlist keeps reference order across lost receipts, repeats and offline reads", { timeout: 90000 }, async t => {
   const fixture = await startStorageFixture({ authenticated: true, previewEntry: false, secondScore: true });
@@ -148,6 +149,21 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await expect(copies.last()).toHaveAttribute("data-state", "missing");
   await saveAll();
   await button("完成").click({ timeout: 30000 });
+
+  // Replace B outside the open page. Both references and their order survive.
+  // A failed update must be reported once and leave the old PDF readable.
+  const versions = `${fixture.origin}/api/choirs/${fixture.choirId}/scores/${first.scoreId}/versions`;
+  const { revision } = await (await context.request.get(versions)).json();
+  const staged = await context.request.post(versions, { multipart: {
+    expectedRevision: String(revision), file: { name: "新版.pdf", mimeType: "application/pdf", buffer: createSampleScorePdf("Revised") },
+  } });
+  assert.equal(staged.status(), 201);
+  const replacement = versions + "/" + (await staged.json()).version.id;
+  assert.equal((await context.request.post(replacement + "/publish", { data: { expectedRevision: revision } })).status(), 204);
+  await page.route(replacement + "/pdf", route => route.fulfill({ status: 503 }));
+  await saveAll();
+  await expect(page.getByRole("dialog").getByRole("alert").getByRole("listitem")).toHaveText([b], { timeout: 30000 });
+  await button("取消").click();
   await context.setOffline(true);
   await page.reload();
   await expect(names).toHaveText([b, a, b]);
