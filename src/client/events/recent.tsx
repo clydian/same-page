@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { CalendarDays, ChevronRight, Clock3, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAppLocale } from "../../i18n";
@@ -17,11 +16,7 @@ function Preview({ userId, choirId, writable }: NonNullable<ReturnType<typeof us
   const t = useLabels();
   const { locale } = useAppLocale();
   const now = useNow();
-  const { data, recent, issue, refresh } = useSchedule(userId, choirId, writable, true);
-  const expired = recent?.refreshAt != null && now >= recent.refreshAt;
-  useEffect(() => {
-    if (expired) refresh();
-  }, [expired, refresh]);
+  const { data, recent, issue } = useSchedule(userId, choirId, writable, now);
   if (issue === "revoked" || issue === "login") return null;
   const root = "/choirs/" + encodeURIComponent(choirId) + "/events";
   const cached = data && nearest(data.events, now);

@@ -22,13 +22,15 @@ function storage(user: string, drive: string) {
   const [key, recentKey] = eventCacheKeys(owner, drive);
   const prefix = JSON.stringify(["event-mark", owner, drive]).slice(0, -1) + ",";
   const db = localDatabase.system;
+  const full = async () => JSON.parse((await db.get(key))?.value ?? "null") as Schedule | null;
   const pending = () => db.where("key").startsWith(prefix);
   return {
+    readFull: () => run(full),
     read: (home: boolean) =>
       run(async () => {
         const recent = home ? JSON.parse((await db.get(recentKey))?.value ?? "null") as RecentSchedule | null : null;
         const expired = recent?.refreshAt != null && recent.refreshAt <= Date.now();
-        const data = !recent || expired ? JSON.parse((await db.get(key))?.value ?? "null") as Schedule | null : null;
+        const data = !recent || expired ? await full() : null;
         const queue = (await pending().toArray()).map((r) => JSON.parse(r.value) as Pending);
         return { data, recent: data ? null : recent, queue };
       }),
@@ -49,7 +51,8 @@ function storage(user: string, drive: string) {
     remove: (change: Pending) => run(() => db.delete(prefix + change.op)),
   };
 }
-export function useSchedule(user: string, drive: string, writable: boolean, home = false) {
+export function useSchedule(user: string, drive: string, writable: boolean, homeNow?: number) {
+  const home = homeNow !== undefined;
   const store = useMemo(() => storage(user, drive), [user, drive]);
   const [recent, setRecent] = useState<RecentSchedule | null>(null);
   const [data, setData] = useState<Schedule | null>(null),
@@ -120,6 +123,27 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
       window.removeEventListener("focus", wake);
     };
   }, [refresh]);
+  const expired = homeNow !== undefined && recent?.refreshAt != null && homeNow >= recent.refreshAt;
+  useEffect(() => {
+    if (expired) refresh();
+  }, [expired, refresh]);
+  // The card can expire while Home stays open. Fall back to the full
+  // snapshot only when needed, without restoring or verifying marks again.
+  useEffect(() => {
+    if (!expired || (writable && issue !== "failed")) return;
+    let alive = true;
+    void store.readFull().then((snapshot) => {
+      if (alive && snapshot) {
+        setData(snapshot);
+        setRecent(null);
+      }
+    }).catch(() => {
+      if (alive) setIssue("storage");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [expired, writable, issue, store]);
   const forget = useCallback(
     async (change: Pending) => {
       await store.remove(change);
