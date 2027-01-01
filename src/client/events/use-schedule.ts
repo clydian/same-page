@@ -13,8 +13,11 @@ type Pending = MarkChange & { actor: string };
 type Issue = "failed" | "conflict" | "login" | "revoked" | "storage";
 function storage(user: string, drive: string) {
   const owner = authenticatedLocalOwnerKey(user);
-  const scope = captureLocalWorkspaceSession(createLocalWorkspace(owner, drive, "events"));
-  const run = async <T>(apply: () => Promise<T>) => withLocalWorkspaceTransaction(await scope, "rw", [], apply);
+  // A discarded render must not start a database transaction. Capture once
+  // inside the first awaited operation and retain its session fence for all writes.
+  let session: ReturnType<typeof captureLocalWorkspaceSession> | undefined;
+  const scope = () => session ??= captureLocalWorkspaceSession(createLocalWorkspace(owner, drive, "events"));
+  const run = async <T>(apply: () => Promise<T>) => withLocalWorkspaceTransaction(await scope(), "rw", [], apply);
   const key = JSON.stringify(["events", owner, drive]);
   const prefix = JSON.stringify(["event-mark", owner, drive]).slice(0, -1) + ",";
   const db = localDatabase.system;
@@ -26,7 +29,7 @@ function storage(user: string, drive: string) {
         queue: (await pending().toArray()).map((r) => JSON.parse(r.value) as Pending),
       })),
     cache: async (data: Schedule | null, signal: AbortSignal) =>
-      withLocalWorkspaceTransaction(await scope, "rw", [localDatabase.driveDirectories], async () => {
+      withLocalWorkspaceTransaction(await scope(), "rw", [localDatabase.driveDirectories], async () => {
         const directory = await localDatabase.driveDirectories.get(JSON.stringify([owner, drive]));
         signal.throwIfAborted();
         if (data && directory?.membership && !directory.accessRevoked) await db.put({ key, value: JSON.stringify(data) });
