@@ -5,6 +5,7 @@ import { MAX_MATERIAL_FILE_BYTES, MAX_MATERIAL_ITEMS, materialCreateSchema, mate
 import { scoreFileNameKey, type ScoreSummary } from "../../shared/scores";
 import { scoreDisplayName } from "../../shared/score-display-name";
 import { useNetworkStatus } from "../platform/use-network-status";
+import { useUnsavedChangesGuard } from "../settings/use-unsaved-changes";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 
 export type MaterialKind = MaterialEntry["kind"];
@@ -30,7 +31,7 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
   const t = useMessages("library");
   const [id, setId] = useState(() => crypto.randomUUID());
   // A refreshed directory must not rebase the draft behind the user's back.
-  const [baseline, setBaseline] = useState(edit?.updatedAt);
+  const [baseline, setBaseline] = useState(edit);
   const [reloadFailed, setReloadFailed] = useState(false);
   const [draft, setDraft] = useState<{ name: string; text: string; url: string }>();
   const [name, setName] = useState(edit?.name ?? "");
@@ -38,6 +39,13 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
   const [url, setUrl] = useState(edit?.url ?? "");
   const [file, setFile] = useState<File>();
   const [invalid, setInvalid] = useState(false);
+
+  const dirty = (kind === "text" || kind === "link") && (Boolean(draft) ||
+    name !== (baseline?.name ?? "") || text !== (baseline?.text ?? "") || url !== (baseline?.url ?? ""));
+  const { confirm, confirmation } = useUnsavedChangesGuard({ dirty });
+  async function close() {
+    if (!busy && (!dirty || await confirm() === true)) onClose();
+  }
 
   async function reload() {
     const latest = await onReload?.();
@@ -47,7 +55,7 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
     setName(latest.name);
     setText(latest.text ?? "");
     setUrl(latest.url ?? "");
-    setBaseline(latest.updatedAt);
+    setBaseline(latest);
     setInvalid(false);
   }
 
@@ -58,7 +66,7 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
     const values = { id, parentId: folderId ?? null, kind, name, text, url, isSetlist: setlist };
     if (edit) {
       const data = materialUpdateSchema.safeParse({
-        name, text: kind === "text" ? text : undefined, url: kind === "link" ? url : undefined, expectedUpdatedAt: baseline,
+        name, text: kind === "text" ? text : undefined, url: kind === "link" ? url : undefined, expectedUpdatedAt: baseline?.updatedAt,
       });
       if (!data.success) { setInvalid(true); return; }
       await onSave({ suffix: `/${edit.id}`, method: "PATCH", body: JSON.stringify(data.data), entryId: edit.id });
@@ -80,7 +88,7 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
 
   const invalidFile = kind === "file" && (!file || file.size < 1 || file.size > MAX_MATERIAL_FILE_BYTES);
   const message = reloadFailed ? t("materials.reloadFailed") : invalid ? t(invalidFile ? "materials.fileLimit" : "materials.invalid") : error;
-  return <LibraryTaskDialog title={t(edit ? kind === "text" || kind === "link" ? "materials.edit" : "rename" : setlist ? "materials.add.setlist" : `materials.add.${kind}`)} busy={busy} onClose={onClose}>
+  return <LibraryTaskDialog preserveOnNavigate={dirty} title={t(edit ? kind === "text" || kind === "link" ? "materials.edit" : "rename" : setlist ? "materials.add.setlist" : `materials.add.${kind}`)} busy={busy} onClose={close}>
     <form className="material-form" onSubmit={event => void save(event)}>
       {kind === "file" && !edit ? <label>{t("materials.chooseFile")}<input type="file" required disabled={busy} onChange={event => {
         setFile(event.target.files?.[0]);
@@ -101,7 +109,7 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
           <Button type="button" className="text-button" onPress={() => void reconnect().catch(() => {})}>{t("retry")}</Button>}</p>
         : !message && <p role="alert">{t("apiCurrentlyThereNoOperation")}</p>)}
       <div className="material-actions">
-        <Button className="secondary-button" onPress={onClose} isDisabled={busy}>{t("cancel")}</Button>
+        <Button className="secondary-button" onPress={close} isDisabled={busy}>{t("cancel")}</Button>
         {onReload
           ? <Button className="primary-button" type="button" isDisabled={!writable || busy} onPress={() => void reload()}>
             {t(busy ? "materials.loading" : "materials.reloadLatest")}
@@ -111,6 +119,7 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
           </Button>}
       </div>
     </form>
+    {confirmation}
   </LibraryTaskDialog>;
 }
 

@@ -6,7 +6,7 @@ import { onNavigationSessionChange } from "./navigation-events";
 
 // A manual form never submits merely because navigation was requested.
 type UnsavedOptions = {
-  dirty: boolean; subject?: string; save(): Promise<boolean>; discard(): void;
+  dirty: boolean; subject?: string; save?(): Promise<boolean>; discard?(): void;
   saveState?: { blocked: boolean; pending?: boolean; message: string | null };
   stopWaiting?(): void;
 };
@@ -61,7 +61,7 @@ export function useUnsavedChangesGuard({ dirty, save, discard, saveState, subjec
   useEffect(() => onNavigationSessionChange(() => sessionChanged()), []);
   const saveAndLeave = async () => {
     const decision = resolve.current;
-    if (!decision || submission.current || waiting || saveState?.blocked) return;
+    if (!save || !decision || submission.current || waiting || saveState?.blocked) return;
     submission.current = decision;
     setSaving(true); setFailed(false);
     let saved = false;
@@ -82,12 +82,12 @@ export function useUnsavedChangesGuard({ dirty, save, discard, saveState, subjec
   const confirmation = <ModalOverlay className="modal-overlay" isOpen={open} isDismissable onOpenChange={value => { if (!value) stay(); }}>
     <Modal className="app-modal app-modal--compact"><Dialog className="app-dialog" aria-label={t("useUnsavedChangesHandlingUnsavedChanges")}>
       <Heading slot="title">{title}</Heading>
-      <p>{description}</p>
+      {(save || waiting || recovery) && <p>{description}</p>}
       {failed && <p role="alert">{saveState?.message ?? t("useUnsavedChangesSaveHasNotBeen")}</p>}
       <div className="unsaved-actions">
-        {!waiting && <Button className="primary-button" isDisabled={!dirty || saveState?.blocked} onPress={saveAndLeave}>{t("useUnsavedChangesSaveReturn")}</Button>}
+        {save && !waiting && <Button className="primary-button" isDisabled={!dirty || saveState?.blocked} onPress={saveAndLeave}>{t("useUnsavedChangesSaveReturn")}</Button>}
         <Button className="secondary-button" autoFocus onPress={stay}>{waiting ? t("stopWaiting") : t("useUnsavedChangesContinueEditing")}</Button>
-        {(!waiting || canLeavePending) && <Button className="unsaved-discard" onPress={() => { discard(); finish(true); }}>
+        {(!waiting || canLeavePending) && <Button className="unsaved-discard" onPress={() => { discard?.(); finish(true); }}>
           {canLeavePending || recovery ? t("leaveLocalDraft") : t("useUnsavedChangesAbandonModification")}
         </Button>}
       </div>

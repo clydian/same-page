@@ -63,3 +63,18 @@ it("keeps the opened version and draft until the user loads the latest material"
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   expect(JSON.parse(onSave.mock.calls[1][0].body)).toMatchObject({ text: "16 点", expectedUpdatedAt: 2 });
 });
+
+it("keeps unsaved material text until discard is confirmed, even offline", async () => {
+  const onClose = vi.fn(), onSave = vi.fn();
+  render(<MaterialEditor kind="text" busy={false} writable={false} error={null} onClose={onClose} onSave={onSave} />);
+  const body = screen.getByRole("textbox", { name: "正文" });
+  fireEvent.change(body, { target: { value: "改到二楼" } });
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  fireEvent.click(screen.getByRole("button", { name: "继续编辑" }));
+  expect(onClose).not.toHaveBeenCalled();
+  expect(body).toHaveValue("改到二楼");
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  fireEvent.click(screen.getByRole("button", { name: "放弃修改" }));
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(onSave).not.toHaveBeenCalled();
+});
