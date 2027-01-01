@@ -137,15 +137,20 @@ test(`chromium: public plans and purchase policies remain accessible without pay
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fdrives%3Fcreate%3D1$/);
 
     signedIn = true;
-    await english.route("**/api/pricing/market", route => route.fulfill({ json: { market: "international", catalog: {
+    let unavailable = true;
+    await english.route("**/api/pricing/market", route => route.fulfill(unavailable ? { status: 503 } : { json: { market: "international", catalog: {
       version: "test-prices-2",
       go: { base: { currency: "USD", amount: "1900" }, china: { country: "CN", currency: "CNY", amount: "9900" } },
       plus: { base: { currency: "USD", amount: "8900" }, china: { country: "CN", currency: "CNY", amount: "44900" } },
     } } }));
     await page.goto(`${server.origin}/pricing`);
-    await expect(page.getByText(/^USD\s*89$/)).toBeVisible();
-    await page.getByRole("combobox", { name: "Pricing region" }).selectOption("china");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    unavailable = false;
+    const region = page.getByRole("combobox", { name: "Pricing region" });
+    await region.selectOption("china");
     await expect(page.getByText(/^(?:CN)?[¥￥]\s*449$/)).toBeVisible();
+    await region.selectOption("auto");
+    await expect(page.getByText(/^USD\s*89$/)).toBeVisible();
     await expect(create).toHaveAttribute("href", "/app/drives?create=1");
     await create.click();
     const dialog = page.getByRole("dialog", { name: "Create a Drive" });
