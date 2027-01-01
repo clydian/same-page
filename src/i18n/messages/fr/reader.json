@@ -496,7 +496,7 @@
   "minimizeTool": "Réduire {tool}",
   "expandTool": "Agrandir {tool}",
   "expandToListen": "Agrandir pour commencer l’écoute",
-  "dockToolbar": "Ancrer la barre d’outils",
+  "dockToolbar": "Ancrer en bas",
   "floatToolbar": "Rendre la barre flottante",
   "dockLeft": "Ancrer à gauche",
   "dockRight": "Ancrer à droite",

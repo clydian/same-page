@@ -496,7 +496,7 @@
   "minimizeTool": "Minimize {tool}",
   "expandTool": "Expand {tool}",
   "expandToListen": "Expand to start listening",
-  "dockToolbar": "Dock toolbar",
+  "dockToolbar": "Dock at bottom",
   "floatToolbar": "Float toolbar",
   "dockLeft": "Dock on left",
   "dockRight": "Dock on right",

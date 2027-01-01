@@ -212,10 +212,14 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   const viewport = page.locator(".page-reader__viewport");
   const height = (await viewport.boundingBox()).height;
   await grip.tap();
-  await page.getByRole("menuitem", { name: "固定工具栏" }).tap();
+  const dockAt = name => page.getByRole("menuitemradio", { name, exact: true });
+  await dockAt("固定到底部").tap();
   await expect.poll(async () => (await viewport.boundingBox()).height).toBeLessThan(height);
-  await button("恢复浮动").tap();
-  await page.getByRole("menuitem", { name: "恢复浮动" }).tap();
+  await grip.tap();
+  await dockAt("固定到左侧").tap();
+  await grip.tap();
+  await expect(dockAt("固定到左侧")).toBeChecked();
+  await dockAt("恢复浮动").tap();
   await expect.poll(async () => (await viewport.boundingBox()).height).toBe(height);
   await button("返回笔记工具").click();
   await page.setViewportSize({ width: 390, height: 844 });

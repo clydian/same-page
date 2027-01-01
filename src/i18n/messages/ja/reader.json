@@ -496,7 +496,7 @@
   "minimizeTool": "{tool}を最小化",
   "expandTool": "{tool}を展開",
   "expandToListen": "展開して音の検出を開始",
-  "dockToolbar": "ツールバーを固定",
+  "dockToolbar": "下に固定",
   "floatToolbar": "フローティングに戻す",
   "dockLeft": "左に固定",
   "dockRight": "右に固定",

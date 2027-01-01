@@ -496,7 +496,7 @@
   "minimizeTool": "最小化{tool}",
   "expandTool": "展開{tool}",
   "expandToListen": "展開以開始監聽",
-  "dockToolbar": "固定工具列",
+  "dockToolbar": "固定到底部",
   "floatToolbar": "恢復浮動",
   "dockLeft": "固定到左側",
   "dockRight": "固定到右側",

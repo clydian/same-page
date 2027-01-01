@@ -1,5 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
-import { GripVertical, PanelBottom, PanelLeft, PanelRight, Move } from "lucide-react";
+import { Check, GripVertical, PanelBottom, PanelLeft, PanelRight, Move } from "lucide-react";
 import { Menu, MenuItem, Popover } from "react-aria-components";
 import { useMessages } from "../../i18n";
 import { useInputVisibility } from "../platform/use-input-visibility";
@@ -20,15 +20,14 @@ export function AnnotationDock({ placement, propertiesRef, children }: {
   const grab = useRef<{ start: Point; offset: Point } | null>(null);
   const moved = useRef(false);
   const position = drag ?? point;
-  const side = wide && position && (position.x <= .05 ? "left" : position.x >= .95 ? "right" : undefined);
   const style = !edge && position ? {
     left: `${position.x * 100}%`, top: `${position.y * 100}%`,
     transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`,
   } : undefined;
 
-  return <div ref={bounds} className="reader-tool-bounds annotation-dock-bounds" data-preview={drag && (side || (drag.y >= .95 ? "bottom" : undefined))}>
+  return <div ref={bounds} className="reader-tool-bounds annotation-dock-bounds">
     <div ref={dock} className="annotation-dock" data-no-native-selection data-positioned={!!edge || !!position || undefined} style={style}>
-      <button ref={grip} type="button" className="reader-tool-grip" aria-label={t(edge ? "floatToolbar" : "moveTool")}
+      <button ref={grip} type="button" className="reader-tool-grip" aria-label={t("moveTool")}
         aria-haspopup="menu" aria-expanded={open}
         onKeyDown={event => {
           if (edge) return;
@@ -68,15 +67,15 @@ export function AnnotationDock({ placement, propertiesRef, children }: {
         onLostPointerCapture={() => { grab.current = null; setDrag(undefined); }}>
         <GripVertical size={20} aria-hidden="true" />
       </button>
-      <Popover className="annotation-dock-menu" triggerRef={grip} isOpen={open} onOpenChange={setOpen} placement="top end" offset={6}>
-        <Menu aria-label={t("noteTools")} onAction={id => {
-          save({ point, edge: id === "left" || id === "right" ? id : edge ? undefined : "bottom" });
+      <Popover className="annotation-dock-menu" triggerRef={grip} isOpen={open} onOpenChange={setOpen} placement={edge === "left" ? "right" : edge === "right" ? "left" : "top end"} offset={6}>
+        <Menu aria-label={t("noteTools")} selectionMode="single" selectedKeys={edge ? [edge] : []} onAction={id => {
+          save({ point, edge: id === "left" || id === "right" || id === "bottom" ? id : undefined });
           setOpen(false);
         }}>
-          {edge ? <MenuItem id="toggle"><Move size={18} />{t("floatToolbar")}</MenuItem>
-            : <MenuItem id="toggle"><PanelBottom size={18} />{t("dockToolbar")}</MenuItem>}
-          {!edge && side === "left" && <MenuItem id="left"><PanelLeft size={18} />{t("dockLeft")}</MenuItem>}
-          {!edge && side === "right" && <MenuItem id="right"><PanelRight size={18} />{t("dockRight")}</MenuItem>}
+          <MenuItem id="bottom">{edge === "bottom" ? <Check size={18} /> : <PanelBottom size={18} />}{t("dockToolbar")}</MenuItem>
+          {wide && <MenuItem id="left">{edge === "left" ? <Check size={18} /> : <PanelLeft size={18} />}{t("dockLeft")}</MenuItem>}
+          {wide && <MenuItem id="right">{edge === "right" ? <Check size={18} /> : <PanelRight size={18} />}{t("dockRight")}</MenuItem>}
+          {edge && <MenuItem id="float"><Move size={18} />{t("floatToolbar")}</MenuItem>}
         </Menu>
       </Popover>
       <div className="annotation-dock-tools" ref={propertiesRef}>{children}</div>
