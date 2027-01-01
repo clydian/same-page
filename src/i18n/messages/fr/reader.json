@@ -259,6 +259,8 @@
   "namedToolSettings": "Paramètres {tool}",
   "newNoteStyles": "pour les nouvelles notes",
   "newPersonalLayerName": "Nouveau nom de calque personnel",
+  "readingSavedVersion": "Vous lisez l’ancienne version enregistrée.",
+  "reopenUpdatedScore": "Nouvelle version enregistrée. Rouvrez la partition pour la voir.",
   "newerOfflineVersionAvailable": "Une nouvelle version est disponible dans le cloud ; la copie hors ligne originale restera jusqu'à ce qu'elle soit entièrement téléchargée et vérifiée.",
   "nextConflict": "Prochain conflit",
   "nextInFullPage": "Pleine page, page suivante",

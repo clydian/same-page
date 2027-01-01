@@ -259,6 +259,8 @@
   "namedToolSettings": "{tool} settings",
   "newNoteStyles": "For new notes",
   "newPersonalLayerName": "New personal layer name",
+  "readingSavedVersion": "Reading the older saved copy.",
+  "reopenUpdatedScore": "New version saved. Reopen to view it.",
   "newerOfflineVersionAvailable": "A newer version is available. Your existing copy stays available until the new download is verified.",
   "nextConflict": "Next conflict",
   "nextInFullPage": "Next page in full-page view",

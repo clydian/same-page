@@ -259,6 +259,8 @@
   "namedToolSettings": "{tool}设置",
   "newNoteStyles": "用于新笔记",
   "newPersonalLayerName": "新个人层名称",
+  "readingSavedVersion": "正在阅读已保存的旧版。",
+  "reopenUpdatedScore": "新版已保存，重新打开即可查看。",
   "newerOfflineVersionAvailable": "云端已有新版本；完整下载并校验前，原离线副本会继续保留。",
   "nextConflict": "下一条冲突",
   "nextInFullPage": "整页时，下一页",

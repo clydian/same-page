@@ -259,6 +259,8 @@
   "namedToolSettings": "{tool}の設定",
   "newNoteStyles": "新規の書き込みに適用",
   "newPersonalLayerName": "新しい個人レイヤー名",
+  "readingSavedVersion": "保存済みの旧版を表示しています。",
+  "reopenUpdatedScore": "新版を保存しました。開き直すと表示されます。",
   "newerOfflineVersionAvailable": "クラウドに新しい版があります。ダウンロードと確認が完了するまでは、現在のオフラインコピーが残ります。",
   "nextConflict": "次の競合",
   "nextInFullPage": "全体表示で次のページへ",

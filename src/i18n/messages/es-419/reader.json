@@ -259,6 +259,8 @@
   "namedToolSettings": "Configuración de {tool}",
   "newNoteStyles": "para nuevas notas",
   "newPersonalLayerName": "Nuevo nombre de capa personal",
+  "readingSavedVersion": "Estás leyendo la versión anterior guardada.",
+  "reopenUpdatedScore": "Nueva versión guardada. Vuelve a abrir la partitura para verla.",
   "newerOfflineVersionAvailable": "Hay una nueva versión disponible en la nube; la copia original sin conexión permanecerá hasta que se descargue y verifique por completo.",
   "nextConflict": "Próximo conflicto",
   "nextInFullPage": "Página completa, página siguiente",
