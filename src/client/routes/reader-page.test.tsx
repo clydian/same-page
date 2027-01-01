@@ -1766,7 +1766,10 @@ it("keeps a single exit while the PDF never settles", async () => {
       },
     };
     await localDatabase.offlineSnapshots.put({ ...localWorkspace, key: saved.key, annotationSnapshot: saved.annotationSnapshot });
-    vi.mocked(findVerifiedOfflineScore).mockResolvedValueOnce(saved);
+    let releaseLocal!: () => void;
+    vi.mocked(findVerifiedOfflineScore).mockReturnValueOnce(new Promise(resolve => {
+      releaseLocal = () => resolve(saved);
+    }));
     if (state === "hanging-cloud") vi.mocked(fetch).mockReturnValue(new Promise<Response>(() => {}));
     else vi.mocked(fetch).mockRejectedValue(new Error("offline"));
     const view = render(
@@ -1777,6 +1780,9 @@ it("keeps a single exit while the PDF never settles", async () => {
       </MemoryRouter>,
     );
 
+    // The decoder may finish before either the verified copy or cloud metadata.
+    if (state === "hanging-cloud") await screen.findByText(/正在确认乐谱信息/);
+    await act(async () => releaseLocal());
     await screen.findByLabelText("翻页阅读");
     expect(screen.getByText("离线练声曲")).toBeInTheDocument();
     await toggleChrome();

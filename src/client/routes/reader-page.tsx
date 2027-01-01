@@ -281,15 +281,6 @@ function ReaderPageContent() {
   const [inspectionAttempt, setInspectionAttempt] = useState(0);
   const offlineStatus = useOfflineScore(workspace, inspectionAttempt);
   const offline = offlineStatus?.scopeKey === workspace?.scopeKey ? offlineStatus?.record ?? null : loadedOffline;
-  const savedChanged = !!displayedOfflineScore && !!offline && offline.versionId !== displayedOfflineScore.currentVersion.id;
-  const readingOlder = !!displayedOfflineScore && (score !== latest || savedChanged || !!(offline?.annotationSnapshot ?? displayedSnapshot)?.superseded);
-  const updated = savedChanged && offline.versionId === latest?.currentVersion.id && !offline.annotationSnapshot.superseded;
-  const versionMessage = readingOlder ? t(updated ? "reopenUpdatedScore" : "readingSavedVersion") : null;
-  const versionFeedback = useFeedbackMessage();
-  const { setMessage: showVersion } = versionFeedback;
-  useEffect(() => {
-    showVersion(document ? versionMessage : null, { duration: 5000 });
-  }, [document, versionMessage, showVersion]);
   const downloadOffline = reader.download;
   useEffect(() => {
     if (document && workspace && documentScopeKey === workspace.scopeKey) {
@@ -305,12 +296,21 @@ function ReaderPageContent() {
   const { annotationState: activeAnnotations, online, localOnly: guestExperience,
     status: syncStatus, syncing, reportOutcome,
     retry: manualSync, refreshConflicts, resolveConflict, lastCheckedAt } = sync;
+  const savedChanged = !!displayedOfflineScore && !!offline && offline.versionId !== displayedOfflineScore.currentVersion.id;
+  const readingOlder = !!displayedOfflineScore && (score !== latest || savedChanged || (!!displayedSnapshot && activeAnnotations?.supersededCopy === displayedSnapshot.key));
+  const updated = savedChanged && offline.versionId === latest?.currentVersion.id && activeAnnotations?.supersededCopy !== offline.key;
+  const versionMessage = readingOlder ? t(updated ? "reopenUpdatedScore" : "readingSavedVersion") : null;
+  const versionFeedback = useFeedbackMessage();
+  const { setMessage: showVersion } = versionFeedback;
+  useEffect(() => {
+    showVersion(document ? versionMessage : null, { duration: 5000 });
+  }, [document, versionMessage, showVersion]);
   const layers = useReadingPreferenceProjection(workspace, [...activeAnnotations?.layers ?? []])
     .map(layer => layer.id === GUEST_NOTE_LAYER_ID ? { ...layer, name: t("previewNotes") } : layer).sort(compareLayers);
   // Only the saved objects belong to this copy. Live layers still govern visibility and revocation.
-  const annotations = readingOlder ? displayedSnapshot?.annotations ?? [] : activeAnnotations?.annotations ?? [];
+  const annotations = readingOlder ? displayedSnapshot?.annotationSnapshot.annotations ?? [] : activeAnnotations?.annotations ?? [];
   useLayoutEffect(() => {
-    editor?.setWritableLayers(readingOlder ? [] : layers.filter(layer => layer.canEdit).map(layer => layer.id));
+    editor?.setReadOnlyLayers(readingOlder ? "all" : layers.filter(layer => !layer.canEdit).map(layer => layer.id));
   }, [editor, layers, readingOlder]);
   const pausedKey = syncStatus.kind === "paused" && workspace
     ? JSON.stringify([workspace.scopeKey, workspace.sessionEpoch, sync.paused.map(note => [note.id, note.updatedAt])])

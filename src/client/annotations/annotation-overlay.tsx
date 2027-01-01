@@ -172,7 +172,9 @@ export function AnnotationOverlay({
   };
 
   const text = useTextComposition({
-    editor, pageNumber, activeLayerId, editing, canEditLayer, toolStyle, toolColor,
+    editor, pageNumber, activeLayerId, editing, toolStyle, toolColor,
+    // A draft already open on a deleted layer can still be saved locally.
+    canEditLayer: layers.find(layer => layer.id === activeLayerId)?.canEdit !== false,
     displayColor: layerColors.get(activeLayerId ?? ""),
     pageRef: overlayRef, layerName: layers.find(layer => layer.id === activeLayerId)?.name,
     onComposingChange: composing => updateInteraction(composing ? "composing-text" : "idle"),

@@ -33,7 +33,7 @@ async function savedText() {
 
 it("keeps the draft but refuses late input and undo after the open page becomes read-only", async () => {
   await editor.persist(text("draft"));
-  editor.setWritableLayers([]);
+  editor.setReadOnlyLayers("all");
   expect(await editor.persist(text("late"))).toBe(false);
   expect(await editor.undo("personal")).toBe(false);
   expect(await savedText()).toMatchObject({ text: "draft" });

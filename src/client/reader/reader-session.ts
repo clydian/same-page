@@ -31,7 +31,7 @@ export interface ReaderSessionSnapshot {
   score: ScoreSummary | null;
   // The active saved file may advance while this document is in use.
   displayedOfflineScore?: ScoreSummary;
-  displayedSnapshot?: OfflineScoreRecord["annotationSnapshot"];
+  displayedSnapshot?: Pick<OfflineScoreRecord, "key" | "annotationSnapshot">;
   document: PDFDocumentProxy | null;
   displayMessage: string | null;
   offline: OfflineScoreRecord | null;
@@ -180,6 +180,7 @@ export class ReaderSession {
       this.publish({ offline });
       this.localSettled = true;
       if (offline) {
+        if (this.localPriorityTimer) clearTimeout(this.localPriorityTimer);
         await this.openOffline(offline, verifiedBytes);
         verifiedBytes = undefined;
         await restoreOfflineAnnotationSnapshot(this.workspace, offline).catch(() => undefined);
@@ -323,7 +324,7 @@ export class ReaderSession {
     this.prepareAutomaticOfflineCopy();
   }
   private canOpenOffline(offline: OfflineScoreRecord) {
-    return this.state.offline === offline && this.source?.kind !== "offline" && (!this.state.document || this.cloudInvalidated);
+    return this.state.offline === offline && this.source?.kind !== "offline" && (!this.state.document || !this.state.score || this.cloudInvalidated);
   }
   private async openOffline(offline: OfflineScoreRecord, verifiedBytes?: ArrayBuffer) {
     const t = getMessages(getCurrentLocale(), "reader");
@@ -340,8 +341,11 @@ export class ReaderSession {
       return;
     }
     if (!await this.current() || generation !== this.generation || !this.canOpenOffline(offline)) return;
+    // A decoded cloud PDF awaiting metadata has never been readable. Never
+    // pair those bytes with the verified copy's score, even for one render.
+    if (!this.state.score && this.state.document) this.discardCloudDisplay();
     const displayedOfflineScore = scoreFromOffline(offline);
-    this.publish({ displayedOfflineScore, displayedSnapshot: offline.annotationSnapshot, score: this.cloudInvalidated ? displayedOfflineScore : this.state.score ?? displayedOfflineScore });
+    this.publish({ displayedOfflineScore, displayedSnapshot: { key: offline.key, annotationSnapshot: offline.annotationSnapshot }, score: this.cloudInvalidated ? displayedOfflineScore : this.state.score ?? displayedOfflineScore });
     this.openSource({ kind: "offline", versionId: offline.versionId }, data);
   }
   private openSource(source: Source, data?: ArrayBuffer) {
