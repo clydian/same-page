@@ -1,4 +1,5 @@
 import { type ReactNode, useRef, useState } from "react";
+import { GripVertical } from "lucide-react";
 import { useMessages } from "../../i18n";
 import { useInputVisibility } from "../platform/use-input-visibility";
 
@@ -65,7 +66,7 @@ export function AnnotationDock({ owner, propertiesRef, children }: {
         onLostPointerCapture={() => {
           if (grab.current) setPosition(grab.current.previous);
           grab.current = null;
-        }} />
+        }}><GripVertical size={20} aria-hidden="true" /></button>
       <div className="annotation-dock-tools" ref={propertiesRef}>{children}</div>
     </div>
   </div>;

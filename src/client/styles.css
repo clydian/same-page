@@ -1815,15 +1815,14 @@ h1 {
 }
 
 .annotation-controls {
-  --toolbar-gutter: 0.75rem;
   pointer-events: auto;
   margin-inline: auto;
   width: max-content;
-  max-width: calc(100% - 2 * (var(--toolbar-gutter) - 4px));
+  max-width: 100%;
   display: grid;
   grid-template-columns: minmax(0, auto) auto auto;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   font-size: 0.86rem;
 }
 

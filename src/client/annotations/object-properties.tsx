@@ -141,16 +141,11 @@ function usePropertyBar(pageRef: RefObject<HTMLDivElement | null>, selection: An
         : "[data-ink-selection], [data-annotation-id][data-selected]")?.getBoundingClientRect();
       if (!target || dock.hasAttribute("data-positioned")) return;
       const area = bounds.getBoundingClientRect();
-      // The dock spans the viewport. Project only its visible controls to each edge.
-      const current = dock.getBoundingClientRect();
-      const tools = Array.from(dock.querySelectorAll(".reader-tool-grip, .annotation-object-properties, .annotation-controls"),
-        tool => tool.getBoundingClientRect());
-      const overlap = (dy: number) => tools.reduce((sum, rect) => {
-        const width = Math.min(rect.right, target.right) - Math.max(rect.left, target.left);
-        const height = Math.min(rect.bottom + dy, target.bottom + 8) - Math.max(rect.top + dy, target.top - 8);
-        return sum + Math.max(0, width) * Math.max(0, height);
-      }, 0);
-      dock.toggleAttribute("data-above", overlap(area.top - current.top) < overlap(area.bottom - current.bottom));
+      // The dock now fits the single visible toolbar surface, including its grip.
+      const rect = dock.getBoundingClientRect();
+      const overlap = (top: number) => Math.max(0, Math.min(top + rect.height, target.bottom + 8) - Math.max(top, target.top - 8));
+      dock.toggleAttribute("data-above", target.right > rect.left && target.left < rect.right
+        && overlap(area.top) < overlap(area.bottom - rect.height));
     };
     const observer = new ResizeObserver(place);
     observer.observe(bounds);
