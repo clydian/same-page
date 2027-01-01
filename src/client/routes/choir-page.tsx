@@ -51,7 +51,7 @@ import {
   isLoadingJourneyActive,
   startLoadingJourney,
 } from "../performance/loading-performance";
-import { rememberReaderScore } from "../reader/reader-score-cache";
+import { forgetReaderScore, rememberReaderScore } from "../reader/reader-score-cache";
 import { classifyReaderOpen } from "../reader/reader-reopen-tracker";
 import { scheduleReaderRuntimePreload } from "../reader/reader-runtime";
 import { driveCacheOwnerKey, type DriveCacheOwnerKey } from "../score-library/drive-library-cache";
@@ -149,12 +149,15 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const inSetlist = materialDirectory?.ancestors.at(-1)?.isSetlist;
   const { search: materialSearch, setSearch: setMaterialSearch, remember: rememberMaterials } =
     useMaterialsView(cacheOwner, choirId, folderId, !!materials && !!materialDirectory && materialDirectory.ancestors.at(-1)?.id === folderId);
-  const beforeScoreOpen = (score: ScoreSummary, scrollY = window.scrollY) => {
+  const beforeScoreOpen = (score: ScoreSummary, scrollY = window.scrollY, local = false) => {
     setOpenedScoreId(score.id);
     startLoadingJourney("open-score", classifyReaderOpen(userId ?? "guest", choirId, score.id));
     if (materials) rememberMaterials(scrollY);
     else library.prepareScoreOpen(scrollY);
-    rememberReaderScore(userId ?? "guest", score);
+    // The directory may already list a replacement whose download failed.
+    // A local open must let the reader verify the active copy without pinning that newer PDF.
+    if (local) forgetReaderScore(userId ?? "guest", choirId, score.id);
+    else rememberReaderScore(userId ?? "guest", score);
   };
   const playFromLibrary = (source: PlaybackSource) => {
     if (source.attachment.kind === "musicxml") {
@@ -411,7 +414,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     const openProps = {
       score, sessionId: identity.authenticatedSessionId, onUnavailable: explainDownload,
       experience: choir.isPreviewEntry === true, label: name, userId, choirId, scoreId: score.id, local: localFilesOnly,
-      onOpen: (scrollY?: number) => beforeScoreOpen(score, scrollY),
+      onOpen: (scrollY?: number, local?: boolean) => beforeScoreOpen(score, scrollY, local),
     };
     const link = content && <PreparedScoreLink {...openProps} description={t("materials.kind.score")}>{content}</PreparedScoreLink>;
     const controls = <>
