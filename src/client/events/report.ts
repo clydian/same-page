@@ -8,6 +8,9 @@ export function day(time: number, zone: string) {
 export function categoryKey(event: DriveEvent) {
   return event.preset ?? "custom:" + event.category;
 }
+export function attended(mark: Mark) {
+  return mark === "present" || mark === "late";
+}
 export function report(events: DriveEvent[], from: string, to: string, now: number) {
   const held = events.filter(
     (e) => !e.cancelled && e.ends <= now && day(e.starts, e.zone) >= from && day(e.starts, e.zone) <= to,
@@ -26,7 +29,7 @@ export function report(events: DriveEvent[], from: string, to: string, now: numb
       const row = people.get(p.member)!;
       row.name = p.name;
       row.records.push({ event, mark: p.mark });
-      if (event.completed && (p.mark === "present" || p.mark === "late"))
+      if (event.completed && attended(p.mark))
         row.counts.set(key, (row.counts.get(key) ?? 0) + 1);
     }
   }

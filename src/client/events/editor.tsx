@@ -28,6 +28,7 @@ export function Editor({
   initialDate,
   data,
   disabled,
+  saving,
   save,
   close,
 }: {
@@ -35,6 +36,7 @@ export function Editor({
   initialDate?: string;
   data: Schedule;
   disabled: boolean;
+  saving?: boolean;
   save: (body: { action: string; [key: string]: unknown }) => Promise<boolean>;
   close: (id?: string) => void;
 }) {
@@ -158,7 +160,7 @@ export function Editor({
       ) : (
         error && <p role="alert">{t.invalid}</p>
       )}
-      <div className="ev-group">
+      <fieldset className="ev-group" disabled={saving}>
         <input
           className="ev-name"
           name="title"
@@ -222,8 +224,8 @@ export function Editor({
             )}
           </>
         )}
-      </div>
-      <div className="ev-group">
+      </fieldset>
+      <fieldset className="ev-group" disabled={saving}>
         <label className="ev-field">
           <MapPin aria-hidden="true" />
           <span>{t.place}</span>
@@ -260,8 +262,8 @@ export function Editor({
             </div>
           </details>
         )}
-      </div>
-      <div className="ev-group">
+      </fieldset>
+      <fieldset className="ev-group" disabled={saving}>
         <label className="ev-field">
           <Users aria-hidden="true" />
           <span>{t.audience}</span>
@@ -295,12 +297,12 @@ export function Editor({
             {t.take}
           </label>
         </div>
-      </div>
+      </fieldset>
       {following.length > 0 && (
         <label className="ev-group ev-field">
           <Repeat2 aria-hidden="true" />
           <span>{t.later}</span>
-          <input type="checkbox" name="future" checked={future} onChange={(e) => setFuture(e.target.checked)} />
+          <input type="checkbox" name="future" disabled={saving} checked={future} onChange={(e) => setFuture(e.target.checked)} />
         </label>
       )}
     </form>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DriveEvent, Mark, MarkChange, Participant, RecentSchedule, Schedule } from "../../shared/events";
+import { displaySchedule } from "./agenda";
 import { eventCacheKeys } from "./cache-keys";
 import { localDatabase } from "../platform/local-database";
 import {
@@ -23,16 +24,17 @@ function storage(user: string, drive: string) {
   const prefix = JSON.stringify(["event-mark", owner, drive]).slice(0, -1) + ",";
   const db = localDatabase.system;
   const full = async () => JSON.parse((await db.get(key))?.value ?? "null") as Schedule | null;
-  const pending = () => db.where("key").startsWith(prefix);
+  const card = async () => JSON.parse((await db.get(recentKey))?.value ?? "null") as RecentSchedule | null;
+  const pending = async () => (await db.where("key").startsWith(prefix).toArray()).map((r) => JSON.parse(r.value) as Pending);
   return {
     readFull: () => run(full),
     read: (home: boolean) =>
       run(async () => {
-        const recent = home ? JSON.parse((await db.get(recentKey))?.value ?? "null") as RecentSchedule | null : null;
+        const recent = await card();
         const expired = recent?.refreshAt != null && recent.refreshAt <= Date.now();
-        const data = !recent || expired ? await full() : null;
-        const queue = (await pending().toArray()).map((r) => JSON.parse(r.value) as Pending);
-        return { data, recent: data ? null : recent, queue };
+        const data = !home || !recent || expired ? await full() : null;
+        const queue = await pending();
+        return { data, recent, queue };
       }),
     cache: async (data: Schedule | RecentSchedule | null, signal: AbortSignal) =>
       withLocalWorkspaceTransaction(await scope(), "rw", [localDatabase.driveDirectories], async () => {
@@ -42,12 +44,30 @@ function storage(user: string, drive: string) {
           await db.bulkDelete([key, recentKey]);
         } else if ("events" in data) {
           await db.put({ key, value: JSON.stringify(data) });
+          // A slower full read in another tab may predate the Home card.
+          const recent = await card();
+          const event = recent?.event;
+          const match = event && data.events.find((e) => e.id === event.id);
+          if (match && !match.cancelled && event?.actor === data.actor &&
+              event.revision != null && match.revision < event.revision) return recent;
           await db.delete(recentKey);
         } else {
           await db.put({ key: recentKey, value: JSON.stringify(data) });
         }
       }),
-    add: (change: Pending) => run(() => db.put({ key: prefix + change.op, value: JSON.stringify(change) })),
+    add: (change: Pending) => run(async () => {
+      // A correction gets its own receipt but must keep the original optimistic
+      // locks. Replace the old operation atomically, even across rapid taps.
+      const previous = (await pending())
+        .find((p) => p.actor === change.actor && p.id === change.id && p.member === change.member);
+      if (previous) {
+        change.revision = previous.revision;
+        change.version = previous.version;
+        await db.delete(prefix + previous.op);
+      }
+      await db.put({ key: prefix + change.op, value: JSON.stringify(change) });
+      return previous?.op;
+    }),
     remove: (change: Pending) => run(() => db.delete(prefix + change.op)),
   };
 }
@@ -124,7 +144,7 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
       window.removeEventListener("focus", wake);
     };
   }, [refresh, home]);
-  const expired = homeNow !== undefined && recent?.refreshAt != null && homeNow >= recent.refreshAt;
+  const expired = homeNow !== undefined && !data && recent?.refreshAt != null && homeNow >= recent.refreshAt;
   useEffect(() => {
     if (expired) refresh();
   }, [expired, refresh]);
@@ -136,7 +156,6 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
     void store.readFull().then((snapshot) => {
       if (alive && snapshot) {
         setData(snapshot);
-        setRecent(null);
       }
     }).catch(() => {
       if (alive) setIssue("storage");
@@ -170,19 +189,23 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
       signal.throwIfAborted();
       if (!("events" in result)) {
         if (!summary || !("event" in result)) throw new Error("failed");
+        // Commit the small card before exposing its link. Navigating to the
+        // detail unmounts Home and aborts outstanding cache transactions.
+        await cache(result);
+        signal.throwIfAborted();
         loaded.current = true;
         verified.current = null;
         setRecent(result);
         setData(null);
-        await cache(result);
         return null;
       }
-      setRecent(null);
+      const newer = await cache(result);
+      signal.throwIfAborted();
+      setRecent(newer ?? null);
       loaded.current = true;
       verified.current = { tick, data: result };
       setData(result);
       setCreated(undefined);
-      await cache(result);
       return result;
     };
     let timer: number | undefined;
@@ -269,8 +292,8 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
       mark,
     };
     try {
-      await store.add(change);
-      setQueue((q) => [...q, change]);
+      const previous = await store.add(change);
+      setQueue((q) => [...q.filter((item) => item.op !== previous), change]);
     } catch {
       if (!writable || !(await save(change))) setIssue("storage");
     }
@@ -301,9 +324,15 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
       setBusy(false);
     }
   }
+  const display = useMemo(() => {
+    // A rejoined member can have a different roster and rights on the same account.
+    if (recent?.event?.actor && recent.event.actor !== data?.actor) return null;
+    return data && displaySchedule(data, recent?.event);
+  }, [data, recent]);
   return {
-    data,
-    recent,
+    data: display,
+    snapshot: data,
+    recent: display ? null : recent,
     queue,
     issue,
     unconfirmed,

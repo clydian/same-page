@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { DriveEvent } from "../../shared/events";
-import { nearest } from "./agenda";
+import { displaySchedule, nearest } from "./agenda";
 import { report } from "./report";
 
 const rehearsal: DriveEvent = {
@@ -57,4 +57,20 @@ it("counts ended events independently from confirmed participation and withholds
   ]);
   expect(result.rows[0]).toMatchObject({ attended: 1, late: 1, absent: 0, pending: 1, unknown: 0, rate: null });
   expect([...result.rows[0].counts]).toEqual([["rehearsal", 1]]);
+});
+
+it("projects a newer Home card without granting a newer write revision or restoring cancelled events", () => {
+  const data = { actor: "1", events: [rehearsal], members: [], resources: [], edit: false, take: false };
+  const card = { actor: "1", id: "a", revision: 1, title: "B", starts: 100, ends: 200, place: "Hall", reply: "no" } as const;
+  const display = displaySchedule(data, card);
+  expect(display.events[0]).toMatchObject({
+    title: "B", starts: 100, ends: 200, place: "Hall", revision: 0, people: [{ reply: "no", mark: "late", version: 1 }],
+  });
+  expect(data.events[0]).toMatchObject({ title: "A", place: "", people: [{ reply: "yes" }] });
+  expect(displaySchedule(data, { ...card, actor: "other" })).toBe(data);
+  expect(displaySchedule(data, { ...card, id: "missing" })).toBe(data);
+  expect(displaySchedule(data, { ...card, revision: undefined })).toBe(data);
+  for (const event of [{ ...rehearsal, revision: 2 }, { ...rehearsal, cancelled: 1 }]) {
+    expect(displaySchedule({ ...data, events: [event] }, card).events[0]).toBe(event);
+  }
 });

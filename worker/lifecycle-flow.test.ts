@@ -584,7 +584,7 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  expect((await send(member,{...event,action:"reply",reply:"yes"})).status).toBe(204);
  expect((await read()).events[0].people.find(p=>p.member===target)).toMatchObject({reply:"yes",mark:null});
  expect(await (await recent(member)).json()).toEqual({
-   event:{id:event.id,...create.slots[0],title:"Renamed",place:"",reply:"yes"},refreshAt:starts,
+   event:{id:event.id,actor:target,revision:1,...create.slots[0],title:"Renamed",place:"",reply:"yes"},refreshAt:starts,
  });
  expect(await (await recent(owner)).json()).toMatchObject({event:{id:event.id,reply:"waiting"}});
  await env.DB.prepare("UPDATE drive_events SET starts=? WHERE id=?").bind(Date.now(),event.id).run();
