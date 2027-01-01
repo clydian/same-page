@@ -39,11 +39,21 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   const svg = paper().locator(".annotation-overlay > svg");
   const handle = button("移动标注", paper());
   const shapes = button("形状与音乐记号");
+  const pen = button("画笔");
   await shapes.press("Enter");
+  await expect(shapes).toHaveAttribute("aria-pressed", "true");
+  await expect(pen).toHaveAttribute("aria-pressed", "false");
+  await expect(paper().locator(".annotation-overlay")).toHaveAttribute("data-tool", "ink");
+  await expect(page.getByLabel("工具颜色")).toBeDisabled();
   await expect(menu.getByRole("menuitemradio")).toHaveCount(8);
   await expect(menu.getByRole("menuitemradio", { name: "矩形" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(shapes).toBeFocused();
+  await expect(pen).toHaveAttribute("aria-pressed", "true");
+  await shapes.click();
+  await button("荧光笔").click();
+  await expect(menu).toBeHidden();
+  await expect(button("荧光笔")).toHaveAttribute("aria-pressed", "true");
   const choose = async name => {
     await shapes.click();
     await menu.getByRole("menuitemradio", { name, exact: true }).click();
@@ -56,6 +66,11 @@ test("reader shapes are single movable notes that survive offline editing, sync 
     if (x !== toX || y !== toY) await page.mouse.move(bounds.x + toX * bounds.width, bounds.y + toY * bounds.height, { steps: 8 });
     await page.mouse.up();
   };
+  await shapes.click();
+  await draw(.2, .25, .4, .25);
+  await expect(menu).toBeHidden();
+  await expect(button("撤销")).toBeDisabled();
+  await expect(button("荧光笔")).toHaveAttribute("aria-pressed", "true");
   await choose("矩形");
   await page.getByLabel("工具颜色").fill("#175f78");
   for (const [name, ...positions] of [
