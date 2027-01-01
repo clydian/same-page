@@ -1,3 +1,4 @@
+import { CalendarDays, ChevronDown, Download } from "lucide-react";
 import { Fragment, useState } from "react";
 import { Link } from "react-router-dom";
 import type { DriveEvent } from "../../shared/events";
@@ -69,6 +70,7 @@ export function Statistics({
     <>
       <div className="ev-bar">
         <label className="ev-year">
+          <CalendarDays size={18} aria-hidden="true" />
           {t.year}
           <select
             value={period}
@@ -88,6 +90,7 @@ export function Statistics({
         </label>
         {exportable && (
           <button
+            className="text-button"
             onClick={() =>
               download([
                 [t.from, from, t.to, to],
@@ -111,6 +114,7 @@ export function Statistics({
               ])
             }
           >
+            <Download size={17} aria-hidden="true" />
             {t.csv}
           </button>
         )}
@@ -131,7 +135,8 @@ export function Statistics({
       <details className="ev-totals">
         <summary>
           <strong>
-            {t.total} · {held.length}
+            {t.total} <b>{held.length}</b>
+            <ChevronDown size={16} aria-hidden="true" />
           </strong>
           {Array.from(categories, ([name, n]) => (
             <span key={name}>
@@ -148,7 +153,6 @@ export function Statistics({
       </details>
       {rows.length > 0 && (
         <>
-          <p className="ev-note">{t.rule}</p>
           {compact ? (
             rows.map((row, i) => (
               <section key={row.id} className="ev-stat-member">
@@ -211,6 +215,7 @@ export function Statistics({
               </table>
             </div>
           )}
+          <p className="ev-note">{t.rule}</p>
         </>
       )}
     </>

@@ -1,4 +1,10 @@
 {
+  "recent": "Aktueller Termin",
+  "full": "Alle Termine",
+  "ongoing": "Läuft",
+  "ended": "Beendet",
+  "today": "Heute",
+  "detail": "Termindetails",
   "title": "Termine",
   "manage": "Termine verwalten",
   "attendance": "Anwesenheit verwalten",

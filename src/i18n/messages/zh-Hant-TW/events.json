@@ -1,4 +1,10 @@
 {
+  "recent": "最近行程",
+  "full": "全部行程",
+  "ongoing": "進行中",
+  "ended": "已結束",
+  "today": "今天",
+  "detail": "活動詳情",
   "title": "行程",
   "manage": "管理活動",
   "attendance": "管理出席",

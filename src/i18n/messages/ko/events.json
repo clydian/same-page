@@ -1,4 +1,10 @@
 {
+  "recent": "최근 일정",
+  "full": "전체 일정",
+  "ongoing": "진행 중",
+  "ended": "종료",
+  "today": "오늘",
+  "detail": "일정 상세",
   "title": "일정",
   "manage": "행사 관리",
   "attendance": "출석 관리",

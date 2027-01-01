@@ -1,4 +1,10 @@
 {
+  "recent": "直近の予定",
+  "full": "すべての予定",
+  "ongoing": "進行中",
+  "ended": "終了",
+  "today": "今日",
+  "detail": "予定の詳細",
   "title": "予定",
   "manage": "イベント管理",
   "attendance": "出席管理",

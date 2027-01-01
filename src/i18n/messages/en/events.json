@@ -1,4 +1,10 @@
 {
+  "recent": "Recent schedule",
+  "full": "Full schedule",
+  "ongoing": "In progress",
+  "ended": "Ended",
+  "today": "Today",
+  "detail": "Event details",
   "title": "Schedule",
   "manage": "Manage events",
   "attendance": "Manage attendance",

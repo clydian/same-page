@@ -77,7 +77,6 @@ import type { MaterialDirectory } from "../../shared/drive-materials";
 import { LoadingStatus } from "../components/loading-status";
 
 
-const Events = lazy(() => import("../events/events-page"));
 const LibraryExportDialog = lazy(() => import("../score-library/library-export-dialog").then(module => ({ default: module.LibraryExportDialog })));
 
 const JoinDriveDialog = lazy(() => import("../drives/join-drive-dialog").then(module => ({ default: module.JoinDriveDialog })));
@@ -98,7 +97,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const common = useMessages("common");
   const system = useMessages("system");
   const navigate = useNavigate(), location = useLocation();
-  const events = useMatch("/choirs/:choirId/events/:eventId?");
   const materials = useMatch("/choirs/:choirId/materials/:folderId?");
   const folderId = materials?.params.folderId;
   const { session } = identity;
@@ -336,7 +334,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
 
   const header = <DriveHeader choirId={choirId} choirName={("choir" in access ? access.choir?.name : undefined) ?? t("drive")}
     showMaterials={Boolean(materials || opened?.isMember || opened?.rememberedMembership)} loading={loading || Boolean(materials && !member)}
-    section={events ? "events" : materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? fromTop<string>(setMaterialSearch) : updateSearch}
+    section={materials ? "materials" : "scores"} search={materials ? materialSearch : search} onSearch={materials ? fromTop<string>(setMaterialSearch) : updateSearch}
     actions={materials && !folderId && <span className="material-root-actions" ref={setMaterialActions} />}
     sortControl={materials
       ? !inSetlist && <MaterialsSortControl view={materialSort} disabled={loading || !member || editingMaterialOrder}
@@ -443,13 +441,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     return { openProps, link, openPlayback, controls, rows };
   };
 
-  if (events) {
-    return <DrivePage choirId={choirId} insideFiles connectionHelp={connectionHelp} header={header}>
-      {member && userId ? <Suspense fallback={<LoadingStatus page>{t("events.title")}</LoadingStatus>}>
-        <Events key={revealScope} userId={userId} choirId={choirId} eventId={events.params.eventId} writable={writable} />
-      </Suspense> : <main className="page-shell">{t("materials.membersOnly")}</main>}
-    </DrivePage>;
-  }
   if (materials && userId) {
     return <><DrivePage choirId={choirId} insideFiles connectionHelp={connectionHelp} header={editingMaterialOrder && inSetlist ? false : header}>
       <FeedbackMessage feedback={feedback} />

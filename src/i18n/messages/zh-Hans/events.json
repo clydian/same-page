@@ -1,4 +1,10 @@
 {
+  "recent": "最近日程",
+  "full": "全部日程",
+  "ongoing": "进行中",
+  "ended": "已结束",
+  "today": "今天",
+  "detail": "活动详情",
   "title": "日程",
   "manage": "管理活动",
   "attendance": "管理出席",

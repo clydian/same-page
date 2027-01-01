@@ -81,7 +81,7 @@ export function useSchedule(user: string, drive: string, writable: boolean) {
       .then(({ data, queue }) => {
         if (alive) {
           if (!loaded.current) setData(data);
-          setQueue((current) => [...queue, ...current.filter((c) => !queue.some((saved) => saved.op === c.op))]);
+          if (queue.length) setQueue((current) => [...queue, ...current.filter((c) => !queue.some((saved) => saved.op === c.op))]);
         }
       })
       .catch(() => {

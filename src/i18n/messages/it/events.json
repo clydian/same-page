@@ -1,4 +1,10 @@
 {
+  "recent": "In agenda",
+  "full": "Tutti gli eventi",
+  "ongoing": "In corso",
+  "ended": "Concluso",
+  "today": "Oggi",
+  "detail": "Dettagli evento",
   "title": "Agenda",
   "manage": "Gestisci eventi",
   "attendance": "Gestisci presenze",

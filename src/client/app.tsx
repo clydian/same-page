@@ -46,6 +46,7 @@ function musicToolRoute(load: () => Promise<{ default: ComponentType }>) {
   };
 }
 
+const SchedulePage = lazy(() => import("./events/events-page"));
 const DriveEntryPage = lazy(() => import("./drive-entry/drive-entry-page"));
 const ProductIntroPage = lazy(() => import("./routes/product-intro-page").then(module => ({ default: module.ProductIntroPage })));
 const AdminPage = lazy(() => import('./admin/admin-page'));
@@ -104,9 +105,9 @@ export function AppRoutes() {
               <Route path="/about" element={<RouteContent><AboutPage /></RouteContent>} />
               <Route path="/drives" element={<RouteContent><DriveEntryPage /></RouteContent>} />
               <Route path="/choirs/:choirId/drives" element={<RouteContent><DriveHomePage /></RouteContent>} />
+              <Route path="/choirs/:choirId/events/:eventId?" element={<RouteContent resetKey="schedule"><SchedulePage /></RouteContent>} />
               <Route path="/choirs/:choirId" element={<DriveFilesRoute />}>
                 <Route index element={<></>} />
-                <Route path="events/:eventId?" element={<></>} />
                 <Route path="materials/:folderId?" element={<></>} />
               </Route>
               {["", "/choirs/:choirId"].flatMap(scope => (["tools", "mine"] as const).map(page => <Route

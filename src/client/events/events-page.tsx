@@ -1,54 +1,79 @@
+import {
+  CalendarDays,
+  ChartNoAxesColumn,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  ClipboardCheck,
+  Clock3,
+  History,
+  ListFilter,
+  ListMusic,
+  MapPin,
+  Paperclip,
+  Pencil,
+  Plus,
+  Users,
+  X,
+} from "lucide-react";
+import { useAppLocale } from "../../i18n";
+import { TaskHeader } from "../components/task-header";
+import { useAppNavigation } from "../navigation/navigation-context";
+import { useEventAccess } from "./access";
+import { eventDate, eventTimes, useNow } from "./agenda";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { marks, replies, type DriveEvent } from "../../shared/events";
 import { useSchedule } from "./use-schedule";
 import { Editor } from "./editor";
 import { Statistics } from "./statistics";
 import { laterRevisions } from "./series";
-import { categoryKey } from "./report";
+import { categoryKey, day } from "./report";
 import { categoryLabel, useLabels } from "./labels";
 import { readerHref } from "../reader/reader-entry";
 import "./events.css";
 
-const date = (e: DriveEvent) =>
-  new Date(e.starts).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    weekday: "short",
-    timeZone: e.zone,
-  });
-const time = (e: DriveEvent) =>
-  [e.starts, e.ends]
-    .map((ms) =>
-      new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: e.zone }),
-    )
-    .join("–");
+const tabIcons = { upcoming: CalendarDays, past: History, stats: ChartNoAxesColumn };
+const replyIcons = { yes: Check, no: X, maybe: CircleHelp };
 
-export default function Events({
-  userId,
-  choirId,
-  eventId,
-  writable,
-}: {
-  userId: string;
-  choirId: string;
-  eventId?: string;
-  writable: boolean;
-}) {
+export default function SchedulePage() {
+  const access = useEventAccess();
+  const t = useLabels();
+  const { choirId } = useParams();
+  return (
+    <div className="app-page ev-page">
+      {access ? (
+        <Events key={JSON.stringify([access.userId, access.choirId])} {...access} />
+      ) : (
+        <main className="ev">
+          <TaskHeader title={t.title} backTo={"/choirs/" + encodeURIComponent(choirId ?? "") + "/drives"} />
+          <p className="ev-empty">{access === null ? t.revoked : "…"}</p>
+        </main>
+      )}
+    </div>
+  );
+}
+
+function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<typeof useEventAccess>>) {
+  const { locale } = useAppLocale();
+  const navigation = useAppNavigation();
+  const { state: origin } = useLocation();
   const t = useLabels(),
     nav = useNavigate();
   const root = "/choirs/" + encodeURIComponent(choirId) + "/events";
   const { data, queue, issue, refresh, busy, mark, save, forget, conflicts } = useSchedule(userId, choirId, writable);
   const [category, filter] = useState(""),
     [search, find] = useState(""),
-    [cancelBatch, setCancelBatch] = useState<{ id: string; revision: number; following: ReturnType<typeof laterRevisions> }>();
-  const [editing, edit] = useState<string>(),
-    [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10000);
-    return () => clearInterval(timer);
-  }, []);
+    [cancelBatch, setCancelBatch] = useState<{
+      id: string;
+      revision: number;
+      following: ReturnType<typeof laterRevisions>;
+    }>();
+  const [editing, edit] = useState<string>();
+  const now = useNow();
+  const home = "/choirs/" + encodeURIComponent(choirId) + "/drives";
+  const date = (e: DriveEvent) => eventDate(e, locale, now);
   const [previous, setPrevious] = useState(eventId);
   if (previous !== eventId) {
     setPrevious(eventId);
@@ -85,12 +110,14 @@ export default function Events({
   if (!data)
     return (
       <main className="ev">
+        <TaskHeader title={t.title} backTo={home} backBehavior="parent" />
         {status}
         {!issue && (writable ? "…" : <button onClick={refresh}>{t.retry}</button>)}
       </main>
     );
   const { events, actor, take } = data;
   const event = events.find((e) => e.id === eventId);
+  const resources = new Set(data.resources.map((r) => r.id));
   const categories = new Map(events.map((e) => [categoryKey(e), categoryLabel(e, t)]));
   const list = events.filter((e) => !category || categoryKey(e) === category);
   const tabs = ["upcoming", "past", "stats"] as const;
@@ -98,8 +125,8 @@ export default function Events({
   const visible = view === "past" ? list.filter((e) => e.ends <= now).reverse() : list.filter((e) => e.ends > now);
   const close = (id?: string) => {
     edit(undefined);
-    if (id) void nav(root + "/" + id, { replace: true });
-    else if (!event) void nav(root);
+    if (!event && id) void nav(root + "/" + id, { replace: true });
+    else if (!event) navigation.back(root);
   };
   if (data.edit && (eventId === "new" || (editing && editing === eventId && event)))
     return (
@@ -108,75 +135,126 @@ export default function Events({
         <Editor event={event} data={data} disabled={disabled} save={save} close={close} />
       </main>
     );
-  const back = <Link to={root}>‹ {t.back}</Link>;
+  const backTo = origin?.fromHome ? home : root;
   if (!event && eventId && !tabs.some((k) => k === eventId))
     return (
       <main className="ev">
-        {back}
+        <TaskHeader title={t.title} backTo={backTo} />
         <p>{t.revoked}</p>
       </main>
     );
   if (!event)
     return (
       <main className="ev">
-        {status}
-        <div className="ev-bar">
-          <nav>
-            {tabs.map((k) => (
-              <Link key={k} to={root + (k === "upcoming" ? "" : "/" + k)} aria-current={view === k ? "page" : undefined}>
-                {t[k]}
+        <TaskHeader
+          title={t.title}
+          backTo={home}
+          backBehavior="parent"
+          actions={
+            data.edit && (
+              <Link className="primary-link" to={root + "/new"}>
+                <Plus size={18} aria-hidden="true" />
+                {t.create}
               </Link>
-            ))}
+            )
+          }
+        />
+        {status}
+        <div className="ev-views">
+          <nav aria-label={t.title}>
+            {tabs.map((k) => {
+              const Icon = tabIcons[k];
+              return (
+                <Link
+                  key={k}
+                  replace
+                  to={root + (k === "upcoming" ? "" : "/" + k)}
+                  aria-current={view === k ? "page" : undefined}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  {t[k]}
+                </Link>
+              );
+            })}
           </nav>
-          {data.edit && (
-            <Link className="ev-primary" to={root + "/new"}>
-              ＋ {t.create}
-            </Link>
+          {categories.size > 0 && (
+            <label className="ev-filter">
+              <ListFilter size={17} aria-hidden="true" />
+              <select aria-label={t.category} value={category} onChange={(e) => filter(e.target.value)}>
+                <option value="">{t.every}</option>
+                {Array.from(categories, ([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </label>
           )}
         </div>
-        <div className="ev-filter">
-          <button aria-pressed={!category} onClick={() => filter("")}>
-            {t.every}
-          </button>
-          {Array.from(categories, ([c, label]) => (
-            <button key={c} aria-pressed={category === c} onClick={() => filter(category === c ? "" : c)}>
-              {label}
-            </button>
-          ))}
-        </div>
         {view === "stats" ? (
-          <Statistics labels={categories} root={root} events={list} now={now} exportable={take && writable && !queue.length} />
+          <Statistics
+            labels={categories}
+            root={root}
+            events={list}
+            now={now}
+            exportable={take && writable && !queue.length}
+          />
         ) : (
           <>
             {!visible.length && <p className="ev-empty">{t.empty}</p>}
             {visible.map((e, i) => {
               const mine = e.people.find((p) => p.member === actor);
+              const today = day(e.starts, e.zone) === day(now, e.zone);
+              const count = e.resources.filter((id) => resources.has(id)).length;
+              let state = "";
+              if (e.cancelled) state = t.cancelled;
+              else if (e.starts > now) state = mine && e.rsvp ? t[mine.reply ?? "waiting"] : "";
+              else if (e.attendance) state = take ? (e.completed ? t.done : t.count) : t[mine?.mark ?? "unknown"];
+              else if (e.ends > now) state = t.ongoing;
               return (
                 <section key={e.id}>
-                  {(!i || date(visible[i - 1]) !== date(e)) && <h2 className="ev-date">{date(e)}</h2>}
-                  <Link className="ev-row" to={root + "/" + e.id}>
-                    <span className="ev-clock">{time(e)}</span>
-                    <span>
-                      <strong>{e.title}</strong>
-                      <small>
-                        {[categoryLabel(e, t), e.place].filter(Boolean).join(" · ")}
-                        {e.resources.length ? " · ♫ " + e.resources.length : ""}
-                      </small>
+                  {(!i || date(visible[i - 1]) !== date(e)) && (
+                    <h2 className="ev-date">
+                      {today && <span>{t.today}</span>}
+                      {date(e)}
+                    </h2>
+                  )}
+                  <Link className="ev-row" data-cancelled={!!e.cancelled || undefined} to={root + "/" + e.id}>
+                    <span className="ev-clock">
+                      {eventTimes(e).map((time, index) => (
+                        <time key={index}>{time}</time>
+                      ))}
                     </span>
-                    <span className="ev-state">
-                      {e.cancelled
-                        ? t.cancelled
-                        : e.starts <= now && e.attendance
-                          ? take
-                            ? e.completed
-                              ? t.done
-                              : t.count
-                            : t[mine?.mark ?? "unknown"]
-                          : mine && e.rsvp
-                            ? t[mine.reply ?? "waiting"]
-                            : ""}{" "}
-                      ›
+                    <span className="ev-item">
+                      <strong>
+                        {e.title}
+                        {!!count && (
+                          <span className="ev-count">
+                            <span className="visually-hidden">{t.resources}</span>
+                            <Paperclip size={14} aria-hidden="true" />
+                            {count}
+                          </span>
+                        )}
+                      </strong>
+                      <span className="ev-meta">
+                        <span>{categoryLabel(e, t)}</span>
+                        {e.place && (
+                          <span>
+                            <MapPin size={15} aria-hidden="true" />
+                            {e.place}
+                          </span>
+                        )}
+                      </span>
                     </span>
+                    {state && (
+                      <span
+                        className="ev-state"
+                        data-active={(!e.cancelled && (state === t.yes || state === t.ongoing)) || undefined}
+                      >
+                        {state}
+                      </span>
+                    )}
                   </Link>
                 </section>
               );
@@ -194,25 +272,38 @@ export default function Events({
   const people = e.people.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <main className="ev">
+      <TaskHeader
+        title={t.detail}
+        backTo={backTo}
+        actions={
+          data.edit &&
+          !e.cancelled &&
+          !started && (
+            <button className="text-button" disabled={disabled} onClick={() => edit(e.id)}>
+              <Pencil size={16} aria-hidden="true" />
+              {t.edit}
+            </button>
+          )
+        }
+      />
       {status}
-      <div className="ev-bar">
-        {back}
-        {data.edit && !e.cancelled && !started && (
-          <button disabled={disabled} onClick={() => edit(e.id)}>
-            {t.edit}
-          </button>
-        )}
-      </div>
       <article>
         <small>
           {categoryLabel(e, t)}
-          {e.cancelled ? " · " + t.cancelled : ""}
+          {e.cancelled ? " · " + t.cancelled : started ? " · " + (e.ends <= now ? t.ended : t.ongoing) : ""}
         </small>
-        <h1>{e.title}</h1>
-        <b>
-          {date(e)} · {time(e)}
-        </b>
-        {e.place && <p>{e.place}</p>}
+        <h2>{e.title}</h2>
+        <p className="ev-info">
+          <Clock3 aria-hidden="true" />
+          <span>{date(e)}</span>
+          <span>{eventTimes(e).join(" – ")}</span>
+        </p>
+        {e.place && (
+          <p className="ev-info">
+            <MapPin aria-hidden="true" />
+            {e.place}
+          </p>
+        )}
         {e.note && <p className="ev-description">{e.note}</p>}
         {e.resources.map((id) => {
           const r = data.resources.find((r) => r.id === id);
@@ -223,27 +314,32 @@ export default function Events({
             : root.replace(/events$/, "materials") + (folder ? "/" + folder : "");
           return (
             <Link key={id} className="ev-resource" state={{ eventMaterial: r.id }} to={path}>
-              {r.setlist ? "♫ " : "↗ "}
-              {r.name} ›
+              {r.setlist ? <ListMusic aria-hidden="true" /> : <Paperclip aria-hidden="true" />}
+              {r.name}
+              <ChevronRight aria-hidden="true" />
             </Link>
           );
         })}
       </article>
-      {mine && e.rsvp && (
-        <section>
+      {mine && e.rsvp && !(take && started) && (
+        <section className="ev-reply">
           <h2>{t.reply}</h2>
           {!started && !e.cancelled ? (
             <div className="ev-choices">
-              {replies.map((reply) => (
-                <button
-                  key={reply}
-                  aria-pressed={mine.reply === reply}
-                  disabled={disabled}
-                  onClick={() => void save({ ...change, action: "reply", reply })}
-                >
-                  {t[reply]}
-                </button>
-              ))}
+              {replies.map((reply) => {
+                const Icon = replyIcons[reply];
+                return (
+                  <button
+                    key={reply}
+                    aria-pressed={mine.reply === reply}
+                    disabled={disabled}
+                    onClick={() => void save({ ...change, action: "reply", reply })}
+                  >
+                    <Icon size={17} aria-hidden="true" />
+                    {t[reply]}
+                  </button>
+                );
+              })}
             </div>
           ) : (
             t[mine.reply ?? "waiting"]
@@ -256,9 +352,10 @@ export default function Events({
         </p>
       )}
       {take && (e.attendance || e.rsvp) && (
-        <section>
+        <section className="ev-roll">
           {e.rsvp && (
             <p className="ev-options">
+              <Users size={17} aria-hidden="true" />
               {([...replies, "waiting"] as const).map((k) => (
                 <span key={k}>
                   {t[k]} <b>{e.people.filter((p) => (p.reply ?? "waiting") === k).length}</b>
@@ -269,6 +366,7 @@ export default function Events({
           {started && e.attendance && (
             <div className="ev-bar">
               <h2>
+                <ClipboardCheck size={19} aria-hidden="true" />
                 {t.record} ·{" "}
                 {
                   e.people.filter((p) => {
@@ -299,7 +397,7 @@ export default function Events({
                   {e.rsvp && <small>{t[p.reply ?? "waiting"]}</small>}
                 </div>
                 {started && e.attendance && (
-                  <div className="ev-choices">
+                  <div className="ev-choices" role="group" aria-label={p.name}>
                     {marks.map((m) => (
                       <button
                         key={m}
@@ -319,7 +417,8 @@ export default function Events({
                 )}
                 {item && conflicts.includes(item.op) && (
                   <p role="alert">
-                    {t.conflict} · {t[p.mark ?? "unknown"]} <button onClick={() => void forget(item)}>{t.discard}</button>
+                    {t.conflict} · {t[p.mark ?? "unknown"]}{" "}
+                    <button onClick={() => void forget(item)}>{t.discard}</button>
                   </p>
                 )}
               </div>
@@ -327,10 +426,11 @@ export default function Events({
           })}
           {started && e.attendance && !e.completed && !e.cancelled && (
             <button
-              className="ev-primary"
+              className="primary-button"
               disabled={disabled || !!pending.length || !e.people.length}
               onClick={() => {
-                if (e.people.every((p) => p.mark) || window.confirm(t.missing)) void save({ ...change, action: "complete" });
+                if (e.people.every((p) => p.mark) || window.confirm(t.missing))
+                  void save({ ...change, action: "complete" });
               }}
             >
               {t.complete}
@@ -341,6 +441,7 @@ export default function Events({
       {data.edit && !e.cancelled && (
         <footer className="ev-bar">
           <button
+            className="text-button"
             disabled={disabled || !!pending.length}
             onClick={() => {
               if (!window.confirm(t.confirm)) return;
@@ -352,7 +453,11 @@ export default function Events({
           </button>
           {(cancelBatch || following.length > 0) && (
             <label>
-              <input type="checkbox" checked={!!cancelBatch} onChange={(a) => setCancelBatch(a.target.checked ? { ...change, following } : undefined)} />
+              <input
+                type="checkbox"
+                checked={!!cancelBatch}
+                onChange={(a) => setCancelBatch(a.target.checked ? { ...change, following } : undefined)}
+              />
               {t.later}
             </label>
           )}
