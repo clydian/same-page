@@ -16,6 +16,8 @@ for (const [name, engine, viewport] of [
   const page = await browser.newPage({ viewport, serviceWorkers: "block", locale: "zh-CN" });
   const fixture = createVisualFixtureSession();
   const primary = "/choirs/visual-choir";
+  const guestQuestions = "/api/guest/sight-singing/questions";
+  const guestRequests = [];
   const requestLog = [];
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -156,7 +158,8 @@ for (const [name, engine, viewport] of [
   const guest = await browser.newPage({ viewport, serviceWorkers: "block", locale: "zh-CN" });
   await guest.route("**/api/**", route => {
     const pathname = new URL(route.request().url()).pathname;
-    requestLog.push(pathname);
+    guestRequests.push(pathname);
+    if (pathname === guestQuestions) return route.fulfill({ json: { questions: [] } });
     return route.fulfill(fixture.resolve({ pathname, method: route.request().method(), identity: "guest", cookie: "same_page_guest=visual-preview" }));
   });
   await guest.goto(app.origin + "/app/");
@@ -174,8 +177,13 @@ for (const [name, engine, viewport] of [
     expect({ left: pitchEdges.left, right: metronomeEdges.right }).toEqual(workspaceEdges);
     expect(pitchEdges.right).toBeLessThan(metronomeEdges.left);
   }
-  await guestLink("视唱练习").click();
+  await Promise.all([
+    guest.waitForResponse(response => new URL(response.url()).pathname === guestQuestions),
+    guestLink("视唱练习").click(),
+  ]);
+  await guest.getByRole("button", { name: /级进/ }).click();
   await expect(guest.getByRole("button", { name: "开始唱" })).toBeVisible({ timeout: 15000 });
+  expect(new Set(guestRequests.filter(pathname => /\/(sight-singing|rhythm)\//.test(pathname)))).toEqual(new Set([guestQuestions]));
   if (tablet) {
     await page.goto(app.origin + "/mine");
     await expect(settings.getByRole("link", { name: "使用手册" })).toBeVisible();

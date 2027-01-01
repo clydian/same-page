@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, expect } from '@playwright/test';
 import { practiceWave } from '../visual-report/practice-fixture.mjs';
+import { seedPracticeMusicXml, signInPracticeFixture } from './musicxml-fixture.mjs';
 import { startStorageFixture } from './storage-fixture.mjs';
 
 test('a new visitor can score, review and change drills from sample tools', { timeout: 75_000 }, async t => {
@@ -12,7 +13,7 @@ test('a new visitor can score, review and change drills from sample tools', { ti
   t.after(() => rm(directory, { recursive: true, force: true }));
   const tone = join(directory, 'microphone.wav');
   await writeFile(tone, practiceWave());
-  const fixture = await startStorageFixture({ previewEntry: true });
+  const fixture = await startStorageFixture({ previewEntry: true, authenticated: true });
   t.after(() => fixture.stop());
   const browser = await chromium.launch({
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${tone}`],
@@ -26,12 +27,28 @@ test('a new visitor can score, review and change drills from sample tools', { ti
   const link = page.getByRole('link', { name: '视唱练习', exact: true });
   await expect(link).toBeVisible();
   await capture('entry');
-  const privateRequests = [];
+  const owner = await browser.newPage({ locale: 'zh-CN', serviceWorkers: 'block' });
+  await signInPracticeFixture(fixture, owner.request);
+  await seedPracticeMusicXml(fixture, owner.request, 'practice.xml');
+  await owner.goto(fixture.origin + '/app/sight-singing');
+  const press = name => owner.getByRole('button', { name, exact: true }).click();
+  await press('新建题目');
+  await owner.locator('select[name="score"]').selectOption(fixture.scoreId);
+  await press('下一步');
+  await owner.getByLabel('曲目名称', { exact: true }).fill('合唱练习');
+  await press('下一步');
+  await expect(owner.getByRole('checkbox', { checked: true })).toHaveCount(2);
+  await press('发布公开视唱题');
+  await expect(owner.getByRole('button', { name: '开始唱' })).toBeVisible();
+  await page.bringToFront();
+  const privateRequests = [], downloads = [];
   page.on('request', request => {
     const path = new URL(request.url()).pathname;
+    if (path.endsWith('/score')) downloads.push(path);
     if (path.startsWith('/api/choirs/') || path.startsWith('/api/auth/sign-')) privateRequests.push(path);
   });
   await link.click();
+  await page.getByRole('button', { name: /级进/ }).click();
   const start = page.getByRole('button', { name: '开始唱' });
   await expect(start).toBeVisible({ timeout: 15000 });
   await capture('exercise');
@@ -43,7 +60,15 @@ test('a new visitor can score, review and change drills from sample tools', { ti
   await result.getByRole('button', { name: '关闭' }).click();
   await page.getByRole('button', { name: '回听', exact: true }).click();
   await page.getByRole('button', { name: '再试一次' }).click();
-  await page.getByRole('combobox', { name: '视唱练习' }).selectOption('eighths');
+  await page.getByRole('button', { name: '返回题目列表' }).click();
+  await page.getByRole('button', { name: /八分音符/ }).click();
   await expect(start).toBeEnabled();
+  await page.getByRole('button', { name: '返回题目列表' }).click();
+  await page.getByRole('button', { name: /合唱练习/ }).click();
+  assert.deepEqual(downloads, []);
+  await page.getByRole('button', { name: /全曲/ }).click();
+  await page.getByRole('combobox', { name: '我要唱的声部' }).selectOption('1');
+  await expect(page.getByRole('button', { name: '其他声部伴奏' })).toBeEnabled();
+  assert.equal(downloads.length, 1);
   assert.deepEqual(privateRequests, []);
 });

@@ -17,11 +17,12 @@ import { loadMelodyScore, type MelodyScore } from './melody';
 import { prepareOfflinePlayerAssets, offlinePlayerAssetsReady } from '../playback/offline-player-assets';
 import type { PublishedQuestion } from '../../shared/sight-singing';
 import { capturePublishedQuestionCopy, type PublishedQuestionScope } from './published-question-cache';
-import { isSightSingingMemberDenied, publishedPath } from './read';
+import { isSightSingingMemberDenied, publicPath, publishedPath } from './read';
+import { exerciseXml, publicExercises } from './public-exercises';
 
 export type MelodySource =
   | { kind: 'library'; playback: PlaybackSource }
-  | { kind: 'cloud'; scope: PublishedQuestionScope; question: PublishedQuestion; preview?: (document: MelodyScore) => void }
+  | { kind: 'cloud'; publicPractice?: boolean; scope: PublishedQuestionScope; question: PublishedQuestion; preview?: (document: MelodyScore) => void }
   | { kind: 'upload'; choirId: string; key: string; file: File; locale: AppLocale };
 
 type LoadFailure = 'unavailable' | 'invalid-upload';
@@ -39,7 +40,7 @@ function sourceKey(source: MelodySource | null) {
   }
   if (source.kind === 'upload') return JSON.stringify([source.kind, source.key]);
   const { userId, choirId, sessionId } = source.scope;
-  return JSON.stringify([source.kind, userId, choirId, sessionId, source.question.id, source.question.version]);
+  return JSON.stringify([source.kind, source.publicPractice, userId, choirId, sessionId, source.question.id, source.question.version]);
 }
 
 export function useMelodySource(source: MelodySource | null, canReadCloud: boolean, handlers: {
@@ -112,7 +113,9 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
       }
       if (source.kind === 'cloud') {
         const { question, scope } = source;
-        const cache = await capturePublishedQuestionCopy(scope, question, lifetime.signal).catch(() => null);
+        const basic = source.publicPractice && publicExercises.find(item => item.id === question.id);
+        if (basic) return { bytes: exerciseXml(basic.bars), name: question.snapshot.name };
+        const cache = source.publicPractice ? null : await capturePublishedQuestionCopy(scope, question, lifetime.signal).catch(() => null);
         const bytes = await cache?.read().catch(() => null);
         signal.throwIfAborted();
         if (bytes && (cloudAvailable() || await offlinePlayerAssetsReady())) return { bytes, name: question.snapshot.name };
@@ -120,8 +123,8 @@ export function useMelodySource(source: MelodySource | null, canReadCloud: boole
         const reportDownload = (percent?: number) => {
           if (!signal.aborted) setState({ key, attempt, phase: 'download', percent });
         };
-        const { response, body } = await diagnosticRead(`${publishedPath(choirId, question.exerciseType)}/${encodeURIComponent(question.id)}/score?version=${question.version}`,
-          { signal, headers: { 'x-same-page-owner-user-id': scope.userId } }, async (response, readSignal) => {
+        const { response, body } = await diagnosticRead(`${source.publicPractice ? publicPath : publishedPath(choirId, question.exerciseType)}/${encodeURIComponent(question.id)}/score?version=${question.version}`,
+          { signal, headers: source.publicPractice ? undefined : { 'x-same-page-owner-user-id': scope.userId } }, async (response, readSignal) => {
             const length = Number(response.headers.get('Content-Length'));
             const encoding = response.headers.get('Content-Encoding');
             // Fetch delivers decoded bytes. On a CORS fallback the encoding header may be hidden.
