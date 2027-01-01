@@ -6,7 +6,7 @@ import { PitchMonitorRouteFeedback } from "../pitch-monitor/pitch-monitor-shell"
 import { appLaunchPath } from "../pwa-navigation";
 import { Component, Suspense, useState, type ComponentType, type ReactNode } from "react";
 import { Link, useLocation, useMatch } from "react-router-dom";
-import { DrivePage } from "../score-library/drive-page";
+import { DriveContent } from "../score-library/drive-page";
 import { AppHeader } from "./app-header";
 import { BottomNavigation } from "./bottom-navigation";
 import { OrdinaryPage } from "./ordinary-page";
@@ -42,7 +42,7 @@ export function RouteFeedback({ failed = false, showHeader = true }: { failed?: 
   const tab = /\/tools\/?$/.test(pathname) ? "tools" : /\/mine\/?$/.test(pathname) ? "mine" : drive && /\/drives\/?$/.test(pathname) ? "home" : undefined;
   if (/\/tools\/pitch-monitor\/?$/.test(pathname)) return <PitchMonitorRouteFeedback failed={failed} />;
   if (!failed && drive && (pathname === drivePath || /^\/choirs\/[^/]+\/materials(?:\/[^/]+)?\/?$/.test(pathname))) {
-    return <DrivePage choirId={drive} insideFiles={pathname !== drivePath} />;
+    return <DriveContent choirId={drive} />;
   }
   if (!failed && readerDrive) return <ReaderShell pending={{ choirId: readerDrive }} />;
   const metronome = /\/tools\/metronome\/?$/.test(pathname);
