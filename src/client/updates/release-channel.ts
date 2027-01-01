@@ -2,7 +2,7 @@ import { getMessages, getCurrentLocale } from "../../i18n";
 import { useSyncExternalStore } from "react";
 import { buildId } from "../../shared/build";
 import { releaseTargetSchema, type ReleaseTarget, type ReleaseChannel } from "../../shared/release-channels";
-import { readReleaseReceipt, writeReleaseReceipt, releaseSelectionLock, sameReleaseTarget } from "../../shared/release-receipt";
+import { type ReleaseReceipt, readReleaseReceipt, writeReleaseReceipt, releaseSelectionLock, sameReleaseTarget } from "../../shared/release-receipt";
 import { holdUpdate } from "./update-safety";
 const systemText = (key: string) => getMessages(getCurrentLocale(), "system")(key);
 
@@ -14,7 +14,7 @@ let state: { target: ReleaseTarget | null; runningChannel: ReleaseChannel | null
 const listeners = new Set<() => void>();
 function update(patch: Partial<typeof state>) { state = { ...state, ...patch }; listeners.forEach(fn => fn()); }
 export function useReleaseChannel() { return useSyncExternalStore(fn => { listeners.add(fn); return () => { listeners.delete(fn); }; }, () => state); }
-async function reconcileSelection() {
+async function startReadback() {
   // Start the independent online read while this document can still fetch.
   // CacheStorage may settle after navigation starts. Capture rejection now,
   // then preserve offline attribution and propagate the readback error below.
@@ -23,11 +23,31 @@ async function reconcileSelection() {
   const receipt = await readReleaseReceipt(location.origin);
   // The permitted running build can be identified offline; selection authority stays online.
   update({ runningChannel: receipt.permitted?.target === buildId ? receipt.permitted.channel : null });
+  return { receipt, readback };
+}
+
+async function reconcileSelection(passive = false): Promise<ReleaseTarget> {
+  // A passive GET must not make another window queue behind its network timeout.
+  // Explicit selection already holds the lock across POST and confirmation.
+  const locks = passive && navigator.locks;
+  const { receipt, readback } = await (locks ? locks.request(releaseSelectionLock, startReadback) : startReadback());
   const result = await readback;
   if ("error" in result) throw result.error;
   const response = result.response;
   if (!response.ok) throw new Error(systemText("releaseChannel.unavailable"));
   const target = releaseTargetSchema.parse(await response.json());
+  if (!locks) return commitReadback(receipt, target);
+  return locks.request(releaseSelectionLock, async () => {
+    const current = await readReleaseReceipt(location.origin);
+    // A concurrent selection or activation supersedes this in-flight GET.
+    // Reconcile under the lock instead of writing an old response over it.
+    if (current.pending?.intent !== receipt.pending?.intent || !sameReleaseTarget(current.confirmed, receipt.confirmed)
+      || !sameReleaseTarget(current.permitted, receipt.permitted)) return reconcileSelection();
+    return commitReadback(current, target);
+  });
+}
+
+async function commitReadback(receipt: ReleaseReceipt, target: ReleaseTarget) {
   // Identical running bytes already have display permission. A confirmed change
   // of channel only updates that permission's attribution, not the running shell.
   const permitted = receipt.permitted?.target === buildId && target.target === buildId ? target : receipt.permitted;
@@ -43,7 +63,7 @@ async function reconcileSelection() {
 }
 export async function refreshReleaseChannel() {
   try {
-    return await (navigator.locks ? navigator.locks.request(releaseSelectionLock, reconcileSelection) : reconcileSelection());
+    return await reconcileSelection(true);
   } catch (error) {
     update({ error: navigator.onLine === false ? "" : systemText("releaseChannel.readFailed") });
     throw error;
