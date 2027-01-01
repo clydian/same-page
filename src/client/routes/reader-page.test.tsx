@@ -606,7 +606,7 @@ it("keeps a single exit while the PDF never settles", async () => {
           syncCalls += 1;
           return syncCalls === 1
             ? Promise.resolve(activeSyncResponse())
-            : Promise.resolve(new Response(null, { status: 403 }));
+            : Promise.resolve(Response.json({ error: "forbidden" }, { status: 403 }));
         }
         return Promise.resolve(
           readerLayersResponse(String(input), { layers: completeReaderLayers(), sharedLayerRevision: 0, permissions: { canManageLayers: false } }),
@@ -1026,7 +1026,7 @@ it("keeps a single exit while the PDF never settles", async () => {
   });
 
   it("distinguishes permission, network, and PDF parsing failures", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "forbidden" }, { status: 403 })));
     const permissionView = render(
       <MemoryRouter initialEntries={["/choirs/choir-1/scores/score-1"]}>
         <Routes>
@@ -1056,7 +1056,7 @@ it("keeps a single exit while the PDF never settles", async () => {
       vi.fn().mockImplementation((input: string) =>
         Promise.resolve(
           input.includes("/scores/score-1/sync?")
-            ? Response.json({ error: "not_found" }, { status: 404 })
+            ? Response.json({ error: "score_not_found" }, { status: 404 })
             : readerLayersResponse(String(input), { layers: completeReaderLayers(), sharedLayerRevision: 0, permissions: { canManageLayers: false } }),
         ),
       ),
