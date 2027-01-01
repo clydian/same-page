@@ -19,7 +19,9 @@ function savedRegion(): PricingRegion {
 
 export function usePricingMarket(enabled = true, withCatalog = false) {
   const [region, setRegion] = useState(savedRegion);
-  const [detected, setDetected] = useState<ReturnType<typeof pricingMarketSchema.parse>>();
+  // undefined while pending, null on request failure. A valid response may itself have no catalog.
+  const [detected, setDetected] = useState<ReturnType<typeof pricingMarketSchema.parse> | null>();
+  const [attempt, setAttempt] = useState(0);
   const online = useNetworkStatus();
   const needsLookup = online && enabled && (withCatalog || region === "auto");
   useEffect(() => {
@@ -30,15 +32,20 @@ export function usePricingMarket(enabled = true, withCatalog = false) {
   useEffect(() => {
     if (!needsLookup) return;
     const request = new AbortController();
-    const unavailable = { market: "international" as const, catalog: null };
     void connectionFetch(pricingMarketPath, { credentials: "omit", cache: "no-store", signal: request.signal })
-      .then(async response => response.ok ? pricingMarketSchema.parse(await response.json()) : unavailable)
+      .then(async response => response.ok ? pricingMarketSchema.parse(await response.json()) : null)
       .then(value => { if (!request.signal.aborted) setDetected(value); })
-      .catch(() => { if (!request.signal.aborted) setDetected(unavailable); });
+      .catch(() => { if (!request.signal.aborted) setDetected(null); });
     return () => request.abort();
-  }, [needsLookup]);
+  }, [needsLookup, attempt]);
+
+  function retry() {
+    setDetected(undefined);
+    setAttempt(value => value + 1);
+  }
 
   function selectRegion(value: PricingRegion) {
+    if (detected === null && withCatalog) retry();
     if (value === region) return;
     if (!withCatalog) setDetected(undefined);
     setRegion(value);
@@ -49,5 +56,9 @@ export function usePricingMarket(enabled = true, withCatalog = false) {
   }
 
   const market: Market | undefined = region === "auto" ? detected?.market : region;
-  return { market, region, selectRegion, catalog: withCatalog && (!online || !detected) ? null : detected?.catalog };
+  return {
+    market, region, selectRegion,
+    retry: needsLookup && detected === null ? retry : undefined,
+    catalog: withCatalog && (!online || !detected) ? null : detected?.catalog,
+  };
 }

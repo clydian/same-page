@@ -34,7 +34,7 @@ export function PricingDocument() {
   const common = useMessages("common");
   const { locale } = useAppLocale();
   const authenticatedUserId = authClient.useSession().data?.user.id;
-  const { market, region, selectRegion, catalog } = usePricingMarket(true, true);
+  const { market, region, selectRegion, catalog, retry } = usePricingMarket(true, true);
   const go = market === "china" ? goRegionalPricing.china : goRegionalPricing.base;
   const { storageMb, members, scores } = FREE_TRIAL_DRIVE_LIMITS;
   const megabytes = (amount: number) => t("pricing.megabytes", { amount });
@@ -72,7 +72,10 @@ export function PricingDocument() {
         </thead>
         <tbody>
           <tr className="pricing-price-row">
-            <th scope="row">{t("pricing.annualPrice")}</th>
+            <th scope="row">
+              {t("pricing.annualPrice")}
+              {retry && <button type="button" className="text-button" onClick={retry}>{common("retry")}</button>}
+            </th>
             {plans.map(plan => <td key={plan.id}>
               <span className="pricing-price-amount">{market && plan.price ? formatPrice(plan.price, locale) : <span aria-hidden="true">—</span>}</span>
             </td>)}

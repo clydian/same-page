@@ -36,7 +36,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
   const termsId = useId();
   const oneTime = billing.offers.some(offer => offer.oneTime);
   const resuming = oneTime && (billing.status === "ready" || billing.status === "confirming");
-  const { market, region, selectRegion, catalog } = usePricingMarket(billing.offers.length > 0 && !resuming, oneTime);
+  const { market, region, selectRegion, catalog, retry } = usePricingMarket(billing.offers.length > 0 && !resuming, oneTime);
   const quoteCurrency = (market === "china" ? goRegionalPricing.china : goRegionalPricing.base).currency;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const confirming = billing.status === "confirming" || (waitingForPayment && billing.status === "ready");
@@ -162,6 +162,7 @@ export function DriveSubscription({ choirId, userId, billing, refresh }: {
       </div>
     </div>}
     {showsRegionalPrice && !resuming && <PricingRegionPicker region={region} selectRegion={selectRegion} />}
+    {retry && <Button className="text-button" onPress={retry}>{common("retry")}</Button>}
     {billing.offers.length > 0 && <ul className="drive-upgrade-options">
       {billing.offers.map(offer => {
         const plan = drivePaidPlans[offer.plan];

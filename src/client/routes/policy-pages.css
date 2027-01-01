@@ -53,6 +53,7 @@
 }
 .pricing-price-row :is(th, td) { padding-block: .15rem .8rem; vertical-align: top; }
 .pricing-table .pricing-price-row th { padding-top: .35rem; }
+.pricing-price-row .text-button { margin-inline-start: .5rem; min-block-size: 2rem; color: var(--brand); }
 .pricing-price-amount {
   font-size: clamp(1rem, 4.75vw, 1.65rem);
   font-weight: 720;
