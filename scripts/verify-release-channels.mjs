@@ -7,6 +7,7 @@ import { chromium, webkit } from '@playwright/test';
 const code=(await build({entryPoints:['service-worker/sw.ts'],bundle:true,write:false,format:'iife',platform:'browser',target:'es2022'})).outputFiles[0].text;
 const draftProbe = (await build({
   stdin: { resolveDir: process.cwd(), contents: `
+    export { readReleaseReceipt, writeReleaseReceipt } from './src/shared/release-receipt';
     import { localDatabase, annotationRecordKey } from './src/client/platform/local-database';
     import { activateAuthenticatedLocalOwner, createLocalWorkspace } from './src/client/platform/local-workspace';
     import { saveAnnotationDraft } from './src/client/annotations/annotation-state';
@@ -39,7 +40,7 @@ const server=createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost'),match=/same-page-channel=(stable|beta)/.exec(req.headers.cookie??'');
  const channel=match?.[1]??'stable',target=channel==='beta'?beta:stable;
  res.setHeader('Cache-Control','private, no-store');
- if(url.pathname==='/api/client-release'){releaseReads++;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({channel,target,intent:'fixture',revision:1,contract:'same-page-storage-v15-sync-v1'}));return}
+ if(url.pathname==='/api/client-release'){releaseReads++;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({channel,target,backend:A,intent:'fixture',revision:1,contract:'same-page-storage-v15-sync-v1'}));return}
  if(url.pathname==='/api/select'){res.setHeader('Set-Cookie',`same-page-channel=${url.searchParams.get('channel')}; Path=/; Max-Age=31536000; SameSite=Lax`);res.end('ok');return}
  if (url.pathname === '/draft-probe.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(draftProbe); return; }
  if (url.pathname === `/_releases/${B}/lazy.js` && data.has(B)) { res.setHeader('Content-Type', 'text/javascript'); res.end('export default true;'); return; }
@@ -107,7 +108,7 @@ try{
    const cachedNavigation=await page.goto(origin+'/app/drives');
    assert.equal(cachedNavigation.status(),200);
    assert.equal(await page.evaluate(()=>window.fixtureBuild),A);
-   assert.equal(releaseReads-beforeNavigation,1,'cached navigation should verify the release only once');
+   assert.equal(releaseReads-beforeNavigation,0,'a committed shell must not wait on the registry');
    const stage=async channel=>page.evaluate(async channel=>{
      await fetch('/api/select?channel='+channel);await(await navigator.serviceWorker.getRegistration()).update();
      const until=Date.now()+15000;
@@ -130,6 +131,16 @@ try{
    // windows, and the recovery document must respect another editor's veto.
    const busy=await context.newPage();await busy.goto(origin+'/app/drives');await busy.evaluate(()=>window.safe=false);
    await page.evaluate(async()=>{for(const name of await caches.keys())if(name.startsWith('same-page-shell-v2:')&&name.includes('a'.repeat(40)))await caches.delete(name);await fetch('/api/select?channel=stable')});
+   // The first cached page can open before the Cookie readback. Once the
+   // page confirms Stable, a new navigation cannot re-use that Beta grant.
+   await page.goto(origin+'/app/drives');
+   assert.equal(await page.evaluate(()=>window.fixtureBuild),B);
+   await page.evaluate(async () => {
+     const { readReleaseReceipt, writeReleaseReceipt } = await import('/draft-probe.js');
+     const confirmed = await (await fetch('/api/client-release')).json();
+     const { permitted } = await readReleaseReceipt(location.origin);
+     await writeReleaseReceipt(location.origin, { confirmed, permitted });
+   });
    await page.goto(origin+'/app/drives');await page.getByRole('heading',{name:'暂时无法打开合谱'}).waitFor();
    await page.getByRole('button',{name:'重试'}).click();
    await page.waitForFunction(()=>document.getElementById('status')?.textContent.includes('保存其他窗口'));

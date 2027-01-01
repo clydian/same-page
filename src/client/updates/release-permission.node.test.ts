@@ -16,7 +16,7 @@ beforeEach(()=>{
  vi.stubGlobal('navigator',{onLine:true,locks:{request:async(_key: string,fn: ()=>Promise<unknown>)=>fn()}});vi.stubGlobal('location',{origin});
 });
 afterEach(()=>vi.unstubAllGlobals());
-it('rechecks the Cookie authority on new navigation and cannot restore beta after expiry',async()=>{
+it('rechecks the Cookie authority for activation and fallback after expiry',async()=>{
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json(beta)));
  const permission=new ReleasePermission(origin,B,true);await permission.activate();expect(await permission.permits(B)).toBe(true);
  vi.stubGlobal('fetch',vi.fn(async()=>Response.json(stable)));
@@ -150,40 +150,29 @@ it('rejects channel selection on the browser offline signal before any API or re
  expect(useReleaseChannel().error).toBe('当前离线，请联网后再切换版本。');
 });
 
-it('only bounds an unchanged committed stable navigation and still honors channel changes', async () => {
-  const permission = new ReleasePermission(origin, A, true);
-  const receipt = { confirmed: stable, permitted: stable };
+it.each([[stable, beta], [beta, stable]])('defers only an unchanged committed $channel shell to page readback', async (running, next) => {
+  const permission = new ReleasePermission(origin, running.target, true);
+  const receipt = { confirmed: running, permitted: running };
   await writeReleaseReceipt(origin, receipt);
-  const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms =>
-    ms <= 1000 ? AbortSignal.abort() : new AbortController().signal);
-  try {
-    vi.stubGlobal('fetch', vi.fn(async (_url: URL, init: RequestInit) => {
-      init.signal?.throwIfAborted();
-      return Response.json(beta);
-    }));
-    await expect(permission.displayed(A, 'cached-navigation')).resolves.toBeUndefined();
-    expect(await readReleaseReceipt(origin)).toEqual(receipt);
-    await expect(permission.displayed(A)).rejects.toThrow('release_target_changed');
-    for (const prior of [
-      { ...receipt, pending: { channel: beta.channel, intent: beta.intent } },
-      { ...receipt, confirmed: beta },
-      { confirmed: stable },
-    ]) {
-      await writeReleaseReceipt(origin, prior);
-      await expect(permission.displayed(A, 'cached-navigation')).rejects.toThrow('release_target_changed');
-    }
-    await writeReleaseReceipt(origin, { confirmed: beta, permitted: beta });
-    vi.stubGlobal('fetch', vi.fn(async (_url: URL, init: RequestInit) => {
-      init.signal?.throwIfAborted();
-      return Response.json(stable);
-    }));
-    await expect(permission.displayed(B, 'cached-navigation')).rejects.toThrow('release_target_changed');
-  } finally {
-    timeout.mockRestore();
+  const fetcher = vi.fn(async () => Response.json(next));
+  vi.stubGlobal('fetch', fetcher);
+  await permission.displayed(running.target, 'cached-navigation');
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(await readReleaseReceipt(origin)).toEqual(receipt);
+
+  await expect(refreshReleaseChannel()).resolves.toEqual(next);
+  expect(await readReleaseReceipt(origin)).toEqual({ confirmed: next, permitted: running });
+  await expect(permission.displayed(running.target, 'cached-navigation')).rejects.toThrow('release_target_changed');
+  for (const prior of [
+    { ...receipt, pending: { channel: next.channel, intent: next.intent } },
+    { confirmed: running },
+    { permitted: running },
+  ]) {
+    await writeReleaseReceipt(origin, prior);
+    await expect(permission.displayed(running.target, 'cached-navigation')).rejects.toThrow('release_target_changed');
   }
   await writeReleaseReceipt(origin, receipt);
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json(beta)));
-  await expect(permission.displayed(A, 'cached-navigation')).rejects.toThrow('release_target_changed');
+  await expect(permission.displayed(running.target)).rejects.toThrow('release_target_changed');
 });
 
 it('skips the offline request only for the committed shell and never grants first display offline', async () => {

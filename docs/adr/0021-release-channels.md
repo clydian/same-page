@@ -7,8 +7,22 @@ Issue #539. Date: 2026-10-22. Extends ADR-0020 without changing business storage
 The registry is one record containing pending choice, server confirmation and last
 permitted display. Selection and activation serialize through the same Web Lock;
 online reconciliation consumes interrupted pending state without recreating Cookies.
-New navigations consult server authority and only reuse an older permitted fallback
-within the same channel; Cookie expiry from beta to default stable cannot restore beta.
+Stable and beta use the same cache-first navigation rule. Under the selection
+lock, an activated, previously verified shell may open before online readback
+only when its required cache entries are present, its HTML passes integrity
+verification, it is not a candidate, no selection is pending, and confirmation
+exactly matches the committed display permit for that build. This reuses an
+existing permit. It never grants a first display or confirms a selection.
+Repair, historical fallback and activation retain their admission checks.
+
+The page reads the authoritative Cookie on startup, reconnect, foreground
+and cross-window selection signals. Until that read succeeds, a previously
+permitted beta can remain visible even if the Cookie expired. A different
+confirmed target ends cache-first eligibility for the old build. Prepare it
+through the existing updater and hand over only when all windows are safe.
+A missing target or blocked handover leaves the running document intact.
+Selection alone must never claim that the target is running. A failed read
+does not create a permit, restore a Cookie or complete a pending switch.
 
 Use one origin, one `/sw.js` registration with root scope, one compatible backend and
 one business IndexedDB. A durable HttpOnly channel Cookie defaults to stable. Its

@@ -3,8 +3,8 @@ import type { ReleaseTarget } from "../src/shared/release-channels";
 // One public registry record coordinates selection, recovery and display permission.
 export class ReleasePermission {
   constructor(private origin: string, private buildId: string, private enabled: boolean) {}
-  async target(timeoutMs = 5000): Promise<ReleaseTarget> {
-    const response = await fetch(new URL('/api/client-release', this.origin), { credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+  async target(): Promise<ReleaseTarget> {
+    const response = await fetch(new URL('/api/client-release', this.origin), { credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error('release_target_unavailable');
     const value = await response.json() as ReleaseTarget;
     if (!/^[a-f0-9]{40}$/.test(value.target) || !['stable','beta'].includes(value.channel) || typeof value.intent !== 'string' || !Number.isSafeInteger(value.revision) || value.contract !== 'same-page-storage-v15-sync-v1') throw new Error('invalid_release_target');
@@ -23,16 +23,12 @@ export class ReleasePermission {
     if (!this.enabled) return;
     await this.locked(async () => {
       const prior = await readReleaseReceipt(this.origin);
-      // Decide inside the selection lock. A pending switch or a newer
-      // confirmation must still get the full authoritative readback.
-      const cached = mode === "cached-navigation" && navigator.locks && !prior.pending &&
-        prior.permitted?.target === id && sameReleaseTarget(prior.confirmed, prior.permitted);
-      if (cached && navigator.onLine === false) return;
-      // Only stable is also the default when the HttpOnly Cookie expires.
-      // A slow stable response must still be able to retire a beta shell.
-      const fast = cached && prior.permitted?.channel === "stable";
+      // Reuse only the already committed shell. ReleaseChannelMonitor reads
+      // the Cookie in the page, without blocking HTML or granting a new permit.
+      if (mode === "cached-navigation" && navigator.locks && !prior.pending &&
+        prior.permitted?.target === id && sameReleaseTarget(prior.confirmed, prior.permitted)) return;
       let target: ReleaseTarget;
-      try { target = await this.target(fast ? 900 : undefined); }
+      try { target = await this.target(); }
       catch { if (prior.permitted?.target === id) return; throw new Error('release_not_permitted'); }
       if (target.target !== id) {
         if (prior.permitted?.target === id && prior.permitted.channel === target.channel) return;
@@ -56,8 +52,7 @@ export class ReleasePermission {
   async permits(id: string) {
     if (!this.enabled) return true;
     try {
-      // Existing open documents may keep running. Every NEW navigation consults
-      // the Cookie authority; an expired beta Cookie cannot resurrect a beta shell.
+      // Repair and historical fallback still consult the Cookie authority online.
       if (navigator.onLine !== false) {
         try {
           const target = await this.target();

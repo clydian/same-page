@@ -1,7 +1,7 @@
 import { readReleaseReceipt, writeReleaseReceipt } from "../../shared/release-receipt";
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { releaseChangeKey } from './release-channel';
+import { refreshReleaseChannel, releaseChangeKey } from './release-channel';
 import { ReleaseChannelMonitor, ReleaseChannelPicker } from './release-channel-picker';
 import { releaseContract, type ReleaseTarget } from '../../shared/release-channels';
 import { UpdateDetails } from './update-details';
@@ -97,4 +97,37 @@ it('ignores other tabs’ preferences and reads the Cookie authority on a channe
   expect(read).toHaveBeenCalledTimes(2);
   await notify(null);
   expect(read).toHaveBeenCalledTimes(3);
+});
+
+it.each(['checking', 'current', 'offline'] as const)('requests a safe update once when readback changes the target during %s', async phase => {
+  vi.stubGlobal('__SAME_PAGE_RELEASE_CHANNELS__', true);
+  const beta: ReleaseTarget = { channel: 'beta', intent: 'selected', revision: 1, target: 'a'.repeat(40), backend: 'b'.repeat(40), contract: releaseContract };
+  const stable = { ...beta, channel: 'stable', intent: 'default', target: 'd'.repeat(40) };
+  const records = new Map<string, Response>();
+  vi.stubGlobal('caches', { open: async () => ({
+    match: async (key: string) => records.get(key)?.clone(),
+    put: async (key: string, value: Response) => { records.set(key, value.clone()); },
+  }) });
+  await writeReleaseReceipt(location.origin, { confirmed: beta, permitted: beta });
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json(beta)));
+  await refreshReleaseChannel();
+  let finish!: (response: Response) => void;
+  const late = new Promise<Response>(resolve => { finish = resolve; });
+  vi.stubGlobal('fetch', vi.fn().mockReturnValueOnce(late).mockImplementation(async () => Response.json(stable)));
+  setUpdateStatus({ phase, message: '' });
+  const check = vi.fn();
+  window.addEventListener('same-page-check-update', check);
+  try {
+    render(<ReleaseChannelMonitor />);
+    expect(check).not.toHaveBeenCalled();
+    await act(async () => { finish(Response.json(stable)); });
+    if (phase === 'checking') expect(check).not.toHaveBeenCalled();
+    act(() => setUpdateStatus({ phase: 'current', message: '' }));
+    await waitFor(() => expect(check).toHaveBeenCalledOnce());
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(check).toHaveBeenCalledOnce();
+    expect(await readReleaseReceipt(location.origin)).toEqual({ confirmed: stable, permitted: beta });
+  } finally {
+    window.removeEventListener('same-page-check-update', check);
+  }
 });
