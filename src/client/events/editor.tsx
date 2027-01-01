@@ -57,7 +57,7 @@ export function Editor({
     [error, setError] = useState(false);
   const [start] = useState(() => event?.starts ?? Math.ceil((Date.now() + 60000) / 3600000) * 3600000);
   const end = event?.ends ?? Math.min(start + 3600000, new Date(start).setHours(23, 59));
-  const categories = [...new Set([...data.events.map((e) => categoryLabel(e, t)), ...presets.map((key) => t[key])])];
+  const categories = [...new Set([...data.events.map((e) => categoryLabel(e, t)).filter(Boolean), ...presets.map((key) => t[key])])];
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (disabled || stale) return;
@@ -105,7 +105,6 @@ export function Editor({
     }
     if (
       !details.title ||
-      !details.category ||
       invite?.length === 0 ||
       !slots.length ||
       slots.length > 53 ||
@@ -175,9 +174,8 @@ export function Editor({
           <input
             name="category"
             list="categories"
-            required
             maxLength={48}
-            placeholder={t.other}
+            placeholder={t.uncategorized}
             defaultValue={event && categoryLabel(event, t)}
           />
         </label>
@@ -289,11 +287,11 @@ export function Editor({
         )}
         <div className="ev-options">
           <label>
-            <input type="checkbox" name="rsvp" defaultChecked={event?.rsvp ?? true} />
+            <input type="checkbox" name="rsvp" defaultChecked={event?.rsvp ?? false} />
             {t.rsvp}
           </label>
           <label>
-            <input type="checkbox" name="attendance" defaultChecked={event?.attendance ?? true} />
+            <input type="checkbox" name="attendance" defaultChecked={event?.attendance ?? false} />
             {t.take}
           </label>
         </div>

@@ -81,6 +81,7 @@
   gap: .75rem;
 }
 .material-open { border: 0; background: transparent; text-align: start; font: inherit; cursor: pointer; }
+.material-row .file-row__open[data-event-target] { background: var(--brand-soft); box-shadow: inset 3px 0 var(--brand); }
 .material-row .file-row__name { color: var(--ink); }
 /* Keep the localized category's line height when the URL uses different glyphs. */
 .file-row__size[data-link-kind] { position: relative; }

@@ -85,12 +85,26 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
     return () => onDirectoryChange(undefined);
   }, [displayed, onDirectoryChange]);
   const location = useLocation();
+  const eventMaterial = location.state?.eventMaterial;
+  const entry = eventMaterial ? directory?.items.find(item => item.id === eventMaterial) : undefined;
   const [openedFromEvent, setOpenedFromEvent] = useState<string>();
-  if (directory && location.state?.eventMaterial && openedFromEvent !== location.key) {
+  if (entry && openedFromEvent !== location.key) {
     setOpenedFromEvent(location.key);
-    const entry = directory.items.find(item => item.id === location.state.eventMaterial);
-    if (entry && (entry.kind === "text" || entry.kind === "file")) setTask({ action: "view", entry });
+    if (entry.kind === "text" || entry.kind === "file") setTask({ action: "view", entry });
   }
+  const eventLink = useRef<HTMLAnchorElement>(null);
+  const eventLinkId = entry?.kind === "link" ? entry.id : undefined;
+  useEffect(() => {
+    const link = eventLink.current;
+    if (!link) return;
+    // The parent restores the directory viewport when it receives this listing.
+    const frame = requestAnimationFrame(() => {
+      if (link !== eventLink.current || document.activeElement !== document.body) return;
+      link.focus({ preventScroll: true });
+      link.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [eventLinkId, location.key]);
   const currentFolder = displayed?.ancestors.at(-1);
   const setlist = currentFolder?.isSetlist;
   const canAdd = upload || (arrange && !!setlist);
@@ -470,6 +484,8 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
         <p>{t(loadIssue === 401 || loadIssue === 403 ? "materials.membersOnly" : loadIssue === 404 ? "materials.folderMissing" : writable ? "materials.loadFailed" : "materials.onlineOnly")}</p>
         {writable && available && <Button className="secondary-button" onPress={retryDirectory}>{t("retry")}</Button>}
       </div>}
+      {directory && eventMaterial && eventMaterial !== folderId && !entry && !query && loadIssue === null &&
+        <p role="status">{t("materials.noMatch")}</p>}
       {!task && message && <p role="alert">{message}</p>}
       {displayed && (shownItems.length ? <ul className="file-list library-workspace material-list" aria-label={t("materials.title")}>
         {shownItems.map((item, position) => {
@@ -512,7 +528,8 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
               {openMenu => actions ? <>{actions.link}{actions.controls}</>
                 : item.kind === "folder" ? <FileOpenLink className="file-row__open" onClick={onFolderOpen} to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
                 : score ? <Link className="file-row__open" to={readerHref({ choirId, scoreId: score.id, experience: false })}>{content}</Link>
-                : linkUrl ? <a className="file-row__open" aria-label={`${name} ${detail}`} href={linkUrl} target="_blank" rel="noopener noreferrer">{content}</a>
+                : linkUrl ? <a ref={item.id === eventLinkId ? eventLink : undefined} data-event-target={item.id === eventLinkId || undefined}
+                    className="file-row__open" aria-label={`${name} ${detail}`} href={linkUrl} target="_blank" rel="noopener noreferrer">{content}</a>
                 : item.kind === "score" ? <div className="file-row__open">{content}</div>
                 : isMaterialPdf(item) ? <FileOpenButton className="file-row__open material-open" onLongPress={openMenu} onClick={() => show({ action: "view", entry: item })}>{content}</FileOpenButton>
                 : <button type="button" className="file-row__open material-open" onClick={() => show({ action: "view", entry: item })}>{content}</button>}

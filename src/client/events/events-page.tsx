@@ -165,7 +165,8 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
   const { events, actor, take } = data;
   const event = events.find((e) => e.id === eventId);
   const resources = new Set(data.resources.map((r) => r.id));
-  const categories = new Map(events.map((e) => [categoryKey(e), categoryLabel(e, t)]));
+  const categories = new Map(events.map((e) => [categoryKey(e), categoryLabel(e, t) || t.uncategorized]));
+  if (category && !categories.has(category)) filter("");
   const list = events.filter((e) => !category || categoryKey(e) === category);
   const start = startOfWeek(dateCursor, locale);
   const week = view === "week" && !focused;
@@ -210,7 +211,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
     );
   if (!event)
     return (
-      <main className="ev" data-month={view === "month" || undefined}>
+      <main className="ev ev-overview" data-month={view === "month" || undefined}>
         <TaskHeader
           title={t.title}
           backTo={home}
@@ -228,7 +229,6 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
             )
           }
         />
-        {status}
         <div className="ev-views">
           <nav aria-label={t.title}>
             {tabs.map((k) => {
@@ -236,7 +236,9 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
               return (
                 <Link
                   key={k}
-                  onClick={() => focusDay(false)}
+                  onClick={() => {
+                    if (view !== k) focusDay(false);
+                  }}
                   replace
                   to={root + (k === "upcoming" ? "" : "/" + k)}
                   aria-current={view === k ? "page" : undefined}
@@ -262,6 +264,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
             </label>
           )}
         </div>
+        {status}
         {calendar && (
           <Calendar
             mode={view}
@@ -290,6 +293,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
             {visible.map((e, i) => {
               const mine = e.people.find((p) => p.member === actor);
               const today = day(e.starts, zone) === localToday.toString();
+              const label = categoryLabel(e, t);
               const count = e.resources.filter((id) => resources.has(id)).length;
               let state = "";
               if (e.cancelled) state = t.cancelled;
@@ -321,15 +325,17 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
                           </span>
                         )}
                       </strong>
-                      <span className="ev-meta">
-                        <span>{categoryLabel(e, t)}</span>
-                        {e.place && (
-                          <span>
-                            <MapPin size={15} aria-hidden="true" />
-                            {e.place}
-                          </span>
-                        )}
-                      </span>
+                      {(label || e.place) && (
+                        <span className="ev-meta">
+                          {label && <span>{label}</span>}
+                          {e.place && (
+                            <span>
+                              <MapPin size={15} aria-hidden="true" />
+                              {e.place}
+                            </span>
+                          )}
+                        </span>
+                      )}
                     </span>
                     {state && (
                       <span
@@ -357,6 +363,9 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
   const following = laterRevisions(e, events, now);
   const pending = queue.filter((q) => q.id === e.id);
   const people = e.people.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const summary = [categoryLabel(e, t), e.cancelled ? t.cancelled : started ? (e.ends <= now ? t.ended : t.ongoing) : ""]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <main className="ev">
       <TaskHeader
@@ -375,10 +384,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
       />
       {status}
       <article>
-        <small>
-          {categoryLabel(e, t)}
-          {e.cancelled ? " · " + t.cancelled : started ? " · " + (e.ends <= now ? t.ended : t.ongoing) : ""}
-        </small>
+        {summary && <small>{summary}</small>}
         <h2>{e.title}</h2>
         <p className="ev-info">
           <Clock3 aria-hidden="true" />
