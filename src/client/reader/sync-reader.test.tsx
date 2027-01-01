@@ -38,7 +38,10 @@ it("uses the returned cursor and visible layer set for the next page", async () 
   expect(second.searchParams.get("cursor")).toBe("500");
   expect(JSON.parse(second.searchParams.get("layerIds")!)).toEqual([layer.id]);
 });
-it.each([503, 403])("handles a later annotation page returning %s after the score opens", async status => {
+it.each([
+  [503, null, false], [403, null, false], [404, "<html>proxy</html>", false], [404, '{"error":"not_found"}', false],
+  [403, '{"error":"forbidden"}', true], [404, '{"error":"score_not_found"}', true],
+] as const)("handles a later annotation page returning %s %s after the score opens", async (status, body, revoked) => {
   let releaseNextPage!: (response: Response) => void;
   const nextPage = new Promise<Response>(resolve => { releaseNextPage = resolve; });
   let reads = 0;
@@ -54,10 +57,10 @@ it.each([503, 403])("handles a later annotation page returning %s after the scor
       expect(view.result.current.snapshot.capability).toBe("preparing");
     });
     const document = view.result.current.snapshot.document;
-    await act(async () => releaseNextPage(new Response(null, { status })));
+    await act(async () => releaseNextPage(new Response(body, { status })));
     await waitFor(() => expect(view.result.current.snapshot.capability).toBe("failed"));
-    if (status === 403) {
-      expect(view.result.current.snapshot.accessDenied).toBe(true);
+    if (revoked) {
+      expect(view.result.current.snapshot.accessDenied).toBe(status === 403);
       expect(view.result.current.snapshot.document).toBeNull();
     } else {
       expect(view.result.current.snapshot.document).toBe(document);
@@ -113,7 +116,7 @@ it("publishes a manual permission failure to the already-open reader", async () 
   const unsubscribe = subscribeReaderSync(workspace, listener);
   try {
     await syncReader(workspace);
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: "forbidden" }, { status: 403 }));
     await expect(syncReader(workspace)).rejects.toThrow("reader_sync_failed");
     expect(listener).toHaveBeenLastCalledWith({ state: "permission-denied" });
   } finally { unsubscribe(); }

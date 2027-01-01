@@ -1,7 +1,7 @@
 import { readerSyncResponseSchema, type ReaderSyncResponse } from "../../shared/reader-sync";
 import type { ScoreSummary } from "../../shared/scores";
 import { applyPulledAnnotations, removeCachedPublications } from "../annotations/annotation-state";
-import { applyLayerCapabilities, syncAnnotations, withScoreSyncLock } from "../annotations/sync";
+import { applyLayerCapabilities, handleScoreReadFailure, syncAnnotations, withScoreSyncLock } from "../annotations/sync";
 import { DiagnosticResponseError, diagnosticFetch, parseDiagnosticResponse } from "../diagnostics/diagnostics";
 import { untilAborted } from "../platform/abortable";
 import { localDatabase } from "../platform/local-database";
@@ -13,10 +13,8 @@ export class ReaderExperienceRequiredError extends Error {
 }
 
 export class ReaderSyncError extends Error {
-  constructor(readonly status: number) { super("reader_sync_failed"); }
-  get state() {
-    if (this.status === 401 || this.status === 403) return "permission-denied" as const;
-    return this.status === 404 ? "missing" as const : "service-unavailable" as const;
+  constructor(readonly status: number, readonly state: "permission-denied" | "missing" | "service-unavailable") {
+    super("reader_sync_failed");
   }
 }
 type ReaderSyncState = ReaderSyncResponse | { state: "experience-required" | "permission-denied" | "missing" | "network-unavailable" | "service-unavailable" };
@@ -102,16 +100,7 @@ async function read(workspace: LocalWorkspace, signal: AbortSignal, confirmScore
     } }), signal);
     await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
     if (!response.ok) {
-      // Only a confirmed owner mismatch invalidates this workspace. An HTTP
-      // conflict alone says nothing about the account or the score's existence.
-      if (response.status === 409) {
-        const body: unknown = await response.json().catch(() => null);
-        if (body && typeof body === "object" && "error" in body && body.error === "identity_changed") {
-          throw new LocalWorkspaceOwnerChangedError();
-        }
-      }
-      if ([401, 403, 404].includes(response.status)) await removeCachedPublications(workspace);
-      throw new ReaderSyncError(response.status);
+      throw new ReaderSyncError(response.status, await handleScoreReadFailure(workspace, response, signal));
     }
     const result = await parseDiagnosticResponse(response, readerSyncResponseSchema);
     await assertLocalWorkspaceActive(workspace); signal.throwIfAborted();
