@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 import { Button } from "react-aria-components";
 import { useIsSSR } from "react-aria";
 import { Navigate, useLocation } from "react-router-dom";
-import { getMessages, useAppLocale, sourceLocale } from "../../i18n";
+import { getMessages, useAppLocale } from "../../i18n";
 import { authClient } from "../auth/auth-client";
 import { MarketingPage } from "./marketing-page";
 import "../settings/settings-ux.css";
@@ -31,10 +31,8 @@ function trackLogin(link: HTMLAnchorElement | null) {
 
 export function MarketingHome() {
   const hydrating = useIsSSR();
-  const { locale: preferred } = useAppLocale();
-  const { pathname, hash, search } = useLocation();
-  // Only the neutral URL can have a different saved/browser language than its HTML.
-  const locale = hydrating && pathname === "/" ? sourceLocale : preferred;
+  const { locale } = useAppLocale();
+  const { hash, search } = useLocation();
   const session = authClient.useSession();
   const t = getMessages(locale, "entry");
   const content = useProductIntro();

@@ -46,22 +46,28 @@ it("keeps discovery on public pages and private responses out of search", async 
   const key = "public-intro/site/index.html";
   await env.FRONTEND_RELEASES!.put(key, "legacy");
   expect(await (await call("/faq")).text()).toBe("legacy");
-  expect((await call("/en/")).status).toBe(503);
-  await env.FRONTEND_RELEASES!.put(key, "<h1>合谱</h1>", { customMetadata: { pages: A } });
-  await env.FRONTEND_RELEASES!.put(`public-intro/site/pages/${A}/en.txt`, '<html lang="en"><title>English</title><div id="root"><h1>Choir</h1></div></html>');
-  const home = await call("/en/?source=test");
+  expect((await call("/zh/")).status).toBe(503);
+  await env.FRONTEND_RELEASES!.put(key, "<h1>SamePage</h1>", { customMetadata: { pages: A } });
+  await env.FRONTEND_RELEASES!.put(`public-intro/site/pages/${A}/zh.txt`, '<html lang="zh-Hans"><title>简体中文</title><div id="root"><h1>合唱</h1></div></html>');
+  const home = await call("/zh/?source=test");
   expect(home.headers.has("X-Robots-Tag")).toBe(false);
-  expect(await home.text()).toBe('<html lang="en"><title>English</title><div id="root"><h1>Choir</h1></div></html>');
+  expect(await home.text()).toBe('<html lang="zh-Hans"><title>简体中文</title><div id="root"><h1>合唱</h1></div></html>');
   const etag = home.headers.get("ETag")!;
-  const head = await call("/en/", { method: "HEAD" });
+  const head = await call("/zh/", { method: "HEAD" });
   expect(head.headers.get("ETag")).toBe(etag);
   expect(head.body).toBeNull();
-  expect((await call("/en/", { headers: { "If-None-Match": etag } })).status).toBe(304);
-  expect(await (await call("/", { headers: { "If-None-Match": etag } })).text()).toContain("合谱");
-  expect((await call("/en/missing")).status).toBe(404);
+  expect((await call("/zh/", { headers: { "If-None-Match": etag } })).status).toBe(304);
+  expect(await (await call("/", { headers: { "If-None-Match": etag } })).text()).toContain("SamePage");
+  expect((await call("/zh/missing")).status).toBe(404);
   expect(await (await call("/robots.txt")).text()).toContain("Sitemap: https://samepage.clyapps.com/sitemap.xml");
   const sitemap = await (await call("/sitemap.xml")).text();
-  expect(sitemap).toContain("/en/</loc>");
+  for (const path of ["/zh/", "/help", "/faq"]) expect(sitemap).toContain(path + "</loc>");
+  expect(sitemap).not.toContain("/en/");
+  for (const path of ["/en", "/en/"]) {
+    const alias = await call(path + "?source=test");
+    expect(alias.status).toBe(308);
+    expect(alias.headers.get("Location")).toBe("/?source=test");
+  }
   expect(sitemap).not.toMatch(/\/(app|choirs|api|sample)\b/);
   for (const path of ["/app/drives", "/choirs/deep", "/api/auth/get-session", "/?join=1"]) {
     expect((await call(path)).headers.get("X-Robots-Tag")).toContain("noindex");

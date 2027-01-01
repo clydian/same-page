@@ -39,6 +39,9 @@ test("invited guest crosses isolated browsers and cold-starts with only the copi
     if (/\/(?:pdf\.worker-|musicxml-engine-|sonivox\.sf2)/.test(new URL(request.url()).pathname)) heavy.push(request.resourceType());
   });
   await external.goto(fixture.origin);
+  await external.getByRole("button", { name: "Language", exact: true }).click();
+  await external.getByRole("menuitemradio", { name: "简体中文", exact: true }).click();
+  await expect(external).toHaveURL(fixture.origin + "/zh/");
   await external.getByRole("button", { name: "主导航" }).click();
   await external.getByRole("menuitem", { name: "FAQ" }).click();
   await expect(external).toHaveURL(fixture.origin + "/faq");
