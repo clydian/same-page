@@ -11,6 +11,7 @@ import { guestOwnerSystemKey, localDatabase } from "../platform/local-database";
 import { captureOfflineFileFence } from "../offline/preparation-tasks";
 import { authenticatedLocalOwnerKey, createLocalWorkspace, experienceOwnerKey, resolveLocalWorkspace, type LocalWorkspaceOwnerKey } from "../platform/local-workspace";
 import { untilAborted } from "../platform/abortable";
+import { findVerifiedOfflineScore } from "../offline/offline-score-verification";
 import { useOfflineScore } from "../offline/use-offline-score";
 import { acquireReaderDocument } from "../reader/reader-document-cache";
 import { loadPdfDocument, type PdfDocumentSource, type PdfLoadProgress } from "../reader/pdf-document";
@@ -145,8 +146,24 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
       };
       lease = targetWorkspace ? acquireReaderDocument({ ...targetWorkspace, source, sourceKind: "cloud", versionId: score.currentVersion.id, onProgress }) : null;
       task = lease ? null : loadPdfDocument(source, score.currentVersion.id, onProgress);
-      const document = lease ? await lease.promise : (await task!.promise).document;
+      const cloud = lease ? lease.promise : task!.promise.then(result => result.document);
+      // A tap can beat the row's live query. Join its verification without
+      // delaying a first download. Only the current version can win locally.
+      const local = targetWorkspace && offline?.scopeKey !== targetWorkspace.scopeKey
+        ? untilAborted(findVerifiedOfflineScore(targetWorkspace), AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]))
+          .then(record => {
+            if (record?.versionId !== score.currentVersion.id) throw new Error("offline_version_unavailable");
+            return null;
+          })
+        : null;
+      // Preserve the original download error when neither source is usable.
+      const document = local ? await Promise.any([cloud, local]).catch(() => cloud) : await cloud;
       if (cancelled) return;
+      if (!document) {
+        abort.abort();
+        if (selection?.request === current) selection.navigate();
+        return;
+      }
       // A successful library open owns verification through navigation, using
       // the complete download or the bytes of an already decoded document.
       const bytes = downloadedPdf;

@@ -4,6 +4,11 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { PreparedScoreLink } from "./prepared-score-link";
 import { cancelScoreOpenings } from "./score-openings";
 
+const inspect = vi.hoisted(() => vi.fn());
+vi.mock("../offline/offline-score-verification", async importOriginal => ({
+  ...await importOriginal<typeof import("../offline/offline-score-verification")>(),
+  findVerifiedOfflineScore: inspect,
+}));
 const load = vi.hoisted(() => vi.fn());
 const offline = vi.hoisted(() => ({ ready: false }));
 vi.mock("../reader/reader-document-cache", () => ({ acquireReaderDocument: load }));
@@ -21,7 +26,7 @@ function pending() {
   return { promise, resolve, reject, release: vi.fn() };
 }
 afterEach(() => { cancelScoreOpenings(); vi.useRealTimers(); });
-beforeEach(() => { offline.ready = false; load.mockReset(); });
+beforeEach(() => { offline.ready = false; load.mockReset(); inspect.mockReset().mockResolvedValue(null); });
 it("keeps failed uncached opens in the list and retries by clicking again", async () => {
   const task = pending(); load.mockReturnValue(task);
   render(<MemoryRouter initialEntries={["/choirs/drive"]}>{row()}<Route /></MemoryRouter>);
@@ -38,15 +43,19 @@ it("keeps failed uncached opens in the list and retries by clicking again", asyn
   expect(screen.getByLabelText("当前位置")).toHaveTextContent("/choirs/drive/scores/score");
   expect(task.release).toHaveBeenCalledTimes(1);
 });
-it.each(["cancel", "unmount", "another score", "session change", "version change"])("ignores late completion after %s", async reason => {
+it.each(["cancel", "revocation", "unmount", "another score", "session change", "version change"])("ignores late completion after %s", async reason => {
+  const local = pending();
+  inspect.mockReturnValueOnce(local.promise);
   const task = pending(), next = pending(); load.mockReturnValueOnce(task).mockReturnValueOnce(next);
   const view = render(<MemoryRouter initialEntries={["/choirs/drive"]}>{row()}{row("next")}<Route /></MemoryRouter>);
   fireEvent.click(screen.getByRole("link", { name: "score" }));
   if (reason === "cancel") fireEvent.click(screen.getByRole("button", { name: /取消打开/ }));
+  if (reason === "revocation") cancelScoreOpenings(score.choirId);
   if (reason === "session change") view.rerender(<MemoryRouter>{row("score", "new-session")}<Route /></MemoryRouter>);
   if (reason === "version change") view.rerender(<MemoryRouter>{row("score", "session", "v2")}<Route /></MemoryRouter>);
   if (reason === "unmount") view.rerender(<MemoryRouter><Route /></MemoryRouter>);
   if (reason === "another score") fireEvent.click(screen.getByRole("link", { name: "next" }));
+  await act(async () => local.resolve({ versionId: "v1" }));
   await act(async () => task.resolve({}));
   expect(screen.getByLabelText("当前位置")).toHaveTextContent(/^\/choirs\/drive$/);
 });
@@ -56,6 +65,27 @@ it("opens a verified cached score without a cloud load", () => {
   fireEvent.click(screen.getByRole("link", { name: "score" }));
   expect(load).not.toHaveBeenCalled();
   expect(screen.getByLabelText("当前位置")).toHaveTextContent("/scores/score");
+});
+it.each(["pending", "failed"])("uses a matching late offline verification with a %s download", async state => {
+  const local = pending(), cloud = pending();
+  inspect.mockReturnValueOnce(local.promise);
+  load.mockReturnValueOnce(cloud);
+  render(<MemoryRouter>{row()}<Route /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("link", { name: "score" }));
+  if (state === "failed") await act(async () => cloud.reject(new TypeError("Failed to fetch")));
+  await act(async () => local.resolve({ versionId: "v1" }));
+  expect(screen.getByLabelText("当前位置")).toHaveTextContent("/scores/score");
+  expect(cloud.release).toHaveBeenCalledOnce();
+});
+it("does not open a saved older version when the requested version fails", async () => {
+  const cloud = pending();
+  inspect.mockResolvedValueOnce({ versionId: "old" });
+  load.mockReturnValueOnce(cloud);
+  render(<MemoryRouter>{row()}<Route /></MemoryRouter>);
+  fireEvent.click(screen.getByRole("link", { name: "score" }));
+  await act(async () => cloud.reject(new TypeError("Failed to fetch")));
+  expect(screen.getByRole("alertdialog")).toBeVisible();
+  expect(screen.getByLabelText("当前位置")).toHaveTextContent(/^\/$/);
 });
 it.each(["ctrlKey", "metaKey"])("preserves modified %s links", modifier => {
   render(<MemoryRouter>{row()}</MemoryRouter>);
