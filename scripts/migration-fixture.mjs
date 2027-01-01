@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { getPlatformProxy, unstable_splitSqlQuery } from "wrangler";
+import { unstable_splitSqlQuery } from "wrangler";
+import { openFixtureStorage } from "./fixture-storage.mjs";
 
 // Every suite owns a fresh local D1. Close workerd before letting the actual
 // deployment helpers use Wrangler CLI against this same private store.
@@ -14,7 +15,7 @@ export async function createMigrationFixture() {
     platform = undefined;
   }
   async function execute(sql) {
-    platform ??= await getPlatformProxy({ persist: { path: join(root, "v3") }, remoteBindings: false });
+    platform ??= await openFixtureStorage(root, new URL("../wrangler.jsonc", import.meta.url));
     const { DB } = platform.env;
     const statements = unstable_splitSqlQuery(sql);
     const results = await DB.batch(statements.map(statement => DB.prepare(statement)));
