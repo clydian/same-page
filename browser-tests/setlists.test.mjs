@@ -163,7 +163,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await page.route(replacement + "/pdf", route => route.fulfill({ status: 503 }));
   await saveAll();
   await expect(page.getByRole("dialog").getByRole("alert").getByRole("listitem")).toHaveText([b], { timeout: 30000 });
-  await button("取消").click();
+  await page.getByRole("dialog").getByRole("button", { name: "取消", exact: true }).click();
   await context.setOffline(true);
   await page.reload();
   await expect(names).toHaveText([b, a, b]);
