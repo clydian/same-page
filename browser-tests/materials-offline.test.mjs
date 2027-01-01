@@ -165,7 +165,12 @@ for (const [engine, viewport] of [[chromium, { width: 390, height: 844 }], [webk
     await context.setOffline(true);
     await expect(button("保存")).toBeDisabled();
     await expect(dialog.getByRole("textbox").first()).toHaveValue("临时填写的标题");
-    await close();
+    await button("关闭").click();
+    await button("继续编辑").click();
+    await expect(dialog.getByRole("textbox").first()).toHaveValue("临时填写的标题");
+    await button("关闭").click();
+    await button("放弃修改").click();
+    await expect(dialog).toHaveCount(0);
     await tab("乐谱").click();
     await tab("资料").click();
     const sort = page.getByRole("button", { name: /^按格式排序/ });
