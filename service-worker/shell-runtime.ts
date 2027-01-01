@@ -441,7 +441,7 @@ export class ShellRuntime {
         shell = await readShell();
         if (!shell) throw new Error('shell_disappeared');
       }
-      // For a healthy shell, this locked check is the only release readback.
+      // Only an already healthy active shell can defer readback to the page.
       await this.permission?.displayed(record.buildId, cached ? "cached-navigation" : "normal");
       if (record.candidateOnly) await this.locked(() => this.permitDisplay(record));
       return shell;

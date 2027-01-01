@@ -1,6 +1,7 @@
 import { useMessages } from "../../i18n";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { refreshReleaseChannel, releaseChangeKey, selectReleaseChannel, useReleaseChannel } from "./release-channel";
+import { buildId } from "../../shared/build";
 import { useUpdateStatus } from "./use-update-status";
 declare const __SAME_PAGE_RELEASE_CHANNELS__: boolean;
 const enabled = () => typeof __SAME_PAGE_RELEASE_CHANNELS__ === "boolean" && __SAME_PAGE_RELEASE_CHANNELS__;
@@ -31,6 +32,17 @@ export function ReleaseChannelPicker() {
 }
 // Keep cross-window and foreground authority readback without a global visual label.
 export function ReleaseChannelMonitor() {
+  const target = useReleaseChannel().target?.target;
+  const { phase } = useUpdateStatus();
+  const checked = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    // A late readback can arrive after startup checked the old build. Wake
+    // the controller once per changed target, respecting cancellation/backoff.
+    if (!enabled() || !target || target === buildId) { checked.current = undefined; return; }
+    if (!navigator.onLine || (phase !== "current" && phase !== "offline") || checked.current === target) return;
+    checked.current = target;
+    window.dispatchEvent(new Event("same-page-check-update"));
+  }, [target, phase]);
   useEffect(() => {
     if (!enabled()) return;
     const check = () => { void refreshReleaseChannel().catch(() => undefined); };
