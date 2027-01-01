@@ -3,11 +3,20 @@ import { BottomNavigation } from "../components/bottom-navigation";
 import { ConnectionHelp } from "../connection/connection-control";
 import { useMessages } from "../../i18n";
 import type { ReactNode } from "react";
+import { useMatch } from "react-router-dom";
 import { DriveHeader } from "./drive-header";
 
-// Startup, route-code loading and directory loading use the same drive layout.
-export function DrivePage({ choirId, choirName, header, children, connectionHelp, insideFiles }: {
-  choirId: string; choirName?: string; header?: ReactNode; children?: ReactNode; connectionHelp?: ReactNode; insideFiles?: boolean;
+// Keep a pressed tab mounted while Suspense replaces the loading view.
+export function DrivePage({ choirId, children }: { choirId: string; children?: ReactNode }) {
+  const materials = useMatch("/choirs/:choirId/materials/*");
+  return <>
+    {children ?? <DriveContent choirId={choirId} />}
+    <BottomNavigation choirId={choirId} active="files" parent={materials ? `/choirs/${encodeURIComponent(choirId)}` : undefined} />
+  </>;
+}
+
+export function DriveContent({ choirId, choirName, header, children, connectionHelp }: {
+  choirId: string; choirName?: string; header?: ReactNode; children?: ReactNode; connectionHelp?: ReactNode;
 }) {
   const t = useMessages("library");
   return <div className="app-page drive-page" data-no-native-selection onContextMenu={event => {
@@ -23,6 +32,5 @@ export function DrivePage({ choirId, choirName, header, children, connectionHelp
     {children ?? <main className="page-shell file-library">
       <LoadingStatus page>{t("driveLoadingSheetMusic")}</LoadingStatus>
     </main>}
-    <BottomNavigation choirId={choirId} active="files" parent={insideFiles ? `/choirs/${encodeURIComponent(choirId)}` : undefined} />
   </div>;
 }

@@ -7,6 +7,9 @@
   padding-block-end: calc(var(--safe-bottom) + var(--bottom-navigation-height));
 }
 
+/* The files route also serves join and error screens without tabs. */
+.page-with-footer > .app-page:not(.drive-page) ~ .bottom-navigation { display: none; }
+
 .bottom-navigation {
   position: fixed;
   z-index: 20;

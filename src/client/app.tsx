@@ -9,6 +9,7 @@ import { reloadAfterJoin } from "./connection/connection";
 import { InstallProvider } from "./install/install-provider";
 import { LogoutProvider } from "./auth/logout";
 import { NavigationProvider } from "./navigation/navigation";
+import { DrivePage } from "./score-library/drive-page";
 import { OrdinaryPage } from "./components/ordinary-page";
 import { PreloadedRoute, RouteContent, RouteFeedback } from "./components/route-content";
 import { lazy, useEffect, useLayoutEffect, useState, type ComponentType } from "react";
@@ -172,8 +173,10 @@ function WorkspaceConnectionLayout() {
 }
 
 function DriveFilesRoute() {
-  const { choirId } = useParams();
-  return <PreloadedRoute key={choirId} route={libraryRoute} resetKey={choirId} />;
+  const { choirId = "" } = useParams();
+  return <DrivePage choirId={choirId}>
+    <PreloadedRoute key={choirId} route={libraryRoute} resetKey={choirId} />
+  </DrivePage>;
 }
 
 function RouteScrollReset() {

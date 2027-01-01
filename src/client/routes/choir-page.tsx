@@ -64,7 +64,7 @@ import {
 import { formatBytes } from "../score-library/library-format";
 import { UploadDialog } from "../score-library/upload-dialog";
 
-import { DrivePage } from "../score-library/drive-page";
+import { DriveContent } from "../score-library/drive-page";
 import { DriveHeader } from "../score-library/drive-header";
 import { MaterialsSortControl, ScoreSortControl } from "../score-library/library-sort-control";
 import { UploadFab } from "../score-library/upload-fab";
@@ -345,10 +345,10 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     {!materials && searchMessage && <p>{searchMessage}<Button onPress={() => void refresh()}>{t("retry")}</Button></p>}
   </div>;
   if (access.kind !== "opened" || (materials && !member)) {
-    return <><DrivePage choirId={choirId} insideFiles={Boolean(materials)} connectionHelp={connectionHelp} header={header}>
+    return <><DriveContent choirId={choirId} connectionHelp={connectionHelp} header={header}>
       {materials ? <main className="page-shell file-library">{loading ? <LoadingStatus page>{t("materials.loading")}</LoadingStatus>
         : <p role="status">{t(online ? "materials.membersOnly" : "materials.onlineOnly")}</p>}</main> : undefined}
-    </DrivePage>{!materials && attachmentDialog}</>;
+    </DriveContent>{!materials && attachmentDialog}</>;
   }
   const { choir, result } = access;
   const capabilities = result.permissions.capabilities;
@@ -442,7 +442,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   };
 
   if (materials && userId) {
-    return <><DrivePage choirId={choirId} insideFiles connectionHelp={connectionHelp} header={editingMaterialOrder && inSetlist ? false : header}>
+    return <><DriveContent choirId={choirId} connectionHelp={connectionHelp} header={editingMaterialOrder && inSetlist ? false : header}>
       <FeedbackMessage feedback={feedback} />
       <MaterialsView key={materialViewKey} reconnect={writable ? undefined : refresh} rootActions={materialActions} sessionId={presentationSessionId}
         choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
@@ -450,13 +450,13 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         onManualOrderSaved={() => updateMaterialsSort("manual")}
         onFolderOpen={() => rememberMaterials()} onDirectoryChange={setMaterialDirectory} scoreActions={scoreActions}
         writable={writable} capabilities={capabilities} canArrangeSetlists={result.permissions.rehearsal?.canArrangeSetlists} scores={result.scores} />
-    </DrivePage>
+    </DriveContent>
     {attachmentSelection && rowScores.some(score => score.id === attachmentSelection.score.id) && attachmentDialog}
     {playbackScore && referenceIds.has(playbackScore.id) && playbackDialog}</>;
   }
 
   return (
-    <><DrivePage choirId={choirId} connectionHelp={connectionHelp} header={header}>
+    <><DriveContent choirId={choirId} connectionHelp={connectionHelp} header={header}>
       <PullToRefresh key={`${cacheOwner}:${choirId}`} onRefresh={async () => {
         await refresh();
         if (library.getSnapshot().refreshMessage) throw new Error("drive_refresh_failed");
@@ -557,7 +557,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
           }}
         />
       ) : null}
-    </DrivePage>{attachmentDialog}
+    </DriveContent>{attachmentDialog}
     {playbackDialog}</>
   );
 }
