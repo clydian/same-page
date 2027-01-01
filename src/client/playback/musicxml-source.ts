@@ -63,10 +63,13 @@ const identityChanged = (reason: unknown) => reason instanceof Error && ['offlin
 // An initial guardrail, to be tuned with device Blob+SHA measurements. A stalled
 // local store must not keep a working network request behind an unbounded read.
 const LOCAL_READ_BUDGET_MS = 250;
+// Explicit offline preparation has no network fallback for local checks.
+// Allow storage contention without leaving a stalled check pending forever.
+const SAVE_CHECK_BUDGET_MS = 15_000;
 type MusicXmlAccess = Awaited<ReturnType<typeof captureMusicXmlAccess>>;
 const localStorageTimeout = new Error('musicxml_local_storage_timeout');
 
-async function withLocalReadBudget<T>(signal: AbortSignal, localAbort: AbortController, read: (signal: AbortSignal) => Promise<T>) {
+async function withLocalReadBudget<T>(signal: AbortSignal, localAbort: AbortController, budgetMs: number, read: (signal: AbortSignal) => Promise<T>) {
   const attempt = AbortSignal.any([signal, localAbort.signal]);
   attempt.throwIfAborted();
   let onAbort!: () => void;
@@ -74,7 +77,7 @@ async function withLocalReadBudget<T>(signal: AbortSignal, localAbort: AbortCont
     onAbort = () => reject(attempt.reason);
     attempt.addEventListener('abort', onAbort, { once: true });
   });
-  const timer = setTimeout(() => localAbort.abort(localStorageTimeout), LOCAL_READ_BUDGET_MS);
+  const timer = setTimeout(() => localAbort.abort(localStorageTimeout), budgetMs);
   try {
     return await Promise.race([interrupted, read(attempt)]);
   } finally {
@@ -85,7 +88,7 @@ async function withLocalReadBudget<T>(signal: AbortSignal, localAbort: AbortCont
 
 async function boundedLocalPreparation(accessRead: Promise<{ access: MusicXmlAccess } | { reason: unknown }>, preparation: ReturnType<typeof acquirePlaybackPreparation>, signal: AbortSignal, localAbort: AbortController) {
   try {
-    return await withLocalReadBudget(signal, localAbort, async attempt => {
+    return await withLocalReadBudget(signal, localAbort, LOCAL_READ_BUDGET_MS, async attempt => {
       const captured = await accessRead;
       attempt.throwIfAborted();
       if ('reason' in captured) {
@@ -147,7 +150,7 @@ function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, cu
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
       // Capture the new explicit save's fences before fresh server authorization.
-      const access = await withLocalReadBudget(signal, localAbort, async attempt => {
+      const access = await withLocalReadBudget(signal, localAbort, SAVE_CHECK_BUDGET_MS, async attempt => {
         const access = await captureMusicXmlAccess(source, attempt);
         await access.assertCurrent();
         attempt.throwIfAborted();
@@ -156,7 +159,7 @@ function lazyOriginalSave(source: PlaybackSource, openingSignal: AbortSignal, cu
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
       validateMusicXmlAttachment(source, await readPlaybackAttachment(source, signal));
-      await withLocalReadBudget(signal, localAbort, attempt => verifyFinalAccess(access, attempt));
+      await withLocalReadBudget(signal, localAbort, SAVE_CHECK_BUDGET_MS, attempt => verifyFinalAccess(access, attempt));
       signal.throwIfAborted();
       if (!current()) throw new Error('offline_identity_changed');
       await access.save(bytes, signal);
