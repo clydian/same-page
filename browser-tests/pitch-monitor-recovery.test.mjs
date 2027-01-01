@@ -68,7 +68,10 @@ for (const engine of [chromium, webkit]) test(`${engine.name()}: pitch monitor r
   await page.waitForTimeout(500);
   await page.evaluate(() => window.probe.context.suspend());
   await expect(restart).toBeVisible({ timeout: 8000 });
+  // Replaying the interrupted take must leave microphone recovery to Restart.
+  await button('回放录音').click();
   await expect(button('回放录音')).toBeEnabled();
+  await expect(restart).toBeVisible();
   assert.equal(await page.evaluate(() => window.probe.calls), 2);
   await restart.click();
   await expect(note).toContainText('A4');
