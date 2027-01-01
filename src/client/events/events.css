@@ -80,7 +80,8 @@
 .ev-editor { max-width: 40rem; margin: auto; }
 .ev-editor .task-header { position: sticky; top: var(--safe-top); z-index: 1; background: var(--canvas); }
 .ev-editor :is(input,textarea,select,summary) { scroll-margin-top: 6rem; }
-.ev .ev-group { padding-block: .55rem; }
+.ev .ev-group { min-width: 0; padding-block: .55rem; }
+.ev-editor fieldset:disabled { opacity: .7; }
 .ev .ev-editor .ev-name { font-size: 1.3rem; font-weight: 600; width: 100%; padding: .8rem 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin-bottom: .45rem; }
 .ev-field { display: grid; grid-template-columns: auto 1fr minmax(0, 62%); align-items: center; gap: .65rem; min-height: 48px; padding: .3rem 0; }
 .ev-field span, .ev .ev-times label { font-size: .94rem; }

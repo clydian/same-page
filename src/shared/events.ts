@@ -36,6 +36,9 @@ export type DriveEvent = Details &
     people: Participant[];
   };
 export type RecentEvent = Pick<DriveEvent, "id" | "starts" | "ends" | "title" | "place"> & {
+  // Absent on cached cards from older Workers.
+  actor?: string;
+  revision?: number;
   reply: Reply | "waiting";
 };
 export type RecentSchedule = { event: RecentEvent | null; refreshAt: number | null };

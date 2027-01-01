@@ -75,7 +75,7 @@ const recentSql = auth + `, visible AS MATERIALIZED (
           starts,position
  LIMIT 1
 )
-SELECT e.id,e.starts,v.ends,e.details->>'$.title' AS title,e.details->>'$.place' AS place,
+SELECT e.id,a.id AS actor,e.revision,e.starts,v.ends,e.details->>'$.title' AS title,e.details->>'$.place' AS place,
  CASE WHEN e.details->>'$.rsvp' AND ${invited} THEN coalesce(s.reply,'waiting') END AS reply,
  (SELECT min(starts) FROM visible WHERE starts>?3) AS nextStart
  FROM actor a LEFT JOIN closest v ON true LEFT JOIN drive_events e ON e.id=v.id

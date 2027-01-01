@@ -1,4 +1,4 @@
-import type { DriveEvent } from "../../shared/events";
+import type { DriveEvent, RecentEvent, Schedule } from "../../shared/events";
 import { useEffect, useState } from "react";
 
 export function useNow() {
@@ -13,6 +13,22 @@ export function useNow() {
     };
   }, []);
   return now;
+}
+
+// Project only confirmed card fields. Never promote a partial update to the
+// revision used for editing, marking attendance or reporting.
+export function displaySchedule(data: Schedule, card?: RecentEvent | null): Schedule {
+  if (!card || card.actor !== data.actor || card.revision == null) return data;
+  const event = data.events.find((e) => e.id === card.id);
+  if (!event || event.cancelled || event.revision > card.revision) return data;
+  const { starts, ends, title, place, reply } = card;
+  const people = reply && event.rsvp
+    ? event.people.map((p) => p.member === data.actor ? { ...p, reply: reply === "waiting" ? null : reply } : p)
+    : event.people;
+  const updated = { ...event, starts, ends, title, place, people };
+  const events = data.events.map((e) => e === event ? updated : e);
+  if (starts !== event.starts) events.sort((a, b) => a.starts - b.starts);
+  return { ...data, events };
 }
 
 export function nearest(events: DriveEvent[], now: number) {

@@ -31,7 +31,7 @@ import { useSchedule } from "./use-schedule";
 import { Editor } from "./editor";
 import { Statistics } from "./statistics";
 import { laterRevisions } from "./series";
-import { categoryKey, day } from "./report";
+import { attended, categoryKey, day } from "./report";
 import { categoryLabel, useLabels } from "./labels";
 import { readerHref } from "../reader/reader-entry";
 import { fromAbsolute, startOfWeek, today } from "@internationalized/date";
@@ -72,7 +72,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
   const t = useLabels(),
     nav = useNavigate();
   const root = "/choirs/" + encodeURIComponent(choirId) + "/events";
-  const { data, queue, issue, refresh, busy, mark, save, forget, conflicts, unconfirmed, setUnconfirmed, created } =
+  const { data, snapshot, recent, queue, issue, refresh, busy, mark, save, forget, conflicts, unconfirmed, setUnconfirmed, created } =
     useSchedule(userId, choirId, writable);
   const [category, filter] = useState(""),
     [search, find] = useState(""),
@@ -154,20 +154,43 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
       )}
     </>
   );
-  if (!data)
+  const facts = (e: Pick<DriveEvent, "title" | "starts" | "ends" | "place">, originalZone?: string) => (
+    <>
+      <h2>{e.title}</h2>
+      <p className="ev-info">
+        <Clock3 aria-hidden="true" />
+        <span>{eventDate(e, locale, now)}</span>
+        <span>{eventTimes(e, locale).join(" – ")}</span>
+      </p>
+      {originalZone && (
+        <div className="ev-meta">
+          {eventDate(e, locale, now, originalZone)} · {eventTimes(e, locale, originalZone).join(" – ")}
+        </div>
+      )}
+      {e.place && (
+        <p className="ev-info">
+          <MapPin aria-hidden="true" />
+          {e.place}
+        </p>
+      )}
+    </>
+  );
+  if (!data || !snapshot) {
+    const card = recent?.event;
     return (
       <main className="ev">
         <TaskHeader title={t.title} backTo={home} backBehavior="parent" />
         {status}
-        {!issue && writable && "…"}
+        {card && card.id === eventId ? <article>{facts(card)}</article> : !issue && writable && "…"}
       </main>
     );
+  }
   const { events, actor, take } = data;
   const event = events.find((e) => e.id === eventId);
   const resources = new Set(data.resources.map((r) => r.id));
   const categories = new Map(events.map((e) => [categoryKey(e), categoryLabel(e, t) || t.uncategorized]));
   if (category && !categories.has(category)) filter("");
-  const list = events.filter((e) => !category || categoryKey(e) === category);
+  const list = (view === "stats" ? snapshot.events : events).filter((e) => !category || categoryKey(e) === category);
   const start = startOfWeek(dateCursor, locale);
   const week = view === "week" && !focused;
   const visible = calendar
@@ -191,6 +214,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
           event={event}
           data={data}
           disabled={disabled}
+          saving={busy}
           save={save}
           close={close}
         />
@@ -361,7 +385,8 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
   );
   const change = { id: e.id, revision: e.revision };
   const following = laterRevisions(e, events, now);
-  const pending = queue.filter((q) => q.id === e.id);
+  const pending = queue.filter((q) => q.id === e.id && q.actor === actor);
+  const pendingByMember = new Map(pending.map((q) => [q.member, q]));
   const people = e.people.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
   const summary = [categoryLabel(e, t), e.cancelled ? t.cancelled : started ? (e.ends <= now ? t.ended : t.ongoing) : ""]
     .filter(Boolean)
@@ -385,23 +410,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
       {status}
       <article>
         {summary && <small>{summary}</small>}
-        <h2>{e.title}</h2>
-        <p className="ev-info">
-          <Clock3 aria-hidden="true" />
-          <span>{date(e)}</span>
-          <span>{eventTimes(e, locale).join(" – ")}</span>
-        </p>
-        {showOriginalTime && (
-          <div className="ev-meta">
-            {eventDate(e, locale, now, e.zone)} · {eventTimes(e, locale, e.zone).join(" – ")}
-          </div>
-        )}
-        {e.place && (
-          <p className="ev-info">
-            <MapPin aria-hidden="true" />
-            {e.place}
-          </p>
-        )}
+        {facts(e, showOriginalTime ? e.zone : undefined)}
         {e.note && <p className="ev-description">{e.note}</p>}
         {e.resources.map((id) => {
           const r = data.resources.find((r) => r.id === id);
@@ -468,8 +477,8 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
                 {t.record} ·{" "}
                 {
                   e.people.filter((p) => {
-                    const local = pending.find((q) => q.member === p.member);
-                    return local ? local.mark : p.mark;
+                    const local = pendingByMember.get(p.member);
+                    return attended(local ? local.mark : p.mark);
                   }).length
                 }
                 /{e.people.length}
@@ -487,7 +496,8 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
             />
           )}
           {people.map((p) => {
-            const item = pending.find((q) => q.member === p.member);
+            const item = pendingByMember.get(p.member);
+            const selectedMark = item ? item.mark : p.mark;
             return (
               <div className="ev-person" key={p.member}>
                 <div className="ev-bar">
@@ -499,9 +509,9 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
                     {marks.map((m) => (
                       <button
                         key={m}
-                        aria-pressed={(item ? item.mark : p.mark) === m}
-                        disabled={!!item || !!e.cancelled}
-                        onClick={() => void mark(e, p, p.mark === m ? null : m)}
+                        aria-pressed={selectedMark === m}
+                        disabled={!!e.cancelled || (!!item && (online || conflicts.includes(item.op)))}
+                        onClick={() => void mark(e, p, selectedMark === m ? null : m)}
                       >
                         {t[m]}
                       </button>
