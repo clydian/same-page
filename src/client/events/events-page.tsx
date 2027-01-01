@@ -34,7 +34,7 @@ import { laterRevisions } from "./series";
 import { categoryKey, day } from "./report";
 import { categoryLabel, useLabels } from "./labels";
 import { readerHref } from "../reader/reader-entry";
-import { startOfWeek, today } from "@internationalized/date";
+import { fromAbsolute, startOfWeek, today } from "@internationalized/date";
 import { Calendar } from "./calendar";
 import "./events.css";
 
@@ -328,6 +328,9 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
   const e = event;
   const mine = e.people.find((p) => p.member === actor);
   const started = e.starts <= now;
+  const showOriginalTime = e.zone !== zone && [e.starts, e.ends].some(
+    (ms) => fromAbsolute(ms, e.zone).offset !== fromAbsolute(ms, zone).offset,
+  );
   const change = { id: e.id, revision: e.revision };
   const following = laterRevisions(e, events, now);
   const pending = queue.filter((q) => q.id === e.id);
@@ -360,7 +363,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
           <span>{date(e)}</span>
           <span>{eventTimes(e, locale).join(" – ")}</span>
         </p>
-        {e.zone !== zone && (
+        {showOriginalTime && (
           <div className="ev-meta">
             {eventDate(e, locale, now, e.zone)} · {eventTimes(e, locale, e.zone).join(" – ")}
           </div>
