@@ -787,3 +787,69 @@
   .annotation-style-slider .react-aria-SliderTrack::before, .annotation-style-fill { top: 20px; }
   .annotation-style-slider .react-aria-SliderThumb { top: 22px; }
 }
+
+/* Only an explicit dock changes the measured reading viewport. Keep the same
+   space for tools and properties, including while the palette is hidden. */
+.annotation-dock[data-positioned] { margin-inline: 0; }
+.reader-shell[data-dock] {
+  & .reader-tool-grip { cursor: pointer; }
+  & .annotation-dock-tools { overflow: auto; overscroll-behavior: contain; }
+  & .annotation-dock-tools:has(.annotation-object-properties) .annotation-controls { display: none; }
+  & .annotation-property-history { display: flex; }
+}
+.reader-shell[data-dock="bottom"] {
+  --dock-height: 60px;
+  & :is(.page-reader, .continuous-reader) { height: calc(100% - var(--dock-height) - max(12px, var(--safe-bottom))); }
+  & .annotation-dock { margin-inline: auto; max-height: min(100%, var(--dock-height)); top: 100%; transform: translateY(-100%); }
+  @media (max-width: 640px) { --dock-height: 104px; }
+}
+.reader-shell:is([data-dock="left"], [data-dock="right"]) {
+  --dock-width: calc(200px + max(4px, var(--safe-left), var(--safe-right)));
+  & :is(.page-reader, .continuous-reader) { width: calc(100% - var(--dock-width)); }
+  &[data-dock="left"] :is(.page-reader, .continuous-reader) { margin-left: var(--dock-width); }
+  &[data-dock="right"] .annotation-dock { margin-left: auto; }
+  & .annotation-dock { top: 50%; transform: translateY(-50%); }
+  & .annotation-controls { grid-template-columns: 1fr; width: 108px; padding: 4px; gap: 2px; }
+  & .annotation-controls .reader-edit-layer-trigger { padding: 2px; max-width: 98px; gap: 1px; }
+  & .annotation-drawing-tools { flex-direction: column; align-items: start; min-height: 176px; }
+  & .annotation-drawing-tools .segmented-control { display: grid; grid-template-columns: repeat(2, 49px); gap: 0; }
+  & .annotation-tool-button { margin: 0; width: 49px; }
+  & .annotation-history-controls { padding: 0; border-top: 1px solid var(--reader-line); }
+  & .annotation-dock:not(:has(.annotation-object-properties)) .reader-tool-grip { inset: auto 6px 52px auto; }
+  & .annotation-object-properties { width: 190px; display: flex; align-items: stretch; flex-direction: column; padding: 4px; gap: 2px; }
+  & .annotation-object-properties header { height: 44px; gap: 0; justify-content: start; }
+  & .annotation-object-properties button { padding: 0; min-width: 44px; width: 44px; }
+  & .annotation-object-properties button span, & .annotation-style-label { display: none; }
+  & .annotation-object-controls { gap: 0; flex-wrap: wrap; justify-content: center; }
+  & .annotation-object-style, & .annotation-object-style .annotation-style-fields { display: contents; }
+  & .annotation-object-actions { gap: 0; margin: 0; padding: 0; border: none; }
+  & .annotation-property-delete { margin: 0; }
+  & .annotation-group-properties { display: grid; grid-template-columns: 44px 1fr 44px; }
+  & .annotation-group-properties :is(fieldset, .annotation-object-caption) { grid-area: 2 / 1 / 3 / 4; }
+  & .annotation-group-properties .annotation-property-history { grid-area: 1 / 2; }
+}
+.annotation-dock-bounds[data-preview]::after {
+  content: ""; position: absolute; inset: auto 8px -6px; height: 4px; border-radius: 4px; background: var(--ui-accent, #236548);
+  box-shadow: 0 0 0 1px var(--reader-surface);
+}
+.annotation-dock-bounds[data-preview="left"]::after { inset: 4px auto 4px 0; width: 4px; height: auto; }
+.annotation-dock-bounds[data-preview="right"]::after { inset: 4px 0 4px auto; width: 4px; height: auto; }
+.annotation-dock-menu { padding: 4px; border-radius: 16px; background: var(--reader-surface); color: var(--reader-ink); box-shadow: var(--reader-shadow); }
+.annotation-dock-menu [role="menuitem"] { display: flex; gap: 8px; align-items: center; min-height: 44px; padding-inline: 12px; border-radius: 12px; cursor: pointer; font-size: 14px; }
+.annotation-dock-menu [role="menuitem"]:is([data-focused], [data-hovered]) { background: var(--reader-selected); }
+@media (max-width: 640px) {
+  .reader-shell[data-dock="bottom"] .annotation-object-properties:not(.annotation-group-properties) {
+    position: relative;
+    padding-inline: 0;
+    & header { justify-content: start; gap: 0; }
+    & .annotation-object-caption, & .annotation-property-back span { display: none; }
+    & .annotation-property-back { padding: 0; width: 44px; }
+    & .annotation-object-actions { position: absolute; top: 2px; right: 44px; }
+    & .annotation-object-controls { justify-content: center; padding-inline: 4px; }
+    & .annotation-style-slider { flex: 1 1 110px; min-width: 110px; }
+  }
+}
+.annotation-object-style .annotation-style-slider .react-aria-SliderThumb { top: 14px; }
+.annotation-object-style .annotation-style-slider .react-aria-SliderTrack::before,
+.annotation-object-style .annotation-style-slider .annotation-style-fill { top: 12px; }
+.annotation-style-popover { overflow: auto; overscroll-behavior: contain; }
