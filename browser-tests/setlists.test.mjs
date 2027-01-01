@@ -120,9 +120,33 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await existing.check();
   await button("添加 1 份").click();
   await expect(names).toHaveText([b, a, b]);
-  await button("文件夹操作").click();
-  await menu("保存全部乐谱供离线使用").click();
-  await button("保存").click();
+  const saveAll = async () => {
+    await button("文件夹操作").click();
+    await menu("保存全部乐谱供离线使用").click();
+    await button("保存").click();
+  };
+  // B appears twice. Hold its PDF while A finishes, then cancel the batch.
+  const [first] = await listing();
+  const gate = Promise.withResolvers();
+  let blocked = false;
+  const copies = page.locator(".material-list .offline-score-control");
+  await page.route(`**/scores/${first.scoreId}/versions/*/pdf`, async route => {
+    blocked = true;
+    await gate.promise;
+    await route.continue().catch(() => {}); // the cancelled request may already be gone
+  }, { times: 1 });
+  try {
+    await saveAll();
+    await expect.poll(() => blocked).toBe(true);
+    await expect(page.getByRole("dialog").getByRole("status")).toContainText("1 / 2", { timeout: 30000 });
+    await page.getByRole("dialog").getByRole("button", { name: "取消", exact: true }).click();
+  } finally {
+    gate.resolve();
+  }
+  await expect(copies.first()).toHaveAttribute("data-state", "missing");
+  await expect(copies.nth(1)).toHaveAttribute("data-state", "ready");
+  await expect(copies.last()).toHaveAttribute("data-state", "missing");
+  await saveAll();
   await button("完成").click({ timeout: 30000 });
   await context.setOffline(true);
   await page.reload();
