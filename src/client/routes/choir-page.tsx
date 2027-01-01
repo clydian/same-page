@@ -360,7 +360,6 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   const can = (operation: Operation) => capabilities.operations.operations.includes(operation);
   const managementVisible = hasManagement(capabilities) || access.managementVisible;
   const localFilesOnly = Boolean(access.local);
-  const openLocalCopy = localFilesOnly || !online;
   // Only a confirmed missing session for a remembered account warrants sign-in.
   // Guest and retained scores do not imply permission to download.
   const explainDownload = (reason?: string) => {
@@ -414,8 +413,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     const name = scoreDisplayName(score.fileName);
     const openProps = {
       score, sessionId: identity.authenticatedSessionId, onUnavailable: explainDownload,
-      experience: choir.isPreviewEntry === true, label: name, userId, choirId, scoreId: score.id, local: openLocalCopy,
-      onOpen: (scrollY?: number) => beforeScoreOpen(score, scrollY, openLocalCopy),
+      experience: choir.isPreviewEntry === true, label: name, userId, choirId, scoreId: score.id, local: localFilesOnly,
+      onOpen: (scrollY?: number, local?: boolean) => beforeScoreOpen(score, scrollY, local),
     };
     const link = content && <PreparedScoreLink {...openProps} description={t("materials.kind.score")}>{content}</PreparedScoreLink>;
     const controls = <>
