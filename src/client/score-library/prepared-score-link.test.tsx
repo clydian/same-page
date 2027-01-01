@@ -55,37 +55,27 @@ it.each(["cancel", "revocation", "unmount", "another score", "session change", "
   if (reason === "version change") view.rerender(<MemoryRouter>{row("score", "session", "v2")}<Route /></MemoryRouter>);
   if (reason === "unmount") view.rerender(<MemoryRouter><Route /></MemoryRouter>);
   if (reason === "another score") fireEvent.click(screen.getByRole("link", { name: "next" }));
-  await act(async () => local.resolve({ versionId: "v1" }));
+  await act(async () => local.resolve({ versionId: "old" }));
   await act(async () => task.resolve({}));
   expect(screen.getByLabelText("当前位置")).toHaveTextContent(/^\/choirs\/drive$/);
 });
-it("opens a verified cached score without a cloud load", () => {
+it.each(["v1", "v2"])("opens a verified cached score without waiting for cloud %s", version => {
   offline.ready = true;
-  render(<MemoryRouter initialEntries={["/choirs/drive"]}>{row()}<Route /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/choirs/drive"]}>{row("score", "session", version)}<Route /></MemoryRouter>);
   fireEvent.click(screen.getByRole("link", { name: "score" }));
   expect(load).not.toHaveBeenCalled();
   expect(screen.getByLabelText("当前位置")).toHaveTextContent("/scores/score");
 });
-it.each(["pending", "failed"])("uses a matching late offline verification with a %s download", async state => {
+it.each(["pending", "failed"])("uses a late offline verification with a %s download", async state => {
   const local = pending(), cloud = pending();
   inspect.mockReturnValueOnce(local.promise);
   load.mockReturnValueOnce(cloud);
   render(<MemoryRouter>{row()}<Route /></MemoryRouter>);
   fireEvent.click(screen.getByRole("link", { name: "score" }));
   if (state === "failed") await act(async () => cloud.reject(new TypeError("Failed to fetch")));
-  await act(async () => local.resolve({ versionId: "v1" }));
+  await act(async () => local.resolve({ versionId: "old" }));
   expect(screen.getByLabelText("当前位置")).toHaveTextContent("/scores/score");
   expect(cloud.release).toHaveBeenCalledOnce();
-});
-it("does not open a saved older version when the requested version fails", async () => {
-  const cloud = pending();
-  inspect.mockResolvedValueOnce({ versionId: "old" });
-  load.mockReturnValueOnce(cloud);
-  render(<MemoryRouter>{row()}<Route /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("link", { name: "score" }));
-  await act(async () => cloud.reject(new TypeError("Failed to fetch")));
-  expect(screen.getByRole("alertdialog")).toBeVisible();
-  expect(screen.getByLabelText("当前位置")).toHaveTextContent(/^\/$/);
 });
 it.each(["ctrlKey", "metaKey"])("preserves modified %s links", modifier => {
   render(<MemoryRouter>{row()}</MemoryRouter>);

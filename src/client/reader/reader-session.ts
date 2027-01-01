@@ -29,6 +29,8 @@ export interface ReaderSessionSnapshot {
   experienceRequired?: boolean;
   opening: ReaderOpeningSnapshot | null;
   score: ScoreSummary | null;
+  // The active saved file may advance while this document is in use.
+  displayedOfflineScore?: ScoreSummary;
   document: PDFDocumentProxy | null;
   displayMessage: string | null;
   offline: OfflineScoreRecord | null;
@@ -177,15 +179,12 @@ export class ReaderSession {
       this.publish({ offline });
       this.localSettled = true;
       if (offline) {
-        if (this.localMatches() && (!this.state.document || this.state.cloudState !== "active")) await this.openOffline(offline, verifiedBytes);
+        await this.openOffline(offline, verifiedBytes);
         verifiedBytes = undefined;
         await restoreOfflineAnnotationSnapshot(this.workspace, offline).catch(() => undefined);
         if (!await this.current()) return;
         if (this.state.capability !== "trashed" && this.state.cloudState !== "active") {
           this.publish({ capability: availableAnnotationLayers(this.workspace, offline.annotationSnapshot.layers).some(layer => layer.canEdit) ? "ready" : "read-only" });
-        }
-        if (this.localMatches() && (!this.state.document || this.state.cloudState === "unavailable" || this.getSnapshot().cloudState === "trashed")) {
-          await this.openOffline(offline);
         }
       }
       this.startCloudIfNeeded();
@@ -295,10 +294,10 @@ export class ReaderSession {
       markLoadingJourneyMilestone("open-score", `pdf-score-confirmed:${confirmation}`);
       if (!this.localSettled && !this.localPriorityExpired) {
         // Inspect the verified local copy before starting a competing cloud PDF.
-      } else if (this.source?.kind === "offline" && this.source?.versionId === this.confirmedVersion) {
-        // A matching offline document already owns the display lease.
-      } else if (this.localMatches() && !this.state.document) {
-        await this.openOffline(this.state.offline!);
+      } else if (this.source?.kind === "offline") {
+        // Keep the verified document and its note coordinates until the next open.
+      } else if (this.state.offline && !this.state.document) {
+        await this.openOffline(this.state.offline);
       } else if ((confirmation !== "match" || this.source?.kind !== "cloud") && !(this.pdfFailed && !this.cloudInvalidated && this.source?.kind === "cloud" && (!this.source.versionId || this.source.versionId === this.confirmedVersion))) {
         this.openSource({ kind: "cloud", versionId: this.confirmedVersion });
       }
@@ -308,21 +307,25 @@ export class ReaderSession {
         this.releasePreparation();
         this.cloudInvalidated = true;
         this.confirmedVersion = null;
+        if (this.state.displayedOfflineScore) this.publish({ score: this.state.displayedOfflineScore });
         forgetReaderScore(this.identity, this.workspace.choirId, this.workspace.scoreId);
         invalidateReaderDocument({ ...this.workspace, sourceKind: "cloud" });
         if (scoreConfirmedWhileSyncing) this.discardCloudDisplay();
       }
       this.publish({ cloudState: lookup.state === "trashed" ? "trashed" : "unavailable", ...(!unavailable ? { accessDenied: lookup.state === "permission-denied" } : {}),
         ...(lookup.state === "trashed" ? { capability: "trashed" as const } : {}) });
-      if (this.localMatches()) void this.openOffline(this.state.offline!);
+      if (this.state.offline) void this.openOffline(this.state.offline);
       this.publish({ capability: lookup.state === "trashed" ? "trashed" : this.state.offline ? this.state.capability : "failed" });
     }
     this.resolveFailure();
     this.prepareAutomaticOfflineCopy();
   }
+  private canOpenOffline(offline: OfflineScoreRecord) {
+    return this.state.offline === offline && this.source?.kind !== "offline" && (!this.state.document || this.cloudInvalidated);
+  }
   private async openOffline(offline: OfflineScoreRecord, verifiedBytes?: ArrayBuffer) {
     const t = getMessages(getCurrentLocale(), "reader");
-    if (this.source?.kind === "offline" && this.source.versionId === offline.versionId) return;
+    if (!this.canOpenOffline(offline)) return;
     const generation = this.generation;
     let data: ArrayBuffer | undefined;
     if (!this.source) this.loadingPhase("local-read", undefined, "offline");
@@ -334,8 +337,9 @@ export class ReaderSession {
       this.resolveFailure();
       return;
     }
-    if (!await this.current() || generation !== this.generation || !this.localMatches()) return;
-    if (this.state.cloudState !== "active") this.publish({ score: scoreFromOffline(offline) });
+    if (!await this.current() || generation !== this.generation || !this.canOpenOffline(offline)) return;
+    const displayedOfflineScore = scoreFromOffline(offline);
+    this.publish({ displayedOfflineScore, score: this.cloudInvalidated ? displayedOfflineScore : this.state.score ?? displayedOfflineScore });
     this.openSource({ kind: "offline", versionId: offline.versionId }, data);
   }
   private openSource(source: Source, data?: ArrayBuffer) {

@@ -274,11 +274,19 @@ function ReaderPageContent() {
     };
   }, [reader.snapshot.status]);
 
-  const { score, document, offline: loadedOffline, cloudState, downloading, downloadMessage, preparation } = reader.snapshot;
+  const { score: latest, displayedOfflineScore, document, offline: loadedOffline, cloudState, downloading, downloadMessage, preparation } = reader.snapshot;
+  const score = displayedOfflineScore && displayedOfflineScore.currentVersion.id !== latest?.currentVersion.id ? displayedOfflineScore : latest;
   const documentScopeKey = document ? workspace?.scopeKey ?? null : null;
   const [inspectionAttempt, setInspectionAttempt] = useState(0);
   const offlineStatus = useOfflineScore(workspace, inspectionAttempt);
   const offline = offlineStatus?.scopeKey === workspace?.scopeKey ? offlineStatus?.record ?? null : loadedOffline;
+  const readingOlder = latest && score !== latest;
+  const versionMessage = readingOlder ? t(offline?.versionId === latest.currentVersion.id ? "reopenUpdatedScore" : "readingSavedVersion") : null;
+  const versionFeedback = useFeedbackMessage();
+  const { setMessage: showVersion } = versionFeedback;
+  useEffect(() => {
+    showVersion(document ? versionMessage : null, { duration: 5000 });
+  }, [document, versionMessage, showVersion]);
   const downloadOffline = reader.download;
   useEffect(() => {
     if (document && workspace && documentScopeKey === workspace.scopeKey) {
@@ -497,7 +505,7 @@ function ReaderPageContent() {
 
   if (
     reader.snapshot.status !== "ready" ||
-    !score ||
+    !latest || !score ||
     !document ||
     documentScopeKey !== workspace.scopeKey
   ) {
@@ -505,7 +513,7 @@ function ReaderPageContent() {
   }
 
   const hasNewOfflineVersion =
-    offline && offline.versionId !== score.currentVersion.id;
+    offline && offline.versionId !== latest.currentVersion.id;
   const goToPage = (page: number) => {
     follow.pause();
     const target = clamp(page, 1, document.numPages);
@@ -712,9 +720,10 @@ function ReaderPageContent() {
               </section>
               <section aria-label={t("localOfflineCopy")}><div className="reader-option-heading reader-option-heading--status"><h2><HardDrive size={17} aria-hidden="true" />{t("offlineUse")}</h2>
               <p className="reader-more-menu__status" role="status">
-                {offlinePreparationDescription(preparation, offlineStatus ? { record: offline, invalid: offlineStatus.invalid, readFailed: offlineStatus.readFailed } : null, score.currentVersion.id, locale)}
+                {offlinePreparationDescription(preparation, offlineStatus ? { record: offline, invalid: offlineStatus.invalid, readFailed: offlineStatus.readFailed } : null, latest.currentVersion.id, locale)}
               </p></div>
               {offlineStatus?.readFailed && <Button className="secondary-button" onPress={() => setInspectionAttempt(value => value + 1)}>{t("retryVerification")}</Button>}
+              {versionMessage && <p>{versionMessage}</p>}
               {!offlineStatus?.readFailed && (!offlineStatus || !offline || offlineStatus.invalid || hasNewOfflineVersion || preparation.phase === "failed" || downloading) && (
               <Button
                 isDisabled={(preparation.phase === "preparing" && preparation.intent === "explicit") || cloudState === "trashed"}
@@ -847,7 +856,8 @@ function ReaderPageContent() {
 
       {guide.visible && <ReaderGuide layout={layout} onDismiss={guide.dismiss} />}
 
-      {hasNewOfflineVersion ? (
+      <FeedbackMessage feedback={versionFeedback} />
+      {hasNewOfflineVersion && !readingOlder ? (
         <aside className="reader-alert" role="status">
           {t("newerOfflineVersionAvailable")}
         </aside>

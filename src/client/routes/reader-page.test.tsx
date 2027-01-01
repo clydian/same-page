@@ -832,7 +832,7 @@ it("keeps a single exit while the PDF never settles", async () => {
     expect(screen.getByLabelText("翻页阅读")).toBeInTheDocument();
   });
 
-  it("does not substitute an offline copy from a different version", async () => {
+  it("keeps the verified local version and its cache key when sync confirms a newer score", async () => {
     rememberReaderScore("user-1", scoreSummary);
     vi.mocked(findVerifiedOfflineScore).mockResolvedValueOnce({
       key: "offline-old",
@@ -846,11 +846,6 @@ it("keeps a single exit while the PDF never settles", async () => {
       verifiedAt: 1,
       annotationSnapshot: { layers: [], annotations: [], cursor: 0, verifiedAt: 1 },
     });
-    vi.mocked(loadPdfDocument).mockReturnValueOnce({
-      promise: new Promise(() => {}),
-      destroy: vi.fn().mockResolvedValue(undefined),
-    } as never);
-
     render(
       <MemoryRouter initialEntries={["/choirs/choir-1/scores/score-1"]}>
         <Routes>
@@ -865,8 +860,9 @@ it("keeps a single exit while the PDF never settles", async () => {
         expect.stringContaining("/api/choirs/choir-1/scores/score-1/sync?"), expect.objectContaining({ signal: expect.any(AbortSignal) }),
       ),
     );
+    await screen.findByLabelText("翻页阅读");
+    expect(loadPdfDocument).toHaveBeenCalledWith(expect.any(ArrayBuffer), "version-old", expect.any(Function));
     expect(loadPdfDocument).toHaveBeenCalledTimes(1);
-    expect(screen.getByLabelText("正在加载乐谱")).toBeInTheDocument();
   });
 
   it("does not apply an old route's deferred offline blob", async () => {

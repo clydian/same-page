@@ -259,6 +259,8 @@
   "namedToolSettings": "{tool}-Einstellungen",
   "newNoteStyles": "für neue Notizen",
   "newPersonalLayerName": "Neuer persönlicher Layername",
+  "readingSavedVersion": "Du liest die ältere gespeicherte Version.",
+  "reopenUpdatedScore": "Neue Version gespeichert. Öffne die Noten erneut, um sie zu sehen.",
   "newerOfflineVersionAvailable": "Eine neue Version ist in der Cloud verfügbar; Die ursprüngliche Offline-Kopie bleibt erhalten, bis sie vollständig heruntergeladen und überprüft wurde.",
   "nextConflict": "Nächster Konflikt",
   "nextInFullPage": "Ganze Seite, nächste Seite",
