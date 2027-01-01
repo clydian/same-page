@@ -85,7 +85,7 @@ export function Calendar({
               </button>
               {month &&
                 active.slice(0, 2).map((e) => {
-                  const start = eventTimes(e)[0];
+                  const start = eventTimes(e, locale)[0];
                   return (
                     <Link
                       className="ev-slot"

@@ -16,6 +16,8 @@ import { useState, type FormEvent } from "react";
 import { fromAbsolute, parseDateTime } from "@internationalized/date";
 import { presets, type DriveEvent, type Schedule, type Details, type Occurrence } from "../../shared/events";
 import { categoryLabel, useLabels } from "./labels";
+import { useAppLocale } from "../../i18n";
+import { deviceZone } from "./agenda";
 import { laterRevisions } from "./series";
 import { day } from "./report";
 function clock(ms: number, zone: string) {
@@ -37,9 +39,11 @@ export function Editor({
   close: (id?: string) => void;
 }) {
   const t = useLabels();
+  const { locale } = useAppLocale();
   // Background reads must never advance an open form's optimistic lock.
   const [event] = useState(latest);
-  const zone = event?.zone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const localZone = deviceZone();
+  const zone = event?.zone ?? localZone;
   const current = event ? laterRevisions(event, data.events) : [];
   const [following] = useState(current);
   const [future, setFuture] = useState(false);
@@ -185,6 +189,13 @@ export function Editor({
           <span>{t.date}</span>
           <input type="date" required name="date" defaultValue={(!event && initialDate) || day(start, zone)} />
         </label>
+        {zone !== localZone && (
+          <small>
+            {new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: "longGeneric" })
+              .formatToParts(start)
+              .find((part) => part.type === "timeZoneName")?.value ?? zone}
+          </small>
+        )}
         <div className="ev-times">
           <label>
             {t.start}

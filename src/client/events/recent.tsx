@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import { useAppLocale } from "../../i18n";
 import { useEventAccess } from "./access";
 import { eventDate, eventTimes, nearest, useNow } from "./agenda";
-import { day } from "./report";
 import { useLabels } from "./labels";
 import { useSchedule } from "./use-schedule";
 import "./recent.css";
@@ -37,14 +36,14 @@ function Preview({ userId, choirId, writable }: NonNullable<ReturnType<typeof us
       {event ? (
         <Link className="home-event" to={root + "/" + event.id} state={{ fromHome: true }}>
           <span className="home-event-date">
-            {day(event.starts, event.zone) === day(now, event.zone) && t.today + " · "}
+            {new Date(event.starts).toDateString() === new Date(now).toDateString() && t.today + " · "}
             {eventDate(event, locale, now)}
           </span>
           <strong>{event.title}</strong>
           <span className="home-event-meta">
             <span>
               <Clock3 size={16} aria-hidden="true" />
-              {eventTimes(event).join(" – ")}
+              {eventTimes(event, locale).join(" – ")}
             </span>
             {event.place && (
               <span>
