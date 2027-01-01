@@ -22,6 +22,7 @@ import { entryToolModes, type EntryToolMode } from "./use-editing-tool";
 
 export function ReaderEditingControls({
   settingsSlot,
+  dockEdge,
   isDisabled,
   localOnly = false,
   editor,
@@ -40,6 +41,7 @@ export function ReaderEditingControls({
   onLayerChange,
   onOpenLayers,
 }: {
+  dockEdge?: "left" | "right" | "bottom";
   settingsSlot?: HTMLDivElement | null;
   isDisabled: boolean;
   localOnly?: boolean;
@@ -60,7 +62,9 @@ export function ReaderEditingControls({
   onOpenLayers?(tab: "shared" | "personal"): void;
 }) {
   const t = useMessages("reader");
+  const inward = dockEdge === "left" ? "right" : dockEdge === "right" ? "left" : undefined;
   const panelAnchor = useRef<Element | null>(null);
+  const panelBounds = useRef<Element | null>(null);
   const panelId = useId();
   const shapePanel = useRef<HTMLDivElement>(null);
   const shapeDescriptionId = useId();
@@ -72,6 +76,8 @@ export function ReaderEditingControls({
   const showingSettings = panelSource === "settings";
   const togglePanel = (source: AnnotationTool | "settings", anchor: Element) => {
     panelAnchor.current = anchor;
+    // Let React Aria flip around the entire palette, keeping the grip accessible.
+    panelBounds.current = anchor.closest(".annotation-dock") ?? anchor;
     setPanelSource(current => current === source ? null : source);
   };
   const closePanelOutside = (event: Event) => {
@@ -111,7 +117,7 @@ export function ReaderEditingControls({
           <span className="reader-edit-layer-identity"><span>{selectedLayer?.name}</span><small>{audience}</small></span>
           <ChevronDown aria-hidden="true" size={14} />
         </Button>
-        <Popover className="reader-edit-layer-popover layer-choice-panel" placement="top" offset={12}>
+        <Popover className="reader-edit-layer-popover layer-choice-panel" placement={inward ?? "top"} offset={12}>
           <Dialog aria-label={t("chooseEditingLayer")} aria-describedby={hasReadOnlyLayers ? permissionHelpId : undefined} data-no-native-selection>
             <div className="reader-target-heading"><h2>{t("chooseEditingLayer")}</h2><Button className="icon-button" aria-label={t("closeEditingLayer")} onPress={() => setChoosingLayer(false)}><X aria-hidden="true" size={18} /></Button></div>
             {hasReadOnlyLayers && <p id={permissionHelpId} className="annotation-layer-permission-help">{t("requestLayerPermission")}</p>}
@@ -168,7 +174,7 @@ export function ReaderEditingControls({
               <ShapeIcon shape={shapeSelected ? tool : undefined} />
               {shapeSelected && <span className="annotation-tool-name" id={shapeDescriptionId}>{toolNames[tool]}</span>}
             </ReaderToolButton>
-            <Popover className="annotation-style-popover annotation-shape-picker" placement="top end" offset={12}>
+            <Popover className="annotation-style-popover annotation-shape-picker" placement={inward ?? "top end"} offset={12}>
               <Dialog ref={shapePanel} aria-label={t("shapeTools")} data-no-native-selection>
                 {({ close }) => <>
                   <Menu className="annotation-shape-menu" aria-label={t("shapeTools")} autoFocus="first" shouldCloseOnSelect={false}
@@ -234,11 +240,11 @@ export function ReaderEditingControls({
         className={showingSettings ? "annotation-style-popover annotation-settings-popover" : "annotation-style-popover"}
         ref={panelPopover}
         isNonModal
-        triggerRef={panelAnchor}
+        triggerRef={panelBounds}
         isOpen={!controlsDisabled && (showingSettings || (toolHasStyle && panelSource === tool))}
         shouldCloseOnInteractOutside={element => !panelAnchor.current?.contains(element)}
         onOpenChange={open => { if (!open) setPanelSource(null); }}
-        placement={showingSettings ? "bottom end" : "top"}
+        placement={showingSettings ? "bottom end" : inward ?? "top"}
         offset={12}
       >
         <Dialog id={panelId} aria-label={t(showingSettings ? "annotationSettings" : "toolSettings")} data-no-native-selection>

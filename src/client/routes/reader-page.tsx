@@ -10,6 +10,8 @@ import { usePdfFollow } from "../playback/use-pdf-follow";
 import { ComparisonPdf } from "../playback/comparison-pdf";
 import { playbackStore, playbackViewStore } from "../playback/playback-store";
 import { ReaderToolButton } from "../reader/reader-tool-button";
+import { AnnotationDock } from "../reader/annotation-dock";
+import { useAnnotationDock } from "../reader/use-annotation-dock";
 import { ReaderTools } from "../reader/reader-tools";
 import { ReaderGuide } from "../reader/reader-guide";
 import { ReaderLayerPanel } from "../reader/reader-layer-panel";
@@ -157,6 +159,14 @@ function ReaderPageContent() {
   const [annotationInteraction, setAnnotationInteraction] =
     useState<AnnotationOverlayInteraction>("idle");
   const preferenceOwner = workspace?.ownerKey ?? `user:${identity.localUserId ?? "guest"}`;
+  const annotationDock = useAnnotationDock(preferenceOwner);
+  // Direct pen entry starts a stroke on the reading viewport. Don't refit the
+  // paper between the first contact and the last sample of that stroke.
+  const [enteringWithPen, setEnteringWithPen] = useState(false);
+  const releasePen = (event: React.PointerEvent) => {
+    if (event.pointerType === "pen") setEnteringWithPen(false);
+  };
+  const dockEdge = enteringWithPen ? undefined : annotationDock.edge;
   const { tool, entryToolMode, setEntryToolMode, startTool, selectTool } = useEditingTool(preferenceOwner);
   const { style: toolStyle, setStyle: setToolStyle } = useToolStyle(preferenceOwner, tool);
   const { color: toolColor, setColor: setToolColor } = useToolColor(preferenceOwner, tool);
@@ -212,6 +222,7 @@ function ReaderPageContent() {
     }
   }, [chromeVisible]);
   const moreTrigger = useRef<HTMLButtonElement>(null);
+  const [propertySlot, setPropertySlot] = useState<HTMLDivElement | null>(null);
   const [settingsSlot, setSettingsSlot] = useState<HTMLDivElement | null>(null);
   const layersTrigger = useRef<HTMLButtonElement>(null);
   const previousPanel = useRef(readerPanel);
@@ -412,6 +423,7 @@ function ReaderPageContent() {
     setReaderPanel(null);
     setActiveLayerId(editableLayer.id);
     writeStringPreference(preferenceKey, editableLayer.id);
+    setEnteringWithPen(pencil && !!annotationDock.edge);
     setEditingEditor(editor);
   };
 
@@ -528,6 +540,7 @@ function ReaderPageContent() {
     !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !reviewingPaused && !guide.visible &&
     cloudState !== "trashed" && persistence !== "finishing" && layers.some(layer => layer.kind === "personal" && layer.canEdit);
   const annotationPageProps: AnnotationPageProps = {
+    propertySlot,
     playingBox: follow.box,
     seekPdf: follow.seek,
     layers,
@@ -554,7 +567,11 @@ function ReaderPageContent() {
   const assistantOnline = online && !!identity.authenticatedUserId && cloudState === "active";
   return (
     <ReaderPresentationContext.Provider value={presentationValue}>
-    <ReaderShell pending={presentation.status === "pending" ? pending : undefined} data-practicing={xmlPracticing || undefined} data-playback-view={showingPlayback || comparing ? 'xml' : undefined} aria-hidden={showingPlayback || comparing || undefined} inert={showingPlayback || comparing} data-chrome-visible={(chromeVisible && annotationInteraction !== "composing-text") || undefined}>
+    <ReaderShell data-dock={editing ? dockEdge : undefined}
+      onPointerUpCapture={enteringWithPen ? releasePen : undefined}
+      onPointerCancelCapture={enteringWithPen ? releasePen : undefined}
+      onLostPointerCapture={enteringWithPen ? releasePen : undefined}
+      pending={presentation.status === "pending" ? pending : undefined} data-practicing={xmlPracticing || undefined} data-playback-view={showingPlayback || comparing ? 'xml' : undefined} aria-hidden={showingPlayback || comparing || undefined} inert={showingPlayback || comparing} data-chrome-visible={(chromeVisible && annotationInteraction !== "composing-text") || undefined}>
       <h1 className="visually-hidden">{scoreDisplayName(score.fileName)}</h1>
       {!xmlPracticing && !editing && !chromeVisible && !guide.visible && <Button
         className="reader-reveal-tools visually-hidden"
@@ -789,39 +806,42 @@ function ReaderPageContent() {
         </>
       ) : null}
 
-      {editing && editor && annotationInteraction === "idle" ? (
-        <Suspense fallback={<p role="status">{t("preparingNoteTools")}</p>}>
-          {/* Normal checkpoints and history are serialized by the editor;
-              toggling disabled here makes the toolbar flash on every save. */}
-          <ReaderEditingControls
-            settingsSlot={settingsSlot}
-            localOnly={guestExperience}
-            isDisabled={persistence === "failed"}
-            editor={editor}
-            layers={layers}
-            tool={tool}
-            entryToolMode={entryToolMode}
-            onEntryToolChange={setEntryToolMode}
-            allowFingerWriting={allowFingerWriting}
-            onFingerWritingChange={allowed => {
-              setAllowFingerWriting(allowed);
-              fingerHintShown.current = false;
-              showToolHint(null);
-            }}
-            toolColor={toolColor}
-            toolStyle={toolStyle}
-            onStyleChange={setToolStyle}
-            onColorChange={setToolColor}
-            activeLayerId={activeLayerId}
-            onToolChange={next => {
-              selectTool(next);
-              showToolHint(null);
-              if (next === "select") showToolHint(t("lassoHint"), { duration: 3500, once: "lasso" });
-            }}
-            onLayerChange={selectEditingLayer}
-            onOpenLayers={tab => { setLayerPanelTab(tab); setReaderPanel("layers"); }}
-          />
-        </Suspense>
+      {editing && editor && !enteringWithPen && annotationInteraction === "idle" ? (
+        <AnnotationDock key={preferenceOwner} placement={annotationDock} propertiesRef={setPropertySlot}>
+          <Suspense fallback={<p role="status">{t("preparingNoteTools")}</p>}>
+            {/* Normal checkpoints and history are serialized by the editor;
+                toggling disabled here makes the toolbar flash on every save. */}
+            <ReaderEditingControls
+              settingsSlot={settingsSlot}
+              dockEdge={dockEdge}
+              localOnly={guestExperience}
+              isDisabled={persistence === "failed"}
+              editor={editor}
+              layers={layers}
+              tool={tool}
+              entryToolMode={entryToolMode}
+              onEntryToolChange={setEntryToolMode}
+              allowFingerWriting={allowFingerWriting}
+              onFingerWritingChange={allowed => {
+                setAllowFingerWriting(allowed);
+                fingerHintShown.current = false;
+                showToolHint(null);
+              }}
+              toolColor={toolColor}
+              toolStyle={toolStyle}
+              onStyleChange={setToolStyle}
+              onColorChange={setToolColor}
+              activeLayerId={activeLayerId}
+              onToolChange={next => {
+                selectTool(next);
+                showToolHint(null);
+                if (next === "select") showToolHint(t("lassoHint"), { duration: 3500, once: "lasso" });
+              }}
+              onLayerChange={selectEditingLayer}
+              onOpenLayers={tab => { setLayerPanelTab(tab); setReaderPanel("layers"); }}
+            />
+          </Suspense>
+        </AnnotationDock>
       ) : null}
 
       {guide.visible && <ReaderGuide layout={layout} onDismiss={guide.dismiss} />}

@@ -18,6 +18,9 @@ This product is in active use. Preserve existing user data and deployed-client
 compatibility when changing schemas, APIs, or local storage. Plan safe migrations
 and rollout transitions alongside changes to callers, tests, and documentation.
 
+When the long-term solution is clear and feasible now, implement it directly.
+Keep it simple and skip an interim patch.
+
 ### Weak networks and offline use
 
 Anything readable offline for the current account must open immediately online too, with permission checks and refreshes in the background.

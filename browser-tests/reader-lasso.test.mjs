@@ -80,6 +80,20 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
     await button("完成文字输入").click();
     await expect(notes.filter({ hasText: label })).toBeVisible();
   };
+  // A note beside the property bar must not send the tools to the opposite edge.
+  await page.setViewportSize({ width: 1600, height: 1200 });
+  await expect.poll(async () => (await svg.boundingBox()).width).toBeGreaterThan(850);
+  await write("左", .06, .925, 24);
+  await button("选择").click();
+  await notes.filter({ hasText: "左" }).tap();
+  await expect(button("编辑文字")).toBeVisible();
+  assert.ok((await controls.boundingBox()).y > 600);
+  await button("返回笔记工具").click();
+  await button("撤销").click();
+  await expect(notes).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await svg.boundingBox()).width).toBeLessThanOrEqual(390);
+
   await write("dolce", .31, .225, 24);
   await write("espressivo", .67, .265, 46);
 
@@ -122,9 +136,9 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   assert.deepEqual(beforeMove.map(note => note.size), [2.4, 4.6]);
 
   const handle = page.getByRole("button", { name: "移动选中的标注" });
-  const dragGroup = async () => {
+  const dragGroup = async (dy = 24) => {
     const start = toScreen(await handle.boundingBox(), [.5, .5]);
-    await stroke([start, { x: start.x + 12, y: start.y + 12 }, { x: start.x + 24, y: start.y + 24 }]);
+    await stroke([start, { x: start.x + 12, y: start.y + 12 }, { x: start.x + 24, y: start.y + dy }]);
   };
   await dragGroup();
   await expect.poll(async () => (await boundsOfText())[0].x).toBeGreaterThan(beforeMove[0].x + 4);
@@ -180,12 +194,37 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   await expect(align).toHaveCount(0);
   const shapeX = () => overlay.locator(".annotation-shape").evaluate(shape => parseFloat(shape.style.left));
   const originalX = await shapeX();
-  await dragGroup();
+  // The properties bar must leave the group grip usable near the foot of a landscape page.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(async () => (await svg.boundingBox()).height).toBeLessThanOrEqual(390);
+  await dragGroup((await svg.boundingBox()).height * .43);
   await expect.poll(shapeX).toBeGreaterThan(originalX + 1);
+  await handle.click({ trial: true });
   await undo.click();
   await expect.poll(shapeX).toBe(originalX);
   await expect.poll(boundsOfText).toEqual(formatted);
+  // An explicit drag takes priority across selection changes and rotation.
+  const grip = button("移动工具");
+  const start = toScreen(await grip.boundingBox(), [.5, .5]);
+  await stroke([start, { x: start.x, y: 100 }, { x: start.x, y: 50 }]);
+  await expect.poll(async () => (await grip.boundingBox()).y).toBeLessThan(100);
+  // Dragging alone leaves the entire page available. Only the menu reserves space.
+  const viewport = page.locator(".page-reader__viewport");
+  const height = (await viewport.boundingBox()).height;
+  await grip.tap();
+  const dockActions = page.getByRole("menu").getByRole("menuitem");
+  await dockActions.filter({ hasText: "固定到底部" }).tap();
+  await expect.poll(async () => (await viewport.boundingBox()).height).toBeLessThan(height);
+  await grip.tap();
+  await dockActions.filter({ hasText: "固定到左侧" }).tap();
+  await grip.tap();
+  await expect(dockActions).toHaveText(["固定到底部", "固定到右侧", "恢复浮动"]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(dockActions).toHaveText(["恢复浮动"]);
+  await dockActions.tap();
+  await expect.poll(async () => (await viewport.boundingBox()).height).toBe(844);
   await button("返回笔记工具").click();
+  await expect.poll(async () => (await controls.boundingBox()).y).toBeLessThan(200);
   await button("完成编辑").click();
 
   const reopened = await context.newPage();
