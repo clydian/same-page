@@ -38,6 +38,7 @@ export function ReaderEditingControls({
   onColorChange,
   activeLayerId,
   onToolChange,
+  onOpenShapePicker,
   onLayerChange,
   onOpenLayers,
 }: {
@@ -58,6 +59,7 @@ export function ReaderEditingControls({
   onColorChange(color: string): void;
   activeLayerId: string | null;
   onToolChange(tool: AnnotationTool): void;
+  onOpenShapePicker?(): void;
   onLayerChange(layerId: string): void;
   onOpenLayers?(tab: "shared" | "personal"): void;
 }) {
@@ -66,29 +68,38 @@ export function ReaderEditingControls({
   const panelAnchor = useRef<Element | null>(null);
   const panelBounds = useRef<Element | null>(null);
   const panelId = useId();
+  const shapeButton = useRef<HTMLButtonElement>(null);
   const shapePanel = useRef<HTMLDivElement>(null);
   const shapeDescriptionId = useId();
   const permissionHelpId = useId();
   const { shared: sharedLayers, personal: personalLayers } = groupReaderLayers(layers);
   const hasReadOnlyLayers = sharedLayers.some(layer => !layer.canEdit);
   const panelPopover = useRef<HTMLDivElement>(null);
-  const [panelSource, setPanelSource] = useState<AnnotationTool | "settings" | null>(null);
+  const [panelSource, setPanelSource] = useState<AnnotationTool | "shapes" | "settings" | null>(null);
+  const choosingShape = panelSource === "shapes";
   const showingSettings = panelSource === "settings";
-  const togglePanel = (source: AnnotationTool | "settings", anchor: Element) => {
+  const togglePanel = (source: NonNullable<typeof panelSource>, anchor: Element) => {
     panelAnchor.current = anchor;
     // Let React Aria flip around the entire palette, keeping the grip accessible.
     panelBounds.current = anchor.closest(".annotation-dock") ?? anchor;
     setPanelSource(current => current === source ? null : source);
   };
   const closePanelOutside = (event: Event) => {
-    if (!panelAnchor.current || !event.composedPath().includes(panelAnchor.current)) setPanelSource(null);
+    if (panelAnchor.current && event.composedPath().includes(panelAnchor.current)) return;
+    // A tap on the paper cancels a pending choice. Style panels, in contrast,
+    // must pass the very first pointerdown through to the drawing tool.
+    if (choosingShape && event.target instanceof Element && event.target.closest(".page-reader, .continuous-reader")) {
+      event.stopPropagation();
+    }
+    setPanelSource(null);
   };
-  // Drawing gestures need not produce a click. Close at pointerdown while allowing
-  // that same event to reach the score and begin the first stroke.
-  useInteractOutside({ ref: panelPopover, isDisabled: panelSource === null,
+  useInteractOutside({ ref: choosingShape ? shapePanel : panelPopover, isDisabled: panelSource === null,
     onInteractOutsideStart: closePanelOutside, onInteractOutside: closePanelOutside });
   const [choosingLayer, setChoosingLayer] = useState(false);
-  const toolHasStyle = tool !== "eraser" && tool !== "select";
+  const shapeSelected = isShapeTool(tool);
+  // Keep the canvas and preferences on the committed tool until a menu action.
+  const highlightedTool = choosingShape && !shapeSelected ? null : tool;
+  const toolHasStyle = highlightedTool !== null && highlightedTool !== "eraser" && highlightedTool !== "select";
   const canUndo = useSyncExternalStore(editor.subscribe, () => editor.canUndo(activeLayerId));
   const canRedo = useSyncExternalStore(editor.subscribe, () => editor.canRedo(activeLayerId));
   const toolNames = {
@@ -96,7 +107,6 @@ export function ReaderEditingControls({
     rectangle: t("rectangle"), ellipse: t("ellipse"), line: t("shapeLine"), slur: t("shapeSlur"),
     breath: t("shapeBreath"), arrow: t("shapeArrow"), crescendo: t("shapeCrescendo"), decrescendo: t("shapeDecrescendo"),
   };
-  const shapeSelected = isShapeTool(tool);
   const selectedLayer = layers.find((layer) => layer.id === activeLayerId);
   const controlsDisabled = isDisabled || !selectedLayer?.canEdit;
   const audience = localOnly ? t("previewLocalOnly") : selectedLayer?.kind === "shared" ? t("sharedDriveVisible") : selectedLayer?.sharing ? t("personalDriveVisible") : t("personalOnly");
@@ -151,7 +161,7 @@ export function ReaderEditingControls({
               isDisabled={controlsDisabled}
               aria-label={toolNames[entry]}
               hint={entry === tool && toolHasStyle ? t("namedToolSettings", { tool: toolNames[entry] }) : undefined}
-              aria-pressed={tool === entry}
+              aria-pressed={highlightedTool === entry}
               aria-haspopup={entry === tool && toolHasStyle ? "dialog" : undefined}
               aria-expanded={entry === tool && toolHasStyle ? panelSource === entry : undefined}
               aria-controls={panelSource === entry ? panelId : undefined}
@@ -163,19 +173,25 @@ export function ReaderEditingControls({
               }}
             >
               <AnnotationToolIcon tool={entry} />
-              {tool === entry && <span className="annotation-tool-name" aria-hidden="true">{toolNames[entry]}</span>}
+              {highlightedTool === entry && <span className="annotation-tool-name" aria-hidden="true">{toolNames[entry]}</span>}
             </ReaderToolButton>
           ))}
-          <DialogTrigger onOpenChange={open => { if (open) setPanelSource(null); }}>
-            <ReaderToolButton placement="top" isDisabled={controlsDisabled}
+          <DialogTrigger isOpen={choosingShape} onOpenChange={open => {
+            if (open && shapeButton.current) {
+              onOpenShapePicker?.();
+              togglePanel("shapes", shapeButton.current);
+            } else setPanelSource(null);
+          }}>
+            <ReaderToolButton ref={shapeButton} placement="top" isDisabled={controlsDisabled}
               className="annotation-tool-button annotation-tool-divider"
-              aria-label={t("shapeTools")} aria-pressed={shapeSelected}
+              aria-label={t("shapeTools")} aria-pressed={choosingShape || shapeSelected}
               aria-describedby={shapeSelected ? shapeDescriptionId : undefined}>
               <ShapeIcon shape={shapeSelected ? tool : undefined} />
               {shapeSelected && <span className="annotation-tool-name" id={shapeDescriptionId}>{toolNames[tool]}</span>}
             </ReaderToolButton>
-            <Popover className="annotation-style-popover annotation-shape-picker" placement={inward ?? "top end"} offset={12}>
-              <Dialog ref={shapePanel} aria-label={t("shapeTools")} data-no-native-selection>
+            <Popover ref={shapePanel} isNonModal triggerRef={panelBounds} shouldCloseOnInteractOutside={element => !shapeButton.current?.contains(element)}
+              className="annotation-style-popover annotation-shape-picker" placement={inward ?? "top end"} offset={12}>
+              <Dialog aria-label={t("shapeTools")} data-no-native-selection>
                 {({ close }) => <>
                   <Menu className="annotation-shape-menu" aria-label={t("shapeTools")} autoFocus="first" shouldCloseOnSelect={false}
                     selectionMode="single" disallowEmptySelection selectedKeys={shapeSelected ? [tool] : []}

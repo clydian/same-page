@@ -832,6 +832,7 @@ function ReaderPageContent() {
               onStyleChange={setToolStyle}
               onColorChange={setToolColor}
               activeLayerId={activeLayerId}
+              onOpenShapePicker={() => showToolHint(null)}
               onToolChange={next => {
                 selectTool(next);
                 showToolHint(null);
