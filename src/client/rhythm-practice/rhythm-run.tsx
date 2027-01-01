@@ -1,5 +1,6 @@
 import { Drum, Play, Square, Timer, UsersRound } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { useMessages } from '../../i18n';
 import { rhythmLatencyLimit, type RhythmResultSubmission } from '../../shared/rhythm-results';
 import { loadPracticeClicks, practiceBeatAccent, schedulePracticeClick, schedulePracticeClicks } from '../playback/practice-metronome';
@@ -55,8 +56,9 @@ function autoAlignTake(take: Take): Take {
     appliedShift: alignment.kind === 'aligned' ? take.delay - alignment.delay : take.appliedShift };
 }
 
-export function RhythmRun({ practiceCue, document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, panelOpen,
+export function RhythmRun({ actions, practiceCue, document: scoreDocument, selected, voices, selectVoice, visitLabel, delay, delayMode, panelOpen,
   questionVersion, onResult, board, onAudioBusy, mix, reviewTools }: {
+  actions: HTMLDivElement | null;
   practiceCue: ReturnType<typeof createPracticeCue>; document: MelodyScore; selected: RhythmOption; voices: RhythmOption[]; selectVoice: (id: string) => void;
   visitLabel: (index: number) => string; delay: number; delayMode: PracticeDelayMode;
   questionVersion: number; panelOpen: boolean; onResult: (attempt: RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>;
@@ -320,10 +322,11 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
   };
   const cancel = () => { stop(); setView(ready); };
   const pointerTap = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || !event.isPrimary) return;
+    if (event.button !== 0 || (event.pointerType !== 'touch' && !event.isPrimary)) return;
     event.preventDefault(); // Keep the current keyboard focus where the user placed it.
     capture(event.timeStamp);
   };
+  const cue = phase === 'loading' ? t('sight.loading') : phase === 'count' ? t('rhythm.countIn') : undefined;
   const rankStatus = takeScore?.points === 0 ? t('rhythm.rankZero')
     : submissionStatus === 'failed' || submissionStatus === 'unconfirmed' ? t(`resultSheet.${submissionStatus}`)
     : undefined;
@@ -351,21 +354,27 @@ export function RhythmRun({ practiceCue, document: scoreDocument, selected, voic
       {takeScore?.points && rankStatus ? <p role="status" className="practice-result-status">{rankStatus}</p> : null}
       {failure && <p role="alert" className="challenge-error">{t('rhythm.audioInterrupted')}</p>}
       {busy ? <>
-        <div className="rhythm-transport">
-          <span role="status">{phase === 'loading' ? t('sight.loading') : phase === 'count' ? t('rhythm.countIn') : t('rhythm.playing')}</span>
-          {phase === 'count' && <div className="challenge-count" aria-hidden="true">
-            {Array.from({ length: timeline.countBeats }, (_, index) => <span key={index} data-passed={index < count} />)}
-          </div>}
+        {actions && createPortal(
           <button type="button" className="secondary-button" onClick={cancel}>
             <Square size={16} aria-hidden="true" />{t('rhythm.stop')}
+          </button>, actions)}
+        <span className="visually-hidden" role="status">{cue ?? t('rhythm.playing')}</span>
+        <div className="rhythm-surface">
+          {view.live && <RhythmLiveTrack ref={liveTrack} timeline={timeline} {...view.live} />}
+          <button ref={pad} type="button" className="primary-button rhythm-pad" onPointerDown={pointerTap}
+            onClick={event => { if (event.detail === 0) capture(event.timeStamp); }}>
+            <span ref={flash} className="rhythm-tap-flash" aria-hidden="true" />
+            <span className="rhythm-pad-label">
+              <Drum size={22} aria-hidden="true" />{t('rhythm.tap')} <kbd>{t('rhythm.space')}</kbd>
+            </span>
+            {cue && <span className="rhythm-cue" aria-hidden="true">
+              {cue}
+              {phase === 'count' && <span className="challenge-count">
+                {Array.from({ length: timeline.countBeats }, (_, index) => <span key={index} data-passed={index < count} />)}
+              </span>}
+            </span>}
           </button>
         </div>
-        {view.live && <RhythmLiveTrack ref={liveTrack} timeline={timeline} {...view.live} />}
-        <button ref={pad} type="button" className="primary-button rhythm-pad" onPointerDown={pointerTap}
-          onClick={event => { if (event.detail === 0) capture(event.timeStamp); }}>
-          <span ref={flash} className="rhythm-tap-flash" aria-hidden="true" />
-          <Drum size={22} aria-hidden="true" />{t('rhythm.tap')} <kbd>{t('rhythm.space')}</kbd>
-        </button>
       </> : <>
         {review && take && takeScore && reviewView && picked ? <>
           <RhythmReviewTrack review={reviewView} timeline={timeline} speed={take.timing.speed} playbackTime={replayTime}

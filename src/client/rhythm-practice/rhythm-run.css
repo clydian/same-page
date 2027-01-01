@@ -37,17 +37,28 @@ body:has(.challenge-workspace[data-rhythm][data-practice]):not(:has(.rhythm-run[
 .rhythm-run > .rhythm-setup { grid-template-columns: minmax(0, 1fr); }
 .rhythm-setup > .challenge-error { margin: 0; }
 .rhythm-setup .challenge-start { inline-size: 100%; }
-.rhythm-transport { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .45rem; min-block-size: 44px; }
-.rhythm-transport .secondary-button { gap: .35rem; margin-inline-start: auto; }
-.rhythm-transport > span { font-weight: 650; }
-.rhythm-transport .challenge-count { flex-wrap: wrap; }
+.challenge-header-actions > .rhythm-actions:empty,
+.challenge-header-actions > .rhythm-actions:not(:empty) ~ * { display: none; }
+.rhythm-actions .secondary-button { gap: .35rem; }
+.rhythm-controls:has(> .rhythm-surface) { padding-inline: 0; padding-block-start: 0; }
+.rhythm-surface {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; padding-block-start: .5rem;
+}
 .rhythm-pad {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: .55rem;
-  inline-size: 100%; min-block-size: 4.25rem; border-radius: .85rem;
-  touch-action: none; user-select: none;
+  --pad-height: 7.5rem;
+  display: flex; flex-direction: column; gap: .35rem; touch-action: none; user-select: none;
+  inline-size: 100%; min-block-size: var(--pad-height); border-radius: .85rem;
+}
+/* Extend the native button across the live track and the gap, stopping at the score. */
+.rhythm-pad::before { content: ""; position: absolute; inset: 0; z-index: 1; }
+.rhythm-pad-label, .rhythm-cue { display: flex; align-items: center; justify-content: center; gap: .55rem; }
+.rhythm-cue { font-size: .875rem; flex-wrap: wrap; }
+.rhythm-cue .challenge-count { flex-wrap: wrap; --muted: currentColor; --brand: currentColor; }
+@media (max-height: 32rem) {
+  .rhythm-pad { --pad-height: 4.25rem; flex-direction: row; flex-wrap: wrap; gap: .75rem; }
 }
 .rhythm-tap-flash {
-  position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  position: absolute; inset: auto 0 0; block-size: var(--pad-height); border-radius: inherit; pointer-events: none; opacity: 0;
   background: linear-gradient(#fff3, #fff3), radial-gradient(ellipse, #fff5, transparent 68%);
   box-shadow: inset 0 0 0 2px #fff8;
 }

@@ -137,17 +137,24 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(liveTaps).toHaveCount(0);
   // Leave wall-clock room to observe the DOM before the count-in changes
   // phase. The trusted touch/key event carries the pinned -75 ms timestamp.
-  await at(-75, 90);
+  await at(-75, 250);
   await touch();
+  // Sample the first frame with both marks in the browser. Several round trips
+  // to the test runner can outlast the short opening window on a busy host.
+  const snapshot = await page.waitForFunction(() => {
+    const element = document.querySelector('.rhythm-live-track');
+    const tap = element?.querySelector('[data-lane=you]');
+    const cursor = element?.querySelector('.rhythm-track-cursor:not([hidden])');
+    if (!tap || !cursor) return;
+    return {
+      phase: element.closest('.rhythm-run').dataset.phase,
+      score: element.querySelector('[data-lane=score]').getBoundingClientRect().left,
+      tap: tap.getBoundingClientRect().left,
+      playhead: cursor.getBoundingClientRect().left,
+    };
+  });
+  const earlyPositions = await snapshot.jsonValue();
   await expect(liveTaps).toHaveCount(1);
-  // The tap is timestamped independently of the next animation frame.
-  await expect(live.locator('.rhythm-track-cursor')).toBeVisible();
-  const earlyPositions = await live.evaluate(element => ({
-    phase: element.closest('.rhythm-run').dataset.phase,
-    score: element.querySelector('[data-lane=score]').getBoundingClientRect().left,
-    tap: element.querySelector('[data-lane=you]').getBoundingClientRect().left,
-    playhead: element.querySelector('.rhythm-track-cursor:not([hidden])')?.getBoundingClientRect().left,
-  }));
   assert.equal(earlyPositions.phase, 'count');
   assert.ok(earlyPositions.tap < earlyPositions.score);
   assert.ok(earlyPositions.playhead < earlyPositions.score);
@@ -334,7 +341,20 @@ test('rhythm review links the pair and score, preserves input feedback and repla
   await expect(liveTaps).toHaveCount(1);
   const adjustedPosition = await liveTaps.first().evaluate(point => parseFloat(point.style.left));
   assert.ok(Math.abs(adjustedPosition - firstLivePosition) < .001);
-  await run.getByRole('button', { name: 'Cancel take', exact: true }).click();
+  // Keep the first finger on the live track while the second lands on the pad.
+  await expect(run).toHaveAttribute('data-phase', 'tap');
+  const lane = await live.boundingBox(), face = await pad.boundingBox();
+  const surface = await run.locator('.rhythm-surface').boundingBox();
+  await page.touchscreen.tap(surface.x + 6, surface.y + 4);
+  await expect(liveTaps).toHaveCount(2);
+  const finger = { x: lane.x + lane.width / 3, y: lane.y + lane.height / 2, id: 1 };
+  const other = { x: face.x + face.width * 2 / 3, y: face.y + face.height / 2, id: 2 };
+  const session = await context.newCDPSession(page);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] });
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger, other] });
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(liveTaps).toHaveCount(4);
+  await page.locator('.task-header').getByRole('button', { name: 'Cancel take', exact: true }).click();
   await expect(run).toHaveAttribute('data-phase', 'ready');
   await expect(resultSheet).toHaveCount(0);
   await expect(live).toHaveCount(0);

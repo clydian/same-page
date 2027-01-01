@@ -763,6 +763,7 @@ export function QuestionWorkspace({ publicPractice, practiceCue, driveName, cata
   const [deleting, setDeleting] = useState(false);
   const [audioBusy, setAudioBusy] = useState(false);
   const [panel, setPanel] = useState<'settings' | 'scores' | 'mixer' | null>(null);
+  const [rhythmActions, setRhythmActions] = useState<HTMLDivElement | null>(null);
   const [reviewTools, setReviewTools] = useState<HTMLDivElement | null>(null);
   const [rhythmMix, setRhythmMix] = useState<RhythmReviewMix>({ taps: 1, answer: 1 });
   const [measuring, setMeasuring] = useState(false);
@@ -1094,6 +1095,7 @@ export function QuestionWorkspace({ publicPractice, practiceCue, driveName, cata
       backTo={`/choirs/${choirId}`} onBack={editing && step ? () => { if (!saving) setStep(step - 1); } : onBack}
       backLabel={t(editing && step ? 'sight.previousStep' : 'sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
+        {rhythm && <div className="rhythm-actions" ref={setRhythmActions} />}
         <div className="challenge-standard-actions">
           {!publicPractice && saved && <button type="button" className="icon-button" aria-label={t('sight.shareQuestion')} title={t('sight.shareQuestion')}
             onClick={() => void shareQuestion()}><Share2 size={18} aria-hidden="true" /></button>}
@@ -1252,7 +1254,7 @@ export function QuestionWorkspace({ publicPractice, practiceCue, driveName, cata
         title: t('sight.deleteQuestion'), message: t('sight.deleteQuestionConfirm', { title: saved.title }),
         action: t('sight.deleteQuestion'), destructive: true, onConfirm: remove,
       } : null} />
-      {!editing && loaded.document && selectedRhythm && <RhythmRun practiceCue={practiceCue}
+      {!editing && loaded.document && selectedRhythm && <RhythmRun practiceCue={practiceCue} actions={rhythmActions}
         document={loaded.document} selected={selectedRhythm} voices={tapVoices} selectVoice={choosePart} visitLabel={visitLabel} mix={rhythmMix} reviewTools={reviewTools}
         delay={rhythmLatency.value} delayMode={rhythmLatency.mode} questionVersion={version} panelOpen={panelOpen} onAudioBusy={setAudioBusy}
         onResult={attempt => saved ? onResult(saved.id, attempt) : Promise.resolve(undefined)}
