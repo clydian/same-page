@@ -1,6 +1,9 @@
 import { endOfMonth, endOfWeek, startOfMonth, startOfWeek, type CalendarDate } from "@internationalized/date";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useAppLocale } from "../../i18n";
+import { Link } from "react-router-dom";
+import type { DriveEvent } from "../../shared/events";
+import { eventTimes } from "./agenda";
 import { useLabels } from "./labels";
 
 export function Calendar({
@@ -8,14 +11,16 @@ export function Calendar({
   date,
   today,
   focused,
-  counts,
+  byDay,
+  root,
   select,
 }: {
   mode: "month" | "week";
   date: CalendarDate;
   today: CalendarDate;
   focused: boolean;
-  counts: Map<string, number>;
+  byDay: Map<string, DriveEvent[]>;
+  root: string;
   select: (date: CalendarDate, focused?: boolean) => void;
 }) {
   const { locale } = useAppLocale();
@@ -56,26 +61,45 @@ export function Calendar({
         ))}
         {days.map((d) => {
           const key = d.toString();
-          const count = counts.get(key) ?? 0;
+          const active = byDay.get(key)?.filter((e) => !e.cancelled) ?? [];
+          const count = active.length;
           const selected = !date.compare(d) && (month || focused);
           return (
-            <button
-              key={key}
-              type="button"
-              data-date={key}
-              data-outside={(month && d.month !== date.month) || undefined}
-              aria-current={!today.compare(d) ? "date" : undefined}
-              aria-pressed={selected}
-              aria-label={full.format(d.toDate("UTC")) + (count ? " · " + t.title + " " + count : "")}
-              onClick={() => select(d, !month && !selected)}
-            >
-              <span>{d.day}</span>
-              <span className="ev-dots">
-                {Array.from({ length: Math.min(3, count) }, (_, i) => (
-                  <i key={i} />
-                ))}
-              </span>
-            </button>
+            <div className="ev-cell" key={key}>
+              <button
+                type="button"
+                data-date={key}
+                data-outside={(month && d.month !== date.month) || undefined}
+                aria-current={!today.compare(d) ? "date" : undefined}
+                aria-pressed={selected}
+                aria-label={full.format(d.toDate("UTC")) + (count ? " · " + t.title + " " + count : "")}
+                onClick={() => select(d, !month && !selected)}
+              >
+                <span>{d.day}</span>
+                <span className="ev-dots">
+                  {Array.from({ length: Math.min(3, count) }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </span>
+                {month && count > 2 && <span className="ev-more">+{count - 2}</span>}
+              </button>
+              {month &&
+                active.slice(0, 2).map((e) => {
+                  const start = eventTimes(e)[0];
+                  return (
+                    <Link
+                      className="ev-slot"
+                      key={e.id}
+                      to={root + "/" + e.id}
+                      title={start + " · " + e.title}
+                      onClick={() => select(d)}
+                    >
+                      <time>{start}</time>
+                      <span>{e.title}</span>
+                    </Link>
+                  );
+                })}
+            </div>
           );
         })}
       </div>

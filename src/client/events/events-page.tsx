@@ -89,8 +89,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
   const tabs = ["upcoming", "month", "week", "past", "stats"] as const;
   const view = tabs.find((k) => k === eventId) ?? "upcoming";
   const calendar = view === "month" || view === "week";
-  const { counts, byDay } = useMemo(() => {
-    const counts = new Map<string, number>();
+  const byDay = useMemo(() => {
     const byDay = new Map<string, DriveEvent[]>();
     if (calendar) {
       for (const event of data?.events ?? []) {
@@ -99,10 +98,9 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
         const group = byDay.get(key);
         if (group) group.push(event);
         else byDay.set(key, [event]);
-        if (!event.cancelled) counts.set(key, (counts.get(key) ?? 0) + 1);
       }
     }
-    return { counts, byDay };
+    return byDay;
   }, [calendar, category, data?.events]);
   const home = "/choirs/" + encodeURIComponent(choirId) + "/drives";
   const date = (e: DriveEvent) => eventDate(e, locale, now);
@@ -189,7 +187,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
     );
   if (!event)
     return (
-      <main className="ev">
+      <main className="ev" data-month={view === "month" || undefined}>
         <TaskHeader
           title={t.title}
           backTo={home}
@@ -246,7 +244,8 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
             mode={view}
             date={dateCursor}
             today={localToday}
-            counts={counts}
+            byDay={byDay}
+            root={root}
             focused={focused}
             select={(d, focus = false) => {
               select(d);
