@@ -444,7 +444,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
   if (materials && userId) {
     return <><DrivePage choirId={choirId} insideFiles connectionHelp={connectionHelp} header={editingMaterialOrder && inSetlist ? false : header}>
       <FeedbackMessage feedback={feedback} />
-      <MaterialsView key={materialViewKey} rootActions={materialActions} sessionId={presentationSessionId}
+      <MaterialsView key={materialViewKey} reconnect={writable ? undefined : refresh} rootActions={materialActions} sessionId={presentationSessionId}
         choirId={choirId} folderId={folderId} userId={userId} directories={materialCache.directories} search={materialSearch}
         sort={materialSort} reordering={editingMaterialOrder} onReorderingChange={active => setMaterialReorderKey(active ? materialVisitKey : null)}
         onManualOrderSaved={() => updateMaterialsSort("manual")}

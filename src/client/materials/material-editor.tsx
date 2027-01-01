@@ -4,6 +4,7 @@ import { useMessages } from "../../i18n";
 import { MAX_MATERIAL_FILE_BYTES, MAX_MATERIAL_ITEMS, materialCreateSchema, materialNameSchema, materialUpdateSchema, type MaterialEntry } from "../../shared/drive-materials";
 import { scoreFileNameKey, type ScoreSummary } from "../../shared/scores";
 import { scoreDisplayName } from "../../shared/score-display-name";
+import { useNetworkStatus } from "../platform/use-network-status";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 
 export type MaterialKind = MaterialEntry["kind"];
@@ -18,12 +19,14 @@ type Props = {
   busy: boolean;
   writable: boolean;
   error: string | null;
+  reconnect?(): Promise<void>;
   onReload?(): Promise<MaterialEntry | undefined>;
   onClose(): void;
   onSave(write: MaterialWrite): Promise<void>;
 };
 
-export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, error, onSave, onClose, onReload }: Props) {
+export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, error, onSave, onClose, onReload, reconnect }: Props) {
+  const online = useNetworkStatus();
   const t = useMessages("library");
   const [id, setId] = useState(() => crypto.randomUUID());
   // A refreshed directory must not rebase the draft behind the user's back.
@@ -93,6 +96,10 @@ export function MaterialEditor({ kind, setlist, edit, folderId, busy, writable, 
         {kind === "link" && <p className="material-text">{draft.url}</p>}
       </details>}
       {message && <p role="alert">{message}</p>}
+      {!busy && !writable && (reconnect
+        ? <p role="status">{t("attachmentConnectionHasNotBeen")} {online &&
+          <Button type="button" className="text-button" onPress={() => void reconnect().catch(() => {})}>{t("retry")}</Button>}</p>
+        : !message && <p role="alert">{t("apiCurrentlyThereNoOperation")}</p>)}
       <div className="material-actions">
         <Button className="secondary-button" onPress={onClose} isDisabled={busy}>{t("cancel")}</Button>
         {onReload

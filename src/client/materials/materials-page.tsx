@@ -47,9 +47,10 @@ const kindOptions = [
 type Task = { action: "removeScores"; ids: string[] } | { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
 
-export function MaterialsView({ rootActions, choirId, folderId, userId, sessionId, directories, search, sort, reordering,
+export function MaterialsView({ rootActions, reconnect, choirId, folderId, userId, sessionId, directories, search, sort, reordering,
   onReorderingChange, onManualOrderSaved, writable, capabilities, canArrangeSetlists, scores, scoreActions, onFolderOpen, onDirectoryChange }: {
   rootActions?: HTMLElement | null;
+  reconnect?(): Promise<void>;
   choirId: string; folderId?: string; userId: string; sessionId: string | null; directories: Map<string | undefined, MaterialDirectory>; search: string;
   sort: MaterialsSortPreference; reordering: boolean; onReorderingChange(active: boolean): void; onManualOrderSaved(): void;
   scoreActions(score: ScoreSummary, content: ReactNode, rowId: string): { controls: ReactNode; rows: ReactNode; link: ReactNode };
@@ -567,9 +568,9 @@ export function MaterialsView({ rootActions, choirId, folderId, userId, sessionI
       folderId={folderId} busy={busy} writable={canAdd && available && !!directory}
       error={errors?.status === 403 ? t("apiCurrentlyThereNoOperation") :
         errors?.code === "material_scores_incomplete" ? t("materials.incompleteScores") : message} onSave={mutate} onClose={() => show(null)} />}
-    {task?.action === "add" && task.kind !== "score" && <MaterialEditor setlist={task.isSetlist} kind={task.kind} folderId={folderId} busy={busy}
+    {task?.action === "add" && task.kind !== "score" && <MaterialEditor reconnect={reconnect} setlist={task.isSetlist} kind={task.kind} folderId={folderId} busy={busy}
       writable={upload || (arrange && !!task.isSetlist)} error={message} onSave={mutate} onClose={() => show(null)} />}
-    {task?.action === "edit" && <MaterialEditor kind={task.entry.kind} edit={task.entry} folderId={folderId}
+    {task?.action === "edit" && <MaterialEditor reconnect={reconnect} kind={task.entry.kind} edit={task.entry} folderId={folderId}
       busy={busy} writable={canRename(task.entry)} error={message} onSave={mutate} onReload={editConflict ? reloadEdit : undefined}
       onClose={() => {
         if (editConflict) setAttempt(value => value + 1);
