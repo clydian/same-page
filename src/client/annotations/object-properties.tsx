@@ -132,35 +132,28 @@ function usePropertyBar(pageRef: RefObject<HTMLDivElement | null>, selection: An
   useLayoutEffect(() => {
     const bar = barRef.current;
     const page = pageRef.current;
-    const toolbar = document.querySelector<HTMLElement>(".annotation-controls");
-    if (!bar || !page || !toolbar) return;
+    const dock = bar?.closest<HTMLElement>(".annotation-dock");
+    const bounds = dock?.parentElement;
+    if (!dock || !page || !bounds || dock.hasAttribute("data-positioned")) return;
     const place = () => {
-      // Measure the normal dock first, including the phone safe area. Only
-      // switch sides if the upper dock actually exposes more of the selection.
-      const dock = toolbar.getBoundingClientRect();
-      bar.style.setProperty("--properties-bottom", `${Math.max(12, window.innerHeight - dock.top + 10)}px`);
-      bar.removeAttribute("data-above");
       const target = page.querySelector(Array.isArray(selection)
         ? ".annotation-group-handle"
         : "[data-ink-selection], [data-annotation-id][data-selected]")?.getBoundingClientRect();
-      if (!target) return;
-      const lower = bar.getBoundingClientRect();
-      if (target.right < lower.left || target.left > lower.right) return;
-      const overlap = (rect: DOMRect) => Math.max(0, Math.min(rect.bottom, target.bottom + 8) - Math.max(rect.top, target.top - 8));
-      if (!overlap(lower)) return;
-      bar.setAttribute("data-above", "");
-      if (overlap(bar.getBoundingClientRect()) >= overlap(lower)) bar.removeAttribute("data-above");
+      if (!target || dock.hasAttribute("data-positioned")) return;
+      const area = bounds.getBoundingClientRect();
+      const height = dock.getBoundingClientRect().height;
+      const overlap = (top: number) => Math.max(0, Math.min(top + height, target.bottom + 8) - Math.max(top, target.top - 8));
+      dock.toggleAttribute("data-above", overlap(area.top) < overlap(area.bottom - height));
     };
     const observer = new ResizeObserver(place);
-    observer.observe(toolbar);
-    observer.observe(bar);
+    observer.observe(bounds);
+    observer.observe(dock);
     observer.observe(page);
-    window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
     place();
     return () => {
+      dock.removeAttribute("data-above");
       observer.disconnect();
-      window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
   }, [pageRef, selection]);

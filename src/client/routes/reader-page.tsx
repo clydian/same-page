@@ -10,6 +10,7 @@ import { usePdfFollow } from "../playback/use-pdf-follow";
 import { ComparisonPdf } from "../playback/comparison-pdf";
 import { playbackStore, playbackViewStore } from "../playback/playback-store";
 import { ReaderToolButton } from "../reader/reader-tool-button";
+import { AnnotationDock } from "../reader/annotation-dock";
 import { ReaderTools } from "../reader/reader-tools";
 import { ReaderGuide } from "../reader/reader-guide";
 import { ReaderLayerPanel } from "../reader/reader-layer-panel";
@@ -212,6 +213,7 @@ function ReaderPageContent() {
     }
   }, [chromeVisible]);
   const moreTrigger = useRef<HTMLButtonElement>(null);
+  const [propertySlot, setPropertySlot] = useState<HTMLDivElement | null>(null);
   const [settingsSlot, setSettingsSlot] = useState<HTMLDivElement | null>(null);
   const layersTrigger = useRef<HTMLButtonElement>(null);
   const previousPanel = useRef(readerPanel);
@@ -528,6 +530,7 @@ function ReaderPageContent() {
     !moreOpen && !playbackEntryOpen && !readerPanel && !exportOpen && !conflictOpen && !reviewingPaused && !guide.visible &&
     cloudState !== "trashed" && persistence !== "finishing" && layers.some(layer => layer.kind === "personal" && layer.canEdit);
   const annotationPageProps: AnnotationPageProps = {
+    propertySlot,
     playingBox: follow.box,
     seekPdf: follow.seek,
     layers,
@@ -790,38 +793,40 @@ function ReaderPageContent() {
       ) : null}
 
       {editing && editor && annotationInteraction === "idle" ? (
-        <Suspense fallback={<p role="status">{t("preparingNoteTools")}</p>}>
-          {/* Normal checkpoints and history are serialized by the editor;
-              toggling disabled here makes the toolbar flash on every save. */}
-          <ReaderEditingControls
-            settingsSlot={settingsSlot}
-            localOnly={guestExperience}
-            isDisabled={persistence === "failed"}
-            editor={editor}
-            layers={layers}
-            tool={tool}
-            entryToolMode={entryToolMode}
-            onEntryToolChange={setEntryToolMode}
-            allowFingerWriting={allowFingerWriting}
-            onFingerWritingChange={allowed => {
-              setAllowFingerWriting(allowed);
-              fingerHintShown.current = false;
-              showToolHint(null);
-            }}
-            toolColor={toolColor}
-            toolStyle={toolStyle}
-            onStyleChange={setToolStyle}
-            onColorChange={setToolColor}
-            activeLayerId={activeLayerId}
-            onToolChange={next => {
-              selectTool(next);
-              showToolHint(null);
-              if (next === "select") showToolHint(t("lassoHint"), { duration: 3500, once: "lasso" });
-            }}
-            onLayerChange={selectEditingLayer}
-            onOpenLayers={tab => { setLayerPanelTab(tab); setReaderPanel("layers"); }}
-          />
-        </Suspense>
+        <AnnotationDock key={preferenceOwner} owner={preferenceOwner} propertiesRef={setPropertySlot}>
+          <Suspense fallback={<p role="status">{t("preparingNoteTools")}</p>}>
+            {/* Normal checkpoints and history are serialized by the editor;
+                toggling disabled here makes the toolbar flash on every save. */}
+            <ReaderEditingControls
+              settingsSlot={settingsSlot}
+              localOnly={guestExperience}
+              isDisabled={persistence === "failed"}
+              editor={editor}
+              layers={layers}
+              tool={tool}
+              entryToolMode={entryToolMode}
+              onEntryToolChange={setEntryToolMode}
+              allowFingerWriting={allowFingerWriting}
+              onFingerWritingChange={allowed => {
+                setAllowFingerWriting(allowed);
+                fingerHintShown.current = false;
+                showToolHint(null);
+              }}
+              toolColor={toolColor}
+              toolStyle={toolStyle}
+              onStyleChange={setToolStyle}
+              onColorChange={setToolColor}
+              activeLayerId={activeLayerId}
+              onToolChange={next => {
+                selectTool(next);
+                showToolHint(null);
+                if (next === "select") showToolHint(t("lassoHint"), { duration: 3500, once: "lasso" });
+              }}
+              onLayerChange={selectEditingLayer}
+              onOpenLayers={tab => { setLayerPanelTab(tab); setReaderPanel("layers"); }}
+            />
+          </Suspense>
+        </AnnotationDock>
       ) : null}
 
       {guide.visible && <ReaderGuide layout={layout} onDismiss={guide.dismiss} />}

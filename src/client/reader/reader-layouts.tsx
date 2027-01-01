@@ -48,6 +48,7 @@ const AnnotationOverlay = lazy(() =>
 import type { ToolStyle } from "../annotations/tool-style";
 
 export interface AnnotationPageProps {
+  propertySlot?: HTMLDivElement | null;
   layers: AnnotationLayerSummary[];
   annotations: LocalAnnotationRecord[];
   playingBox?: import('../playback/pdf-geometry').MeasureBox | null;

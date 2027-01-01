@@ -189,7 +189,14 @@ test("the PDF editor lassos notes by touch and saves each group edit as one oper
   await undo.click();
   await expect.poll(shapeX).toBe(originalX);
   await expect.poll(boundsOfText).toEqual(formatted);
+  // An explicit drag takes priority across selection changes and rotation.
+  const grip = button("上下移动工具");
+  const start = toScreen(await grip.boundingBox(), [.5, .5]);
+  await stroke([start, { x: start.x, y: 100 }, { x: start.x, y: 50 }]);
+  await expect.poll(async () => (await grip.boundingBox()).y).toBeLessThan(100);
   await button("返回笔记工具").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await controls.boundingBox()).y).toBeLessThan(200);
   await button("完成编辑").click();
 
   const reopened = await context.newPage();

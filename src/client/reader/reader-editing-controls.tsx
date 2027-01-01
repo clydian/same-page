@@ -61,6 +61,7 @@ export function ReaderEditingControls({
 }) {
   const t = useMessages("reader");
   const panelAnchor = useRef<Element | null>(null);
+  const panelBounds = useRef<Element | null>(null);
   const panelId = useId();
   const shapePanel = useRef<HTMLDivElement>(null);
   const shapeDescriptionId = useId();
@@ -72,6 +73,8 @@ export function ReaderEditingControls({
   const showingSettings = panelSource === "settings";
   const togglePanel = (source: AnnotationTool | "settings", anchor: Element) => {
     panelAnchor.current = anchor;
+    // Let React Aria flip around the entire palette, keeping the grip accessible.
+    panelBounds.current = anchor.closest(".annotation-dock") ?? anchor;
     setPanelSource(current => current === source ? null : source);
   };
   const closePanelOutside = (event: Event) => {
@@ -234,7 +237,7 @@ export function ReaderEditingControls({
         className={showingSettings ? "annotation-style-popover annotation-settings-popover" : "annotation-style-popover"}
         ref={panelPopover}
         isNonModal
-        triggerRef={panelAnchor}
+        triggerRef={panelBounds}
         isOpen={!controlsDisabled && (showingSettings || (toolHasStyle && panelSource === tool))}
         shouldCloseOnInteractOutside={element => !panelAnchor.current?.contains(element)}
         onOpenChange={open => { if (!open) setPanelSource(null); }}

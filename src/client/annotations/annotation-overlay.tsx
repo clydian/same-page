@@ -53,6 +53,7 @@ const ERASER_HIT_RADIUS_PX = 14;
 export interface AnnotationInteractionHandle { interrupt(): void; ownsObjectGesture(): boolean; }
 
 export function AnnotationOverlay({
+  propertySlot,
   editor,
   pageNumber,
   pageAspectRatio,
@@ -70,6 +71,7 @@ export function AnnotationOverlay({
   onTextStyleChange,
   interactionRef: handoffRef,
 }: {
+  propertySlot?: HTMLDivElement | null;
   editor: AnnotationEditor | null;
   pageNumber: number;
   pageAspectRatio?: number;
@@ -678,12 +680,16 @@ export function AnnotationOverlay({
         onLostPointerCapture={cancelPointer}
       />}
       </div>
-      {editing ? createPortal(
+      {editing && propertySlot !== null ? createPortal(
         <>
           {activePage && (canStartEdit || finishing) && tool === "select" && selected?.payload && editor && <ObjectProperties pageRef={overlayRef} layers={layers} onMoved={name => moveFeedback.setMessage(t("movedNoteToLayer", { name }), { duration: 5000 })} editor={editor} layerId={selected.layerId} key={selected.id} payload={selected.payload} adjustment={adjustment} disabled={finishing || persistence === "failed"} personal={!layerColors.has(selected.layerId)} onEditText={editSelectedText} />}
           {activePage && group && tool === "select" && editor && <GroupProperties
             pageRef={overlayRef} selection={group} adjustment={adjustment} editor={editor}
             disabled={!canMove || persistence === "failed" || transformingObject} alignBaselines={alignBaselines} />}
+        </>, propertySlot ?? document.body,
+      ) : null}
+      {editing ? createPortal(
+        <>
           <FeedbackMessage feedback={moveFeedback} />
           {activePage && !canStartEdit && !finishing && <aside className="annotation-storage-error" role="status">
             <strong>{t("layerEditingUnavailable")}</strong>
