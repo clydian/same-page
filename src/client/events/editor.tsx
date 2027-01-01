@@ -61,7 +61,8 @@ export function Editor({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (disabled || stale) return;
-    const form = new FormData(e.currentTarget);
+    const element = e.currentTarget;
+    const form = new FormData(element);
     const get = (key: string) => String(form.get(key) ?? "").trim();
     const invite = all ? null : form.getAll("people").map(String);
     const category = get("category");
@@ -129,9 +130,10 @@ export function Editor({
             }
           : { action: "create", series, details, slots },
       )
-    )
-      close(event?.id ?? series + "-0");
-    else if (event && slots[0].starts <= Date.now()) setError(true);
+    ) {
+      // Back remains available while saving. A late receipt must not navigate away again.
+      if (element.isConnected) close(event?.id ?? series + "-0");
+    } else if (event && slots[0].starts <= Date.now()) setError(true);
   }
   return (
     <form className="ev-editor" onSubmit={(e) => void submit(e)}>

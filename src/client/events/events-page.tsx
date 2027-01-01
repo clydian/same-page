@@ -65,14 +65,15 @@ export default function SchedulePage() {
   );
 }
 
-function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<typeof useEventAccess>>) {
+function Events({ userId, choirId, eventId, writable, online, recoverAccess }: NonNullable<ReturnType<typeof useEventAccess>>) {
   const { locale } = useAppLocale();
   const navigation = useAppNavigation();
   const { state: origin } = useLocation();
   const t = useLabels(),
     nav = useNavigate();
   const root = "/choirs/" + encodeURIComponent(choirId) + "/events";
-  const { data, queue, issue, refresh, busy, mark, save, forget, conflicts } = useSchedule(userId, choirId, writable);
+  const { data, queue, issue, refresh, busy, mark, save, forget, conflicts, unconfirmed, setUnconfirmed, created } =
+    useSchedule(userId, choirId, writable);
   const [category, filter] = useState(""),
     [search, find] = useState(""),
     [cancelBatch, setCancelBatch] = useState<{
@@ -108,6 +109,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
   const [previous, setPrevious] = useState(eventId);
   if (previous !== eventId) {
     setPrevious(eventId);
+    setUnconfirmed(false);
     find("");
     setCancelBatch(undefined);
     edit(undefined);
@@ -116,13 +118,27 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
     window.scrollTo(0, 0);
   }, [eventId]);
   const disabled = busy || !writable;
+  const form = eventId === "new" || !!editing;
+  const blocked = !writable && (form || !data || issue === "failed") && issue !== "login" && issue !== "revoked";
+  const retry = () => {
+    if (writable) refresh();
+    else void recoverAccess().catch(() => {});
+  };
   const status = (
     <>
-      {issue && (
+      {busy && form ? (
+        <p role="status">{t.saving}</p>
+      ) : blocked ? (
         <p role="alert">
-          {t[issue]} <button onClick={refresh}>{t.retry}</button>
+          {online ? t.reconnect : t.offline} {online && <button onClick={retry}>{t.retry}</button>}
         </p>
-      )}
+      ) : unconfirmed && form ? (
+        <p role="alert">{t.unconfirmed}</p>
+      ) : issue ? (
+        <p role="alert">
+          {t[issue]} <button onClick={retry}>{t.retry}</button>
+        </p>
+      ) : null}
       {queue.length > 0 && data?.take && (
         <p role="status">
           {t.pending} · {queue.length}{" "}
@@ -143,7 +159,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
       <main className="ev">
         <TaskHeader title={t.title} backTo={home} backBehavior="parent" />
         {status}
-        {!issue && (writable ? "…" : <button onClick={refresh}>{t.retry}</button>)}
+        {!issue && writable && "…"}
       </main>
     );
   const { events, actor, take } = data;
@@ -161,6 +177,7 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
       : list.filter((e) => e.ends > now);
   const close = (id?: string) => {
     edit(undefined);
+    setUnconfirmed(false);
     if (!event && id) void nav(root + "/" + id, { replace: true });
     else if (!event) navigation.back(root);
   };
@@ -183,7 +200,12 @@ function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<t
     return (
       <main className="ev">
         <TaskHeader title={t.title} backTo={backTo} />
-        <p>{t.revoked}</p>
+        {created === eventId ? (
+          <>
+            {status}
+            <p role="status">{t.saved}</p>
+          </>
+        ) : <p>{t.revoked}</p>}
       </main>
     );
   if (!event)
