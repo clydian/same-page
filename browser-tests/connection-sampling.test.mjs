@@ -50,6 +50,8 @@ test(`chromium: live health samples, browser offline signal and keyboard details
   assert.equal(await page.locator('.connection-dialog').evaluate(el => el.scrollWidth <= el.clientWidth), true);
   await expect(page.locator('.connection-spinner')).toHaveCount(0);
   assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
+  // Opening the panel also starts a foreground check. Drain it before disconnecting.
+  await waitForReadyRoutes(page);
   // A real browser offline event changes the immediate platform signal while
   // the panel still truthfully retains its previous discrete health sample.
   // Do not override navigator or return a fake successful offline response.
@@ -70,12 +72,28 @@ test(`chromium: live health samples, browser offline signal and keyboard details
   await page.clock.fastForward(10_000);
   await expect.poll(async () => (await snapshot()).samples.direct.at(-1)?.state).toBe('unreachable');
   await expect(page.locator('.connection-health').filter({ hasText: '暂时连不上' })).toHaveCount(2);
-  await context.setOffline(false);
+  // Online triggers a foreground check, not a successful panel sample.
+  // Keep both endpoints unavailable until that check has actually run.
+  fixture.network.readFault = (_, path) => path.endsWith('/health') ? 503 : null;
+  const offline = (await snapshot()).samples;
+  await Promise.all([
+    page.waitForRequest('**/api/_entry/direct/health', { timeout: 5000 }),
+    page.waitForRequest('**/api/_entry/backup/health', { timeout: 5000 }),
+    context.setOffline(false),
+  ]);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
-  await page.evaluate(async () => (await import('/src/client/connection/connection.ts')).connections.sample(new AbortController().signal));
   await expect(page.locator('.connection-current')).not.toContainText('浏览器离线');
-  await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
   await expect.poll(async () => (await snapshot()).checking || (await snapshot()).preparing).toBe(false);
+  await expect(page.locator('.connection-health').filter({ hasText: '暂时连不上' })).toHaveCount(2);
+  fixture.network.readFault = null;
+
+  // Let the open panel sample both real Worker endpoints on its own cadence.
+  await page.clock.fastForward(10_000);
+  await expect.poll(async () => {
+    const { samples } = await snapshot();
+    return [samples.direct.length, samples.backup.length];
+  }).toEqual([offline.direct.length + 1, offline.backup.length + 1]);
+  await expect(page.locator('.connection-health').filter({ hasText: '线路可达' })).toHaveCount(2);
   const details = page.getByLabel(/^直连检测详情/);
   await details.focus(); await page.keyboard.press('Enter');
   await expect(page.getByText(/仅代表各次检测/).first()).toBeVisible();

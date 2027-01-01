@@ -62,7 +62,7 @@ import type { RhythmBadge, RhythmResultSubmission } from '../../shared/rhythm-re
 import { sightSingingSpeeds, type PublishedSightSingingResult, type PracticeLeaderboard, type SightSingingResultSubmission } from '../../shared/sight-singing-results';
 import { isSettingsReadDenied } from '../settings/settings-request';
 import { capturePublishedCatalog, forgetPublishedQuestionAccess, readPublishedQuestionCopies, recordPublishedQuestionChange } from './published-question-cache';
-import { isSightSingingMemberDenied, publishedPath, readSightSinging } from './read';
+import { isSightSingingMemberDenied, pieceRenamer, publishedPath, readSightSinging } from './read';
 import { useChallengeMix } from './use-challenge-mix';
 import { useMelodySource, type MelodySource } from './use-melody-source';
 import './sight-singing.css';
@@ -386,14 +386,7 @@ function QuestionLibrary({ driveName, checking, ...props }: DriveContext & { dri
           <button type="button" className="text-button" onClick={refresh}>{t('sight.retryLoad')}</button></>}</p>}
         {listPending && <LoadingStatus>{t('sight.loading')}</LoadingStatus>}
         {shown && (shown.length > 0 || online && catalog) && <QuestionList questions={shown} rhythm={rhythm} recentPiece={recentPiece}
-          rename={props.canPublishOfficial && props.canReadCloud && catalog ? async (anchor, name) => {
-            const response = await diagnosticFetch(`${publishedPath(props.choirId, exerciseType)}/${anchor.id}/piece`, {
-              method: 'PATCH', headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': props.userId },
-              body: JSON.stringify({ editToken: anchor.snapshot.editToken, name }),
-            });
-            refresh();
-            return response.ok;
-          } : undefined}
+          rename={props.canPublishOfficial && props.canReadCloud && catalog ? pieceRenamer(props, refresh) : undefined}
           leaderboard={props.canReadCloud ? board.data ?? (boardPending ? undefined : null) : null}
           reads={{ ...reads, scope }} open={(question) => {
             practiceCue.prepare();
@@ -406,7 +399,7 @@ function QuestionLibrary({ driveName, checking, ...props }: DriveContext & { dri
   </div>;
 }
 
-function QuestionList({ rename, questions, leaderboard, reads, open, rhythm, recentPiece }: {
+export function QuestionList({ rename, questions, leaderboard, reads, open, rhythm, recentPiece }: {
   recentPiece: string | null;
   rename?: (anchor: PublishedQuestion, name: string) => Promise<boolean>; questions: PublishedQuestion[]; leaderboard?: PracticeLeaderboard | null; reads: ChallengeReads & SummaryAccess;
   open: (question: PublishedQuestion) => void; rhythm: boolean;
@@ -703,9 +696,9 @@ function PublishedResults({ hasWaiting, reads, questionId, version, userId, rhyt
   </div>;
 }
 
-function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owner, choirId, sessionId, userId, canPublishOfficial, scores, canReadCloud, retryConnection, onMemberDenied, question, onBack, canEditQuestion, revalidateAccess, onQuestionChange, offlineReady, onCopySaved,
+export function QuestionWorkspace({ publicPractice, practiceCue, driveName, catalog, exerciseType, owner, choirId, sessionId, userId, canPublishOfficial, scores, canReadCloud, retryConnection, onMemberDenied, question, onBack, canEditQuestion, revalidateAccess, onQuestionChange, offlineReady, onCopySaved,
   onResult, resultNotice, pitchTraceEnabled, setPitchTraceEnabled, showSolfege, setShowSolfege, audioMix }: DriveContext & {
-  practiceCue: ReturnType<typeof createPracticeCue>;
+  publicPractice?: boolean; practiceCue: ReturnType<typeof createPracticeCue>;
   driveName: string; catalog: PublishedQuestion[]; question?: PublishedQuestion; onBack: () => void; onMemberDenied: () => void;
   canEditQuestion?: boolean; offlineReady?: boolean; onCopySaved: () => void; revalidateAccess: () => void; onQuestionChange: (id: string, question: PublishedQuestion | null, signal: AbortSignal) => Promise<void>;
   onResult: (questionId: string, attempt: SightSingingResultSubmission | RhythmResultSubmission) => Promise<PracticeResultSaveStatus | undefined>; resultNotice: ReactNode;
@@ -808,7 +801,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const version = saved?.version ?? 1;
   let source: MelodySource | null = null;
   if (visibleSource === 'saved' && saved) {
-    source = { kind: 'cloud', scope: { userId, choirId, sessionId }, question: saved };
+    source = { kind: 'cloud', publicPractice, scope: { userId, choirId, sessionId }, question: saved };
   } else if (visibleSource === 'upload' && upload) source = { kind: 'upload', choirId, locale, ...upload };
   else if (visibleSource === 'library' && score && attachment) source = { kind: 'library', playback: { attachment, score, choirId, ownerKey: owner, sessionId } };
   const loaded = useMelodySource(source, canReadCloud, {
@@ -938,7 +931,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         ...(beats.firstBeat != null || saved?.firstBeat != null ? { firstBeat: beats.firstBeat ?? null } : {}),
         ...(beats.lastBeat != null || saved?.lastBeat != null ? { lastBeat: beats.lastBeat ?? null } : {}),
         ...(saved?.snapshot && { expectedEditToken: saved.snapshot.editToken }),
-        ...(!saved && { publication: canPublishOfficial ? publication : 'member' }) };
+        ...(publicPractice ? { publication: 'official' } : !saved && { publication: canPublishOfficial ? publication : 'member' }) };
       let body: BodyInit;
       if (source.kind === 'library' || source.kind === 'cloud') {
         const fields = source.kind === 'cloud' ? { reuseSnapshot: true } : {
@@ -953,7 +946,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
         body = form;
       }
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]);
-      const response = await diagnosticFetch(`${publishedPath(choirId, exerciseType)}/${questionId}`, { method: 'PUT', signal, headers, body });
+      const response = await diagnosticFetch(`${publishedPath(choirId, exerciseType)}/${questionId}${publicPractice ? '?audience=public' : ''}`, { method: 'PUT', signal, headers, body });
       signal.throwIfAborted();
       if (current()) {
         if (response.status === 401) onMemberDenied();
@@ -985,7 +978,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
     deleteLifetime.current = controller;
     setDeleting(true); feedback.dismiss();
     try {
-      const response = await diagnosticFetch(`${publishedPath(choirId, exerciseType)}/${encodeURIComponent(saved.id)}`, {
+      const response = await diagnosticFetch(`${publishedPath(choirId, exerciseType)}/${encodeURIComponent(saved.id)}${publicPractice ? '?audience=public' : ''}`, {
         method: 'DELETE', signal, headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': userId },
         body: JSON.stringify({ editToken }),
       });
@@ -996,7 +989,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
       if (!response.ok) throw new Error('delete_question_failed');
       await onQuestionChange(saved.id, null, controller.signal);
       if (!controller.signal.aborted && current()) {
-        revalidatePracticeResults({ owner, choirId }, saved.id, exerciseType);
+        if (!publicPractice) revalidatePracticeResults({ owner, choirId }, saved.id, exerciseType);
         onBack();
       }
     } catch {
@@ -1025,7 +1018,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
   const versionSuffix = version > 1 ? ` · ${versionTag(version)}` : '';
   const settingsOpen = panel === 'settings';
   const scoresOpen = panel === 'scores';
-  const waitingQuestion = saved?.id;
+  const waitingQuestion = publicPractice ? undefined : saved?.id;
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const update = () => setRevision(n => n + 1);
@@ -1036,7 +1029,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
     ? pendingForQuestion(userId, choirId, waitingQuestion, rhythm).catch(() => []) : [],
     [userId, choirId, waitingQuestion, rhythm, revision]) ?? [];
   const hasWaiting = waiting.length > 0 && waiting[0].questionId === waitingQuestion;
-  const showScores = saved && (canReadCloud || hasWaiting) && playable;
+  const showScores = !publicPractice && saved && (canReadCloud || hasWaiting) && playable;
   const mixerOpen = panel === 'mixer';
   const changeMixer = (open: boolean) => {
     setPanel(open ? 'mixer' : null);
@@ -1102,11 +1095,11 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
       backLabel={t(editing && step ? 'sight.previousStep' : 'sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         <div className="challenge-standard-actions">
-          {saved && <button type="button" className="icon-button" aria-label={t('sight.shareQuestion')} title={t('sight.shareQuestion')}
+          {!publicPractice && saved && <button type="button" className="icon-button" aria-label={t('sight.shareQuestion')} title={t('sight.shareQuestion')}
             onClick={() => void shareQuestion()}><Share2 size={18} aria-hidden="true" /></button>}
           {canEdit && <button type="button" className="icon-button challenge-edit" aria-label={t('sight.edit')} title={t('sight.edit')}
             onClick={editQuestion}><Pencil size={18} aria-hidden="true" /></button>}
-          {(board || saved && canReadCloud && readingSource) && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
+          {(board || !publicPractice && saved && canReadCloud && readingSource) && <button type="button" ref={rankingButton} className="icon-button" aria-label={t('sight.bestResults')}
             data-waiting-score={hasWaiting || undefined} aria-description={hasWaiting ? t('resultSheet.queued') : undefined}
             title={t('sight.bestResults')} aria-haspopup="dialog" disabled={!board || audioBusy || measuring} data-score-pending={!board || undefined}
             onClick={() => setPanel('scores')}><Trophy size={18} aria-hidden="true" /></button>}
@@ -1211,7 +1204,8 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
               : checked.filter(item => item !== part).map(partKey))} />)}</div>
           {selection && (!checked.length || checked.length < selection.length) && <small role="status">{t('sight.checkParts')}</small>}
         </fieldset>}
-        {step === 2 && !saved && canPublishOfficial && <fieldset className="challenge-publish-role" disabled={saving}>
+        {step === 2 && publicPractice && <p>{t('sight.publicScope')}</p>}
+        {step === 2 && !publicPractice && !saved && canPublishOfficial && <fieldset className="challenge-publish-role" disabled={saving}>
           <legend>{t('sight.publishIdentity')}</legend>
           <div className="singing-part-grid">
             <label><input type="radio" name="publication" value="member" checked={publication === 'member'}
@@ -1226,7 +1220,7 @@ function QuestionWorkspace({ practiceCue, driveName, catalog, exerciseType, owne
           {step < 2
             ? <button type="submit" className="primary-button" disabled={step === 0 ? !playable : invalidName}>{t('sight.nextStep')}</button>
             : <button type="submit" className="primary-button"
-                disabled={invalidSelection || saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>}
+                disabled={invalidSelection || saving || deleting || !canReadCloud || !playable || (Boolean(saved) && !editable)}>{t(publicPractice ? 'sight.publishPublic' : replace ? 'sight.replacePublished' : saved ? 'sight.updatePublished' : 'sight.publish')}</button>}
         </div>
         {step === 2 && saved?.snapshot.editToken && editable && <button type="button" className="singing-delete"
           disabled={saving || deleting || !canReadCloud} onClick={() => { feedback.dismiss(); setConfirmingDelete(true); }}>

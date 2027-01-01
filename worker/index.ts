@@ -7,6 +7,7 @@ import { legacyAsset, serveReleaseAsset } from "./releases/assets";
 import { releaseRoutes } from "./releases/routes";
 import { serveStaticAppShell, serveStaticAsset } from "./static-assets";
 import { updateDiagnosticRoutes } from "./support/update-diagnostics";
+import { eventRoutes } from "./events/routes";
 import { cleanupPendingMaterials, materialsRoutes } from "./materials/routes";
 import { adminRoutes } from './admin/routes';
 import { adminDiagnosticRoutes } from './admin/diagnostic-routes';
@@ -162,6 +163,7 @@ app.route("/api", assistantRoutes);
 app.route("/api", qualityRoutes);
 app.route("/api", transcriptionRoutes);
 app.route("/api", materialsRoutes);
+app.route("/api", eventRoutes);
 app.route("/api", attachmentRoutes);
 app.route("/api", annotationRoutes);
 

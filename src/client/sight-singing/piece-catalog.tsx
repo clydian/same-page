@@ -65,7 +65,7 @@ export function PieceCatalog({ questions, recentPiece, render, rename }: {
         <ChevronRight className="piece-chevron" size={17} aria-hidden="true" />
         <small>{t('sight.exerciseCount', { count: items.length })}</small>
       </button></h2>
-        {id && rename && <PieceMenu anchor={items[0]} name={name} rename={rename} />}
+        {id && id !== 'basics' && rename && <PieceMenu anchor={items[0]} name={name} rename={rename} />}
       </div>
       {open && render([...items].sort((a, b) => a.first - b.first || a.last - b.last))}
     </section>;

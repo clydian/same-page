@@ -7,8 +7,12 @@ export function receivedPracticePath(fields: unknown[], origin: string) {
   let target: string | undefined;
   for (const field of fields) {
     if (typeof field !== "string") continue;
-    for (const token of field.split(/\s+/)) {
-      if (!/^https?:\/\//i.test(token)) continue;
+    for (const word of field.split(/\s+/)) {
+      // Titles like BWV:253 are ordinary text. Check URL authorities and unsafe schemes even in prose.
+      if (!word.includes("//") && !/\b(?:javascript|vbscript|data|file|blob|intent):/i.test(word)) continue;
+      const text = word.replace(/。$/, "");
+      const token = text.match(/^[\p{L}\p{N}：]*（(.+)）$/u)?.[1] ?? text.replace(/^[\p{L}\p{N}]*：/u, "");
+      if (!/^https?:\/\//i.test(token)) return;
       let url: URL;
       try { url = new URL(token); } catch { return; }
       if (url.origin !== origin && !Object.values(connectionOrigins).includes(url.origin)) return;

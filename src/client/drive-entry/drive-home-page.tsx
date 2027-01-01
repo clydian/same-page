@@ -4,11 +4,13 @@ import { useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { useLocalDriveInfo } from "../drives/use-local-drive-info";
+import { RouteErrorBoundary } from "../components/route-content";
 import { BottomNavigation } from "../components/bottom-navigation";
 import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import "../score-library/library-ux.css";
 import "./drive-entry.css";
 
+const Recent = lazy(() => import("../events/recent"));
 const DriveHomeHeader = lazy(() => import("./drive-home-header"));
 
 export default function DriveHomePage() {
@@ -34,6 +36,9 @@ export default function DriveHomePage() {
           <p>{t("driveHomeNoAnnouncements")}</p>
         </div>
       </section>
+      {identity.localUserId && <RouteErrorBoundary key={identity.localUserId} fallback={null}>
+        <Suspense fallback={null}><Recent /></Suspense>
+      </RouteErrorBoundary>}
     </main>
     <BottomNavigation choirId={choirId} active="home" />
   </div>;

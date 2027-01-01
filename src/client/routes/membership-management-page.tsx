@@ -58,7 +58,7 @@ export default function MembershipManagementPage({ choirId, resource, preview, s
     discard: () => setDrafts({}),
     save: async () => {
       for (const member of dirtyMembers) {
-        if (!await mutate(`memberships/${member.id}/permissions?credits=1&rehearsal=1`, { expectedRevision: member.revision, ...drafts[member.id] }, "PUT", member.id)) return false;
+        if (!await mutate(`memberships/${member.id}/permissions?credits=1&rehearsal=1&events=1`, { expectedRevision: member.revision, ...drafts[member.id] }, "PUT", member.id)) return false;
       }
       return true;
     },
@@ -94,7 +94,7 @@ export default function MembershipManagementPage({ choirId, resource, preview, s
     member={selected} state={state} layers={layers} busy={mutation.blocked} draft={drafts[selected.id]}
     cancel={() => setDrafts(current => { const next = { ...current }; delete next[selected.id]; return next; })}
     onDraft={draft => setDrafts(current => ({ ...current, [selected.id]: draft }))}
-    save={(operations, management) => mutate(`memberships/${selected.id}/permissions?credits=1&rehearsal=1`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
+    save={(operations, management) => mutate(`memberships/${selected.id}/permissions?credits=1&rehearsal=1&events=1`, { expectedRevision: selected.revision, operations, management }, "PUT", selected.id)}
     change={action => setConfirmation({ title: action === "restore" ? t("membershipManagementRestoreMembership") : t("membershipManagementRemoveMembers"), action: action === "restore" ? t("membershipManagementConfirmRecovery") : t("membershipManagementConfirmRemoval"), destructive: action === "remove", message: selected.displayName + " · " + t(action === "restore" ? "membershipManagementRestoreMembershipIndividualTiers" : "membershipManagementImmediatelyRevokeMemberPermissions"), onConfirm: async () => { await mutate(`memberships/${selected.id}`, { action, expectedRevision: selected.revision }); } })}
     transfer={() => {
       const former = state.memberships.find(row => row.id === state.actorId)!;

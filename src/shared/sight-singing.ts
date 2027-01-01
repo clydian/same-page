@@ -57,6 +57,14 @@ export const publishedQuestionResponseSchema = z.object({ question: publishedQue
 export const publishedQuestionsSchema = z.object({ questions: z.array(publishedQuestionSchema) });
 export type PublishedQuestion = z.infer<typeof publishedQuestionSchema>;
 
+const visitorQuestion = publishedFields.omit({ publisher: true, canEdit: true }).extend({ singing: manifest });
+export function readOnlyQuestion(question: z.infer<typeof visitorQuestion>): PublishedQuestion {
+  return { ...question, publisher: { kind: 'official' }, canEdit: false, scoreId: null, attachmentId: null,
+    revision: null, snapshot: { name: 'score.musicxml', editToken: '' } };
+}
+export const publicQuestionsSchema = z.object({ choirId: z.string().optional(),
+  questions: z.array(z.union([publishedQuestionSchema, visitorQuestion.transform(readOnlyQuestion)])) });
+
 export function questionPiece(question: PublishedQuestion) {
   if (question.piece !== undefined) return question.piece;
   return libraryPiece(question.scoreId, question.attachmentId, question.snapshot.name);

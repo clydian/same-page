@@ -48,7 +48,7 @@ export default function PitchMonitorPage() {
   const activeTake = useRef<Recording | null>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const takeUrl = useRef<string | null>(null);
-  const audition = useRef(false);
+  const audition = useRef<{ resumeListening: boolean } | null>(null);
   const spectrumOn = useRef(appearance.showSpectrum);
   const spectrum = useRef<PitchSpectrum | null>(null);
 
@@ -66,7 +66,7 @@ export default function PitchMonitorPage() {
     const pending = activeTake.current;
     activeTake.current = null;
     pending?.release();
-    audition.current = false;
+    audition.current = null;
     spectrum.current?.dispose();
     if (takeUrl.current) URL.revokeObjectURL(takeUrl.current);
   }, []);
@@ -144,24 +144,26 @@ export default function PitchMonitorPage() {
 
   const finishPlayback = () => {
     if (!audition.current) return;
-    audition.current = false;
+    const { resumeListening } = audition.current;
+    audition.current = null;
     setPlaying(false);
     session.release();
-    resetSpectrum(); void start();
+    resetSpectrum();
+    if (resumeListening) void start();
   };
   const togglePlay = () => {
     const player = audio.current;
     if (!player) return;
     if (audition.current) { player.pause(); finishPlayback(); return; }
-    if (status === 'live') stopListening();
-    setError(undefined);
+    const playback = { resumeListening: status === 'live' };
+    if (playback.resumeListening) stopListening();
     resetHold();
     session.request();
     player.currentTime = 0;
-    audition.current = true;
+    audition.current = playback;
     setPlaying(true);
     void player.play().catch(() => {
-      if (!audition.current) return;
+      if (audition.current !== playback) return;
       finishPlayback();
       setError('audioFailure');
     });
@@ -192,7 +194,7 @@ export default function PitchMonitorPage() {
       <button type="button" className="pitch-monitor-action pitch-monitor-hold" aria-pressed={held}
         disabled={status !== 'live'} onClick={toggleHold}>{t('pitchMonitor.hold')}</button>
     </div>
-    {(status === 'starting' || (status === 'idle' && !playing) || error) && <div className="pitch-monitor-message">
+    {!playing && (status !== 'live' || error) && <div className="pitch-monitor-message">
       {error && <MicrophoneNotice error={error} />}
       {resumeListening || status === 'idle'
         ? <button className="secondary-button" type="button"

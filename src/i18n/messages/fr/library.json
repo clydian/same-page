@@ -1,4 +1,5 @@
 {
+  "events": {"title": "Agenda", "manage": "Gérer les événements", "attendance": "Gérer les présences", "manageHint": "Créer, modifier, annuler, inviter et associer des documents", "attendanceHint": "Voir les réponses, noter et corriger les présences, exporter"},
   "pdfUploadCheckResult": "Vérifier l’enregistrement",
   "pdfUploadChooseAgain": "Sélectionner à nouveau le PDF d’origine",
   "pdfUploadWaitingForResult": "L’enregistrement reste à confirmer. Same Page vérifiera à nouveau au retour de la connexion ou à la réouverture de cette fenêtre.",
@@ -768,6 +769,9 @@
     "actions": "Actions pour {name}",
     "edit": "Modifier",
     "deleteEntry": "Supprimer définitivement « {name} » ?",
+    "deleteTree": "Supprimer définitivement « {name} » et son contenu ({count} éléments) ?",
+    "keepOriginals": "Seules les références sont supprimées. Les partitions, notes et pièces jointes sont conservées.",
+    "removalUnknown": "Suppression non confirmée. Fermez et vérifiez le contenu actuel.",
     "deleteFolder": "Supprimer le dossier vide « {name} » ?",
     "deleteReference": "Retirer la référence à « {name} » ? La partition d’origine reste dans la bibliothèque.",
     "export": "Fusionner et exporter le PDF",

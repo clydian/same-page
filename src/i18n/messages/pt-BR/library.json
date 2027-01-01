@@ -1,4 +1,5 @@
 {
+  "events": {"title": "Agenda", "manage": "Gerenciar eventos", "attendance": "Gerenciar presença", "manageHint": "Criar, editar, cancelar, convidar e associar materiais", "attendanceHint": "Ver respostas, registrar e corrigir presença e exportar"},
   "pdfUploadCheckResult": "Verificar se foi salvo",
   "pdfUploadChooseAgain": "Selecionar o PDF original novamente",
   "pdfUploadWaitingForResult": "O salvamento aguarda confirmação. O Same Page vai verificar de novo quando a conexão voltar ou quando você reabrir esta janela.",
@@ -768,6 +769,9 @@
     "actions": "Ações para {name}",
     "edit": "Editar",
     "deleteEntry": "Excluir “{name}” permanentemente?",
+    "deleteTree": "Excluir permanentemente “{name}” e seu conteúdo ({count} itens)?",
+    "keepOriginals": "Só as referências são removidas. Partituras, notas e anexos permanecem intactos.",
+    "removalUnknown": "Exclusão não confirmada. Feche e confira o conteúdo atualizado.",
     "deleteFolder": "Excluir a pasta vazia “{name}”?",
     "deleteReference": "Remover a referência a “{name}”? A partitura original continuará na biblioteca.",
     "export": "Mesclar e exportar PDF",

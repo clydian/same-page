@@ -7,6 +7,10 @@ import { connections, connectionsEnabled } from "../connection/connection";
 // Home and Mine share the files tab's resource. Remembered session identity
 // scopes presentation only. Online authority still comes from the live session.
 export function useWorkspaceDriveAccess(choirId: string, identity: ApplicationIdentity) {
+  return useWorkspaceDriveSnapshot(choirId, identity).access;
+}
+
+export function useWorkspaceDriveSnapshot(choirId: string, identity: ApplicationIdentity) {
   const { localUserId, authenticatedUserId, onlineState, restoring } = identity;
   const [previousSession, setPreviousSession] = useState(identity.authenticatedSessionId);
   const sessionId = presentationSessionId(identity, previousSession);
@@ -14,7 +18,7 @@ export function useWorkspaceDriveAccess(choirId: string, identity: ApplicationId
   return useDriveLibraryResource(
     driveCacheOwnerKey(localUserId, choirId), choirId, Boolean(authenticatedUserId),
     !restoring && (Boolean(localUserId) || onlineState !== "checking"), sessionId,
-  ).snapshot.access;
+  ).snapshot;
 }
 
 export function useDriveLibraryResource(ownerKey: DriveCacheOwnerKey, choirId: string, signedIn: boolean, identityReady: boolean, sessionId: string | null = null) {

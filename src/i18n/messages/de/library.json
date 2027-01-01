@@ -1,4 +1,5 @@
 {
+  "events": {"title": "Termine", "manage": "Termine verwalten", "attendance": "Anwesenheit verwalten", "manageHint": "Termine erstellen, ändern, absagen, einladen und Material zuordnen", "attendanceHint": "Antworten prüfen, Anwesenheit erfassen, korrigieren und exportieren"},
   "pdfUploadCheckResult": "Speicherstatus prüfen",
   "pdfUploadChooseAgain": "Ursprüngliche PDF erneut auswählen",
   "pdfUploadWaitingForResult": "Das Speicherergebnis steht noch aus. Same Page prüft erneut, wenn du wieder online bist oder das Fenster erneut öffnest.",
@@ -768,6 +769,9 @@
     "actions": "Aktionen für {name}",
     "edit": "Bearbeiten",
     "deleteEntry": "„{name}“ endgültig löschen?",
+    "deleteTree": "„{name}“ samt Inhalt dauerhaft löschen ({count} Einträge)?",
+    "keepOriginals": "Nur Verweise werden entfernt. Noten, Notizen und Anhänge bleiben erhalten.",
+    "removalUnknown": "Löschen nicht bestätigt. Schließen und aktuellen Inhalt prüfen.",
     "deleteFolder": "Leeren Ordner „{name}“ löschen?",
     "deleteReference": "Verweis auf „{name}“ entfernen? Das Original bleibt in der Notenbibliothek.",
     "export": "PDF zusammenführen und exportieren",

@@ -1,0 +1,533 @@
+import {
+  CalendarDays,
+  CalendarRange,
+  List,
+  ChartNoAxesColumn,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  ClipboardCheck,
+  Clock3,
+  History,
+  ListFilter,
+  ListMusic,
+  MapPin,
+  Paperclip,
+  Pencil,
+  Plus,
+  Users,
+  X,
+} from "lucide-react";
+import { useAppLocale } from "../../i18n";
+import { TaskHeader } from "../components/task-header";
+import { useAppNavigation } from "../navigation/navigation-context";
+import { useEventAccess } from "./access";
+import { eventDate, eventTimes, useNow } from "./agenda";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { marks, replies, type DriveEvent } from "../../shared/events";
+import { useSchedule } from "./use-schedule";
+import { Editor } from "./editor";
+import { Statistics } from "./statistics";
+import { laterRevisions } from "./series";
+import { categoryKey, day } from "./report";
+import { categoryLabel, useLabels } from "./labels";
+import { readerHref } from "../reader/reader-entry";
+import { startOfWeek, today, getLocalTimeZone } from "@internationalized/date";
+import { Calendar } from "./calendar";
+import "./events.css";
+
+const tabIcons = {
+  upcoming: List,
+  month: CalendarDays,
+  week: CalendarRange,
+  past: History,
+  stats: ChartNoAxesColumn,
+};
+const replyIcons = { yes: Check, no: X, maybe: CircleHelp };
+
+export default function SchedulePage() {
+  const access = useEventAccess();
+  const t = useLabels();
+  const { choirId } = useParams();
+  return (
+    <div className="app-page ev-page">
+      {access ? (
+        <Events key={JSON.stringify([access.userId, access.choirId])} {...access} />
+      ) : (
+        <main className="ev">
+          <TaskHeader title={t.title} backTo={"/choirs/" + encodeURIComponent(choirId ?? "") + "/drives"} />
+          <p className="ev-empty">{access === null ? t.revoked : "…"}</p>
+        </main>
+      )}
+    </div>
+  );
+}
+
+function Events({ userId, choirId, eventId, writable }: NonNullable<ReturnType<typeof useEventAccess>>) {
+  const { locale } = useAppLocale();
+  const navigation = useAppNavigation();
+  const { state: origin } = useLocation();
+  const t = useLabels(),
+    nav = useNavigate();
+  const root = "/choirs/" + encodeURIComponent(choirId) + "/events";
+  const { data, queue, issue, refresh, busy, mark, save, forget, conflicts } = useSchedule(userId, choirId, writable);
+  const [category, filter] = useState(""),
+    [search, find] = useState(""),
+    [cancelBatch, setCancelBatch] = useState<{
+      id: string;
+      revision: number;
+      following: ReturnType<typeof laterRevisions>;
+    }>();
+  const [editing, edit] = useState<string>();
+  const now = useNow();
+  const localToday = today(getLocalTimeZone());
+  const [selected, select] = useState<typeof localToday>();
+  const [focused, focusDay] = useState(false);
+  const dateCursor = selected ?? localToday;
+  const tabs = ["upcoming", "month", "week", "past", "stats"] as const;
+  const view = tabs.find((k) => k === eventId) ?? "upcoming";
+  const calendar = view === "month" || view === "week";
+  const byDay = useMemo(() => {
+    const byDay = new Map<string, DriveEvent[]>();
+    if (calendar) {
+      for (const event of data?.events ?? []) {
+        if (category && categoryKey(event) !== category) continue;
+        const key = day(event.starts, event.zone);
+        const group = byDay.get(key);
+        if (group) group.push(event);
+        else byDay.set(key, [event]);
+      }
+    }
+    return byDay;
+  }, [calendar, category, data?.events]);
+  const home = "/choirs/" + encodeURIComponent(choirId) + "/drives";
+  const date = (e: DriveEvent) => eventDate(e, locale, now);
+  const [previous, setPrevious] = useState(eventId);
+  if (previous !== eventId) {
+    setPrevious(eventId);
+    find("");
+    setCancelBatch(undefined);
+    edit(undefined);
+  }
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [eventId]);
+  const disabled = busy || !writable;
+  const status = (
+    <>
+      {issue && (
+        <p role="alert">
+          {t[issue]} <button onClick={refresh}>{t.retry}</button>
+        </p>
+      )}
+      {queue.length > 0 && data?.take && (
+        <p role="status">
+          {t.pending} · {queue.length}{" "}
+          {Array.from(new Set(queue.map((q) => q.id))).map((id) => {
+            const target = data.events.find((e) => e.id === id);
+            return target && id !== eventId ? (
+              <Link key={id} to={root + "/" + id}>
+                {target.title} ›{" "}
+              </Link>
+            ) : null;
+          })}
+        </p>
+      )}
+    </>
+  );
+  if (!data)
+    return (
+      <main className="ev">
+        <TaskHeader title={t.title} backTo={home} backBehavior="parent" />
+        {status}
+        {!issue && (writable ? "…" : <button onClick={refresh}>{t.retry}</button>)}
+      </main>
+    );
+  const { events, actor, take } = data;
+  const event = events.find((e) => e.id === eventId);
+  const resources = new Set(data.resources.map((r) => r.id));
+  const categories = new Map(events.map((e) => [categoryKey(e), categoryLabel(e, t)]));
+  const list = events.filter((e) => !category || categoryKey(e) === category);
+  const start = startOfWeek(dateCursor, locale);
+  const week = view === "week" && !focused;
+  const visible = calendar
+    ? Array.from({ length: week ? 7 : 1 }, (_, days) => (week ? start.add({ days }) : dateCursor).toString())
+        .flatMap((key) => byDay.get(key) ?? [])
+    : view === "past"
+      ? list.filter((e) => e.ends <= now).reverse()
+      : list.filter((e) => e.ends > now);
+  const close = (id?: string) => {
+    edit(undefined);
+    if (!event && id) void nav(root + "/" + id, { replace: true });
+    else if (!event) navigation.back(root);
+  };
+  if (data.edit && (eventId === "new" || (editing && editing === eventId && event)))
+    return (
+      <main className="ev">
+        {status}
+        <Editor
+          initialDate={origin?.calendarDate}
+          event={event}
+          data={data}
+          disabled={disabled}
+          save={save}
+          close={close}
+        />
+      </main>
+    );
+  const backTo = origin?.fromHome ? home : root;
+  if (!event && eventId && !tabs.some((k) => k === eventId))
+    return (
+      <main className="ev">
+        <TaskHeader title={t.title} backTo={backTo} />
+        <p>{t.revoked}</p>
+      </main>
+    );
+  if (!event)
+    return (
+      <main className="ev" data-month={view === "month" || undefined}>
+        <TaskHeader
+          title={t.title}
+          backTo={home}
+          backBehavior="parent"
+          actions={
+            data.edit && (
+              <Link
+                className="primary-link"
+                to={root + "/new"}
+                state={calendar ? { calendarDate: dateCursor.toString() } : undefined}
+              >
+                <Plus size={18} aria-hidden="true" />
+                {t.create}
+              </Link>
+            )
+          }
+        />
+        {status}
+        <div className="ev-views">
+          <nav aria-label={t.title}>
+            {tabs.map((k) => {
+              const Icon = tabIcons[k];
+              return (
+                <Link
+                  key={k}
+                  onClick={() => focusDay(false)}
+                  replace
+                  to={root + (k === "upcoming" ? "" : "/" + k)}
+                  aria-current={view === k ? "page" : undefined}
+                >
+                  <Icon size={17} aria-hidden="true" />
+                  {t[k]}
+                </Link>
+              );
+            })}
+          </nav>
+          {categories.size > 0 && (
+            <label className="ev-filter">
+              <ListFilter size={17} aria-hidden="true" />
+              <select aria-label={t.category} value={category} onChange={(e) => filter(e.target.value)}>
+                <option value="">{t.every}</option>
+                {Array.from(categories, ([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} aria-hidden="true" />
+            </label>
+          )}
+        </div>
+        {calendar && (
+          <Calendar
+            mode={view}
+            date={dateCursor}
+            today={localToday}
+            byDay={byDay}
+            root={root}
+            focused={focused}
+            select={(d, focus = false) => {
+              select(d);
+              focusDay(focus);
+            }}
+          />
+        )}
+        {view === "stats" ? (
+          <Statistics
+            labels={categories}
+            root={root}
+            events={list}
+            now={now}
+            exportable={take && writable && !queue.length}
+          />
+        ) : (
+          <>
+            {!visible.length && <p className="ev-empty">{t.empty}</p>}
+            {visible.map((e, i) => {
+              const mine = e.people.find((p) => p.member === actor);
+              const today = day(e.starts, e.zone) === day(now, e.zone);
+              const count = e.resources.filter((id) => resources.has(id)).length;
+              let state = "";
+              if (e.cancelled) state = t.cancelled;
+              else if (e.starts > now) state = mine && e.rsvp ? t[mine.reply ?? "waiting"] : "";
+              else if (e.attendance) state = take ? (e.completed ? t.done : t.count) : t[mine?.mark ?? "unknown"];
+              else if (e.ends > now) state = t.ongoing;
+              return (
+                <section key={e.id}>
+                  {(!i || date(visible[i - 1]) !== date(e)) && (
+                    <h2 className="ev-date">
+                      {today && <span>{t.today}</span>}
+                      {date(e)}
+                    </h2>
+                  )}
+                  <Link className="ev-row" data-cancelled={!!e.cancelled || undefined} to={root + "/" + e.id}>
+                    <span className="ev-clock">
+                      {eventTimes(e).map((time, index) => (
+                        <time key={index}>{time}</time>
+                      ))}
+                    </span>
+                    <span className="ev-item">
+                      <strong>
+                        {e.title}
+                        {!!count && (
+                          <span className="ev-count">
+                            <span className="visually-hidden">{t.resources}</span>
+                            <Paperclip size={14} aria-hidden="true" />
+                            {count}
+                          </span>
+                        )}
+                      </strong>
+                      <span className="ev-meta">
+                        <span>{categoryLabel(e, t)}</span>
+                        {e.place && (
+                          <span>
+                            <MapPin size={15} aria-hidden="true" />
+                            {e.place}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    {state && (
+                      <span
+                        className="ev-state"
+                        data-active={(!e.cancelled && (state === t.yes || state === t.ongoing)) || undefined}
+                      >
+                        {state}
+                      </span>
+                    )}
+                  </Link>
+                </section>
+              );
+            })}
+          </>
+        )}
+      </main>
+    );
+  const e = event;
+  const mine = e.people.find((p) => p.member === actor);
+  const started = e.starts <= now;
+  const change = { id: e.id, revision: e.revision };
+  const following = laterRevisions(e, events, now);
+  const pending = queue.filter((q) => q.id === e.id);
+  const people = e.people.filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()));
+  return (
+    <main className="ev">
+      <TaskHeader
+        title={t.detail}
+        backTo={backTo}
+        actions={
+          data.edit &&
+          !e.cancelled &&
+          !started && (
+            <button className="text-button" disabled={disabled} onClick={() => edit(e.id)}>
+              <Pencil size={16} aria-hidden="true" />
+              {t.edit}
+            </button>
+          )
+        }
+      />
+      {status}
+      <article>
+        <small>
+          {categoryLabel(e, t)}
+          {e.cancelled ? " · " + t.cancelled : started ? " · " + (e.ends <= now ? t.ended : t.ongoing) : ""}
+        </small>
+        <h2>{e.title}</h2>
+        <p className="ev-info">
+          <Clock3 aria-hidden="true" />
+          <span>{date(e)}</span>
+          <span>{eventTimes(e).join(" – ")}</span>
+        </p>
+        {e.place && (
+          <p className="ev-info">
+            <MapPin aria-hidden="true" />
+            {e.place}
+          </p>
+        )}
+        {e.note && <p className="ev-description">{e.note}</p>}
+        {e.resources.map((id) => {
+          const r = data.resources.find((r) => r.id === id);
+          if (!r) return <p key={id}>{t.unavailable}</p>;
+          const folder = r.kind === "folder" ? r.id : r.parent;
+          const path = r.score
+            ? readerHref({ choirId, scoreId: r.score, experience: false })
+            : root.replace(/events$/, "materials") + (folder ? "/" + folder : "");
+          return (
+            <Link key={id} className="ev-resource" state={{ eventMaterial: r.id }} to={path}>
+              {r.setlist ? <ListMusic aria-hidden="true" /> : <Paperclip aria-hidden="true" />}
+              {r.name}
+              <ChevronRight aria-hidden="true" />
+            </Link>
+          );
+        })}
+      </article>
+      {mine && e.rsvp && !(take && started) && (
+        <section className="ev-reply">
+          <h2>{t.reply}</h2>
+          {!started && !e.cancelled ? (
+            <div className="ev-choices">
+              {replies.map((reply) => {
+                const Icon = replyIcons[reply];
+                return (
+                  <button
+                    key={reply}
+                    aria-pressed={mine.reply === reply}
+                    disabled={disabled}
+                    onClick={() => void save({ ...change, action: "reply", reply })}
+                  >
+                    <Icon size={17} aria-hidden="true" />
+                    {t[reply]}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            t[mine.reply ?? "waiting"]
+          )}
+        </section>
+      )}
+      {mine && e.attendance && !take && started && !e.cancelled && (
+        <p>
+          {t.record} · {t[mine.mark ?? "unknown"]}
+        </p>
+      )}
+      {take && (e.attendance || e.rsvp) && (
+        <section className="ev-roll">
+          {e.rsvp && (
+            <p className="ev-options">
+              <Users size={17} aria-hidden="true" />
+              {([...replies, "waiting"] as const).map((k) => (
+                <span key={k}>
+                  {t[k]} <b>{e.people.filter((p) => (p.reply ?? "waiting") === k).length}</b>
+                </span>
+              ))}
+            </p>
+          )}
+          {started && e.attendance && (
+            <div className="ev-bar">
+              <h2>
+                <ClipboardCheck size={19} aria-hidden="true" />
+                {t.record} ·{" "}
+                {
+                  e.people.filter((p) => {
+                    const local = pending.find((q) => q.member === p.member);
+                    return local ? local.mark : p.mark;
+                  }).length
+                }
+                /{e.people.length}
+              </h2>
+              {!!e.completed && <span>{t.done}</span>}
+            </div>
+          )}
+          {e.people.length > 6 && (
+            <input
+              type="search"
+              value={search}
+              placeholder={t.search}
+              aria-label={t.search}
+              onChange={(a) => find(a.target.value)}
+            />
+          )}
+          {people.map((p) => {
+            const item = pending.find((q) => q.member === p.member);
+            return (
+              <div className="ev-person" key={p.member}>
+                <div className="ev-bar">
+                  <strong>{p.name || "—"}</strong>
+                  {e.rsvp && <small>{t[p.reply ?? "waiting"]}</small>}
+                </div>
+                {started && e.attendance && (
+                  <div className="ev-choices" role="group" aria-label={p.name}>
+                    {marks.map((m) => (
+                      <button
+                        key={m}
+                        aria-pressed={(item ? item.mark : p.mark) === m}
+                        disabled={!!item || !!e.cancelled}
+                        onClick={() => void mark(e, p, p.mark === m ? null : m)}
+                      >
+                        {t[m]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {item && (
+                  <small>
+                    {t.pending} · {t[item.mark ?? "unknown"]}
+                  </small>
+                )}
+                {item && conflicts.includes(item.op) && (
+                  <p role="alert">
+                    {t.conflict} · {t[p.mark ?? "unknown"]}{" "}
+                    <button onClick={() => void forget(item)}>{t.discard}</button>
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          {started && e.attendance && !e.completed && !e.cancelled && (
+            <button
+              className="primary-button"
+              disabled={disabled || !!pending.length || !e.people.length}
+              onClick={() => {
+                if (e.people.every((p) => p.mark) || window.confirm(t.missing))
+                  void save({ ...change, action: "complete" });
+              }}
+            >
+              {t.complete}
+            </button>
+          )}
+        </section>
+      )}
+      {data.edit && !e.cancelled && (
+        <footer className="ev-bar">
+          <button
+            className="text-button"
+            disabled={disabled || !!pending.length}
+            onClick={() => {
+              if (!window.confirm(t.confirm)) return;
+              void save({
+                ...(cancelBatch ?? change),
+                action: "cancel",
+                future: !!cancelBatch,
+              });
+              setCancelBatch(undefined);
+            }}
+          >
+            {t.cancel}
+          </button>
+          {(cancelBatch || following.length > 0) && (
+            <label>
+              <input
+                type="checkbox"
+                checked={!!cancelBatch}
+                onChange={(a) => setCancelBatch(a.target.checked ? { ...change, following } : undefined)}
+              />
+              {t.later}
+            </label>
+          )}
+        </footer>
+      )}
+    </main>
+  );
+}

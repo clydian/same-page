@@ -1,0 +1,249 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DriveEvent, Mark, MarkChange, Participant, Schedule } from "../../shared/events";
+import { localDatabase } from "../platform/local-database";
+import {
+  authenticatedLocalOwnerKey,
+  captureLocalWorkspaceSession,
+  createLocalWorkspace,
+  withLocalWorkspaceTransaction,
+} from "../platform/local-workspace";
+import { diagnosticFetch } from "../diagnostics/diagnostics";
+
+type Pending = MarkChange & { actor: string };
+type Issue = "failed" | "conflict" | "login" | "revoked" | "storage";
+function storage(user: string, drive: string) {
+  const owner = authenticatedLocalOwnerKey(user);
+  // A discarded render must not start a database transaction. Capture once
+  // inside the first awaited operation and retain its session fence for all writes.
+  let session: ReturnType<typeof captureLocalWorkspaceSession> | undefined;
+  const scope = () => session ??= captureLocalWorkspaceSession(createLocalWorkspace(owner, drive, "events"));
+  const run = async <T>(apply: () => Promise<T>) => withLocalWorkspaceTransaction(await scope(), "rw", [], apply);
+  const key = JSON.stringify(["events", owner, drive]);
+  const prefix = JSON.stringify(["event-mark", owner, drive]).slice(0, -1) + ",";
+  const db = localDatabase.system;
+  const pending = () => db.where("key").startsWith(prefix);
+  return {
+    read: () =>
+      run(async () => ({
+        data: JSON.parse((await db.get(key))?.value ?? "null") as Schedule | null,
+        queue: (await pending().toArray()).map((r) => JSON.parse(r.value) as Pending),
+      })),
+    cache: async (data: Schedule | null, signal: AbortSignal) =>
+      withLocalWorkspaceTransaction(await scope(), "rw", [localDatabase.driveDirectories], async () => {
+        const directory = await localDatabase.driveDirectories.get(JSON.stringify([owner, drive]));
+        signal.throwIfAborted();
+        if (data && directory?.membership && !directory.accessRevoked) await db.put({ key, value: JSON.stringify(data) });
+        else await db.delete(key);
+      }),
+    add: (change: Pending) => run(() => db.put({ key: prefix + change.op, value: JSON.stringify(change) })),
+    remove: (change: Pending) => run(() => db.delete(prefix + change.op)),
+  };
+}
+export function useSchedule(user: string, drive: string, writable: boolean) {
+  const store = useMemo(() => storage(user, drive), [user, drive]);
+  const [data, setData] = useState<Schedule | null>(null),
+    [queue, setQueue] = useState<Pending[]>([]);
+  const [issue, setIssue] = useState<Issue>(),
+    [busy, setBusy] = useState(false),
+    [tick, retry] = useState(0);
+  const [conflicts, setConflicts] = useState<string[]>([]);
+  const refresh = () => retry((i) => i + 1);
+  const loaded = useRef(false);
+  // A confirmed snapshot can serve several consecutive marks. Revalidate on
+  // mount, focus, reconnect and explicit changes, never upload from cache alone.
+  const verified = useRef<{ tick: number; data: Schedule } | null>(null);
+  const url = "/api/choirs/" + encodeURIComponent(drive) + "/events";
+  const request = useCallback(
+    async (body?: unknown, signal?: AbortSignal) => {
+      const res = await diagnosticFetch(url, {
+        method: body ? "POST" : "GET",
+        body: body ? JSON.stringify(body) : undefined,
+        headers: { "Content-Type": "application/json", "X-Same-Page-Owner-User-Id": user },
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+      });
+      if (!res.ok) {
+        const error = (await res.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(
+          error?.error === "event_access_revoked"
+            ? "revoked"
+            : error?.error === "login"
+              ? "login"
+              : res.status === 409
+                ? "conflict"
+                : "failed",
+        );
+      }
+      return res;
+    },
+    [url, user],
+  );
+  useEffect(() => {
+    let alive = true;
+    void store
+      .read()
+      .then(({ data, queue }) => {
+        if (alive) {
+          if (!loaded.current) setData(data);
+          if (queue.length) setQueue((current) => [...queue, ...current.filter((c) => !queue.some((saved) => saved.op === c.op))]);
+        }
+      })
+      .catch(() => {
+        if (alive) setIssue("storage");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [store]);
+  useEffect(() => {
+    const wake = () => refresh();
+    window.addEventListener("online", wake);
+    window.addEventListener("focus", wake);
+    return () => {
+      window.removeEventListener("online", wake);
+      window.removeEventListener("focus", wake);
+    };
+  }, []);
+  const forget = useCallback(
+    async (change: Pending) => {
+      await store.remove(change);
+      setQueue((q) => q.filter((item) => item.op !== change.op));
+    },
+    [store],
+  );
+  useEffect(() => {
+    if (!writable) {
+      verified.current = null;
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    const read = async () => {
+      const result = (await (await request(undefined, signal)).json()) as Schedule;
+      signal.throwIfAborted();
+      loaded.current = true;
+      verified.current = { tick, data: result };
+      setData(result);
+      await store.cache(result, signal).catch(() => {
+        if (!signal.aborted) setIssue("storage");
+      });
+      return result;
+    };
+    let timer: number | undefined;
+    async function sync() {
+      try {
+        const result = verified.current?.tick === tick ? verified.current.data : await read();
+        signal.throwIfAborted();
+        setIssue(undefined);
+        if (!result.take) return;
+        const blocked: string[] = [],
+          accepted: Pending[] = [];
+        for (const change of queue) {
+          if (change.actor !== result.actor) {
+            blocked.push(change.op);
+            continue;
+          }
+          try {
+            await request(change, signal);
+            signal.throwIfAborted();
+            accepted.push(change);
+          } catch (error) {
+            if (error instanceof Error && error.message === "conflict") blocked.push(change.op);
+            else throw error;
+          }
+        }
+        if (signal.aborted) return;
+        setConflicts(blocked);
+        if (blocked.length) await read();
+        else if (accepted.length) {
+          // Write-through only after the Worker confirms each row version. A repeated
+          // receipt cannot roll back a newer observation made in another tab.
+          const updates = new Map(accepted.map((c) => [JSON.stringify([c.id, c.member]), c]));
+          const next = {
+            ...result,
+            events: result.events.map((e) => ({
+              ...e,
+              people: e.people.map((p) => {
+                const c = updates.get(JSON.stringify([e.id, p.member]));
+                return c && p.version === c.version ? { ...p, mark: c.mark, version: p.version + 1 } : p;
+              }),
+            })),
+          };
+          verified.current = { tick, data: next };
+          setData(next);
+          await store.cache(next, signal).catch(() => {
+            if (!signal.aborted) setIssue("storage");
+          });
+        }
+        if (accepted.length) {
+          signal.throwIfAborted();
+          await Promise.all(accepted.map((change) => store.remove(change)));
+          if (!signal.aborted) setQueue((q) => q.filter((item) => !accepted.some((c) => c.op === item.op)));
+        }
+      } catch (error) {
+        if (signal.aborted) return;
+        verified.current = null;
+        const code = error instanceof Error ? error.message : "failed";
+        if (code === "revoked" || code === "login") {
+          loaded.current = true;
+          setData(null);
+          setIssue(code);
+          await store.cache(null, signal).catch(() => {});
+        } else {
+          setIssue("failed");
+          timer = window.setTimeout(refresh, 12000);
+        }
+      }
+    }
+    void sync();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [writable, tick, queue, store, request]);
+  async function mark(event: DriveEvent, person: Participant, mark: Mark) {
+    if (!data?.take) return;
+    const change: Pending = {
+      action: "mark",
+      op: crypto.randomUUID(),
+      actor: data.actor,
+      id: event.id,
+      revision: event.revision,
+      version: person.version,
+      member: person.member,
+      mark,
+    };
+    try {
+      await store.add(change);
+      setQueue((q) => [...q, change]);
+    } catch {
+      if (!writable || !(await save(change))) setIssue("storage");
+    }
+  }
+  async function save(body: { action: string; [key: string]: unknown }) {
+    if (!writable || busy) return false;
+    setBusy(true);
+    try {
+      await request(body);
+      refresh();
+      return true;
+    } catch (error) {
+      const conflict = error instanceof Error && error.message === "conflict";
+      setIssue(conflict ? "conflict" : "failed");
+      if (conflict && body.action === "edit") refresh();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    data,
+    queue,
+    issue,
+    refresh,
+    mark,
+    save,
+    busy,
+    conflicts,
+    forget: (item: Pending) => forget(item).catch(() => setIssue("storage")),
+  };
+}

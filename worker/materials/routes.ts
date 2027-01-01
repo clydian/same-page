@@ -290,6 +290,54 @@ materialsRoutes.patch(`${root}/:id`, async context => {
   return context.req.query("receipt") === "entry" ? context.json({ entry: materialRow(changed) }) : context.body(null, 204);
 });
 
+// Both preview and commit walk the same tree, including pending uploads.
+// File permissions apply drive-wide. Never allow the setlist-only fallback.
+const folderTree = `WITH RECURSIVE tree AS MATERIALIZED (
+  SELECT id, parent_id, name, kind, score_id, is_setlist, updated_at, ready
+  FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder'
+    AND is_setlist = 0
+  UNION ALL SELECT m.id, m.parent_id, m.name, m.kind, m.score_id, m.is_setlist, m.updated_at, m.ready
+  FROM drive_materials m JOIN tree t ON m.parent_id = t.id
+    WHERE m.choir_id = ?1
+)`;
+
+materialsRoutes.get(`${root}/:id/removal`, async context => {
+  const choirId = context.req.param("choirId");
+  const writer = await member(context, choirId, "trashFiles");
+  const rows = await context.env.DB.prepare(`${folderTree}
+    SELECT id, parent_id AS parentId, name, kind, score_id AS scoreId, is_setlist AS isSetlist,
+      updated_at AS updatedAt, ready FROM tree WHERE ${operationPredicate("trashFiles")} ORDER BY id`)
+    .bind(choirId, context.req.param("id"), writer.id).all();
+  if (!rows.results.length || rows.results.some(item => !item.ready)) return context.json({ error: "material_conflict" }, 409);
+  return context.json(rows.results);
+});
+
+materialsRoutes.delete(`${root}/:id/tree`, async context => {
+  const choirId = context.req.param("choirId");
+  const id = context.req.param("id");
+  const writer = await member(context, choirId, "trashFiles");
+  const input = z.object({
+    requestId: z.uuid(),
+    previous: z.array(z.tuple([z.uuid(), z.uuid().nullable(), z.number().int(), z.string(), z.string().nullable(), z.number().int()])).min(1),
+  }).safeParse(await context.req.json().catch(() => null));
+  if (!input.success) return context.json({ error: "invalid_material" }, 400);
+  const { previous, requestId } = input.data;
+  const db = context.env.DB;
+  // Freeze membership before the first DELETE. A pending upload, a changed
+  // tree or a revoked grant invalidates the entire confirmation.
+  const removed = await db.prepare(`${folderTree}, confirmed AS MATERIALIZED (
+    SELECT id FROM tree WHERE NOT EXISTS (SELECT 1 FROM tree WHERE ready = 0)
+      AND (SELECT json_group_array(json_array(id, parent_id, updated_at, kind, score_id, is_setlist))
+        FROM (SELECT * FROM tree ORDER BY id)) = ?3
+      AND ${operationPredicate("trashFiles")}
+  ) DELETE FROM drive_materials WHERE choir_id = ?1 AND id IN confirmed`)
+    .bind(choirId, id, JSON.stringify(previous), writer.id).run();
+  // No durable receipt: a missing folder cannot prove who deleted it.
+  if (!removed.meta.changes) return context.json({ error: "material_conflict" }, 409);
+  context.header("X-Same-Page-Removal-Id", requestId);
+  return context.body(null, 204);
+});
+
 materialsRoutes.delete(`${root}/:id`, async context => {
   const choirId = context.req.param("choirId");
   const writer = await materialWriter(context, choirId, "trashFiles",

@@ -198,7 +198,12 @@ it('retries saving downloaded bytes with fresh authorization and a new bounded w
  vi.mocked(captureMusicXmlAccess).mockImplementationOnce(()=>new Promise(()=>{})).mockRejectedValueOnce(new Error('storage_unavailable')).mockResolvedValue(access);
  const opening=resolve();await vi.advanceTimersByTimeAsync(250);const result=await opening;
  await expect(result.save!(result.bytes,signal())).rejects.toThrow('storage_unavailable');
- await result.save!(result.bytes,signal());
+ // Explicit preparation can wait for local work that would delay an online opening.
+ const slowCheck = () => new Promise<void>(done => setTimeout(done, 400));
+ vi.mocked(captureMusicXmlAccess).mockResolvedValueOnce({ ...access, assertCurrent: slowCheck });
+ const retry = result.save!(result.bytes,signal()).catch(reason => reason);
+ await vi.advanceTimersByTimeAsync(800);
+ await expect(retry).resolves.toBeUndefined();
  expect(access.save).toHaveBeenCalledWith(bytes,expect.any(AbortSignal));
  expect(readAttachment).toHaveBeenCalledTimes(2);expect(attachmentFetch).toHaveBeenCalledOnce();
  expect(result.retainPreparation).toBeUndefined();

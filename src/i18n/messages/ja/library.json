@@ -1,4 +1,5 @@
 {
+  "events": {"title": "予定", "manage": "イベント管理", "attendance": "出席管理", "manageHint": "予定の作成・変更・中止と招待者・資料の選択", "attendanceHint": "回答の確認、出席の記録・修正と集計の出力"},
   "pdfUploadCheckResult": "保存結果を確認",
   "pdfUploadChooseAgain": "元の PDF を選び直す",
   "pdfUploadWaitingForResult": "保存結果は未確認です。再接続するか、このウィンドウを開き直すと合譜が再確認します。",
@@ -768,6 +769,9 @@
     "actions": "{name} の操作",
     "edit": "編集",
     "deleteEntry": "「{name}」を完全に削除しますか？",
+    "deleteTree": "「{name}」とその中の {count} 件を完全に削除しますか？",
+    "keepOriginals": "楽譜は参照のみ削除し、原本、メモ、添付ファイルは残ります。",
+    "removalUnknown": "削除を確認できません。閉じて最新の内容をご確認ください。",
     "deleteFolder": "空のフォルダー「{name}」を削除しますか？",
     "deleteReference": "「{name}」への参照を削除しますか？元の楽譜は楽譜ライブラリに残ります。",
     "export": "PDF を結合して書き出す",

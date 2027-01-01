@@ -42,6 +42,24 @@ export function DeleteSetlistDialog({ userId, choirId, entry, busy, writable, er
   </LibraryTaskDialog>;
 }
 
+// Unlike an individual save, a batch owns its preparation only while the
+// dialog is open. Releasing it leaves other readers and explicit saves alone.
+async function saveOriginal(userId: string, score: ScoreSummary, signal: AbortSignal, current: () => boolean) {
+  const workspace = createLocalWorkspace(authenticatedLocalOwnerKey(userId), score.choirId, score.id);
+  const saved = await findVerifiedOfflineScore(workspace);
+  if (signal.aborted || !current()) return false;
+  if (saved?.versionId === score.currentVersion.id) return true;
+  const preparation = new OfflinePreparation(workspace, score, userId);
+  const release = () => preparation.dispose();
+  signal.addEventListener("abort", release, { once: true });
+  try {
+    return (await preparation.prepare("automatic")).phase === "ready";
+  } finally {
+    signal.removeEventListener("abort", release);
+    release();
+  }
+}
+
 export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirectory, refreshScores, items, scores, writable, onClose }: Props & {
   refreshScores(): Promise<ScoreSummary[] | undefined>;
   refreshDirectory(signal: AbortSignal): Promise<MaterialDirectory | undefined>;
@@ -50,56 +68,63 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirecto
   const t = useMessages("library");
   const reader = useMessages("reader");
   const [result, setResult] = useState<{ order: string[]; verified: ScoreSummary[]; failed: string[] }>();
-  const [phase, setPhase] = useState<"idle" | "running" | "unconfirmed" | "changed">("idle");
+  const [phase, setPhase] = useState<"idle" | "unconfirmed" | "changed" | { saved: number; total: number }>("idle");
   const operation = useRef<AbortController | null>(null);
   useEffect(() => () => operation.current?.abort(), []);
+
+  function close() {
+    operation.current?.abort();
+    onClose();
+  }
 
   async function save() {
     if (operation.current || !writable) return;
     const controller = operation.current = new AbortController();
     const current = captureNavigationIdentity();
-    const verified: ScoreSummary[] = [];
-    const missing: string[] = [];
-    setPhase("running");
+    const active = () => !controller.signal.aborted && current();
+    setPhase({ saved: 0, total: 0 });
     setResult(undefined);
     try {
       const fresh = await refreshDirectory(controller.signal);
-      if (controller.signal.aborted || !current()) return;
+      if (!active()) return;
       if (!fresh?.ancestors.at(-1)?.isSetlist) { setPhase("unconfirmed"); return; }
       const order = fresh.items.map(item => item.id);
       const originals = new Map(fresh.items.map(item => [item.scoreId, item]));
       let catalog = scores;
       if ([...originals.keys()].some(id => id && !scores.has(id))) {
         const latest = await refreshScores().catch(() => undefined);
-        if (controller.signal.aborted || !current()) return;
+        if (!active()) return;
         if (!latest) { setPhase("unconfirmed"); return; }
         catalog = new Map(latest.map(score => [score.id, score]));
       }
-      for (const item of originals.values()) {
-        if (controller.signal.aborted || !current()) return;
-        const score = item.scoreId && catalog.get(item.scoreId);
-        if (!score || score.choirId !== choirId) { missing.push(scoreDisplayName(item.name)); continue; }
-        const workspace = createLocalWorkspace(authenticatedLocalOwnerKey(userId), choirId, score.id);
-        try {
-          const saved = await findVerifiedOfflineScore(workspace);
-          if (controller.signal.aborted || !current()) return;
-          if (saved?.versionId !== score.currentVersion.id) {
-            const preparation = new OfflinePreparation(workspace, score, userId);
-            try {
-              const result = await preparation.prepare("explicit");
-              if (result.phase !== "ready") { missing.push(scoreDisplayName(score.fileName)); continue; }
-            } finally { preparation.dispose(); }
-          }
-          verified.push(score);
-        } catch { missing.push(scoreDisplayName(score.fileName)); }
-      }
+      // Two workers share the unique originals. A slow PDF need not block the
+      // next one, and failures stay in setlist order regardless of finish time.
+      const pending = [...originals.values()].entries();
+      const outcomes: (ScoreSummary | string)[] = [];
+      let saved = 0;
+      setPhase({ saved, total: originals.size });
+      const worker = async () => {
+        for (const [index, item] of pending) {
+          if (!active()) return;
+          const score = item.scoreId && catalog.get(item.scoreId);
+          if (!score || score.choirId !== choirId) { outcomes[index] = scoreDisplayName(item.name); continue; }
+          const ready = await saveOriginal(userId, score, controller.signal, current).catch(() => false);
+          if (!active()) return;
+          outcomes[index] = ready ? score : scoreDisplayName(score.fileName);
+          if (ready) setPhase({ saved: ++saved, total: originals.size });
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      if (!active()) return;
       const local = await readMaterialDirectory(userId, choirId, folderId, false, controller.signal);
+      if (!active()) return;
       if (!local?.ancestors.at(-1)?.isSetlist || !sameOrder(local.items, order)) setPhase("changed");
       else {
-        setResult({ order, verified, failed: missing });
+        setResult({ order, verified: outcomes.filter(value => typeof value !== "string"),
+          failed: outcomes.filter(value => typeof value === "string") });
         setPhase("idle");
       }
-    } catch { setPhase("changed"); }
+    } catch { if (active()) setPhase("changed"); }
     finally {
       operation.current = null;
     }
@@ -107,7 +132,7 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirecto
 
   // Replacing a PDF changes neither the reference IDs nor their order. A
   // refresh can announce the replacement even after the last save finished.
-  const running = phase === "running";
+  const running = typeof phase === "object";
   const unconfirmed = phase === "unconfirmed";
   const stale = phase === "changed" || (result && (!sameOrder(items, result.order) || result.verified.some(score => !scores.has(score.id))));
   const updates = result?.verified.flatMap(saved => {
@@ -118,17 +143,19 @@ export function SetlistOfflineDialog({ userId, choirId, folderId, refreshDirecto
   const done = result && !updates.length && !failed.length;
   const message = stale ? t("materials.catalogChanged") : unconfirmed ? t("materials.unconfirmedSetlist") : running ? t("saving")
     : done && !result.order.length ? t("materials.emptySetlist") : done ? t("materials.offlineReady") : t("materials.offlineHint");
-  return <LibraryTaskDialog title={t("materials.saveAll")} size="compact" onClose={onClose}>
+  return <LibraryTaskDialog title={t("materials.saveAll")} size="compact" onClose={close}>
     {!stale && updates.length > 0 ? <div role="status">
       <p>{t("materials.offlineUpdate", { count: updates.length })}</p>
       <ul className="setlist-score-names">{updates.map(score => <li key={score.id}>{scoreDisplayName(score.fileName)}</li>)}</ul>
-    </div> : (stale || !failed.length) && <p role={stale || unconfirmed ? "alert" : "status"}>{message}</p>}
+    </div> : (stale || !failed.length) && <p role={stale || unconfirmed ? "alert" : "status"}>
+      {message}{running && phase.total > 0 && ` ${phase.saved} / ${phase.total}`}
+    </p>}
     {!stale && failed.length > 0 && <div role="alert">{t("materials.offlineFailed")}
       <ul className="setlist-score-names">{failed.map((name, i) => <li key={i}>{name}</li>)}</ul>
     </div>}
     <div className="material-actions">
-      {stale || done ? <Button className="primary-button" onPress={onClose}>{stale ? t("close") : reader("done")}</Button> : <>
-        <Button className="secondary-button" onPress={onClose}>{t("cancel")}</Button>
+      {stale || done ? <Button className="primary-button" onPress={close}>{stale ? t("close") : reader("done")}</Button> : <>
+        <Button className="secondary-button" onPress={close}>{t("cancel")}</Button>
         {!running && <Button className="primary-button" isDisabled={!writable} onPress={() => void save()}>
           {unconfirmed || failed.length ? t("retry") : updates.length ? t("materials.saveLatest") : t("save")}
         </Button>}

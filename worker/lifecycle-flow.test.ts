@@ -417,6 +417,13 @@ it("keeps rehearsal delegation bounded and preserves unseen grants on legacy sav
   const read = async (query: string) => (await callWorker(base + query, { headers: { cookie: target.cookie } })).json();
   expect(await read("?credits=1")).toMatchObject({ capabilities: { operations: { operations: ["spendCredits"] } } });
   expect(await read("?rehearsal=1")).toMatchObject({ capabilities: { operations: { operations: ["arrangeSetlists"] } } });
+  const events = "?rehearsal=1&events=1";
+  expect((await update(owner.cookie, trusteeId, 1, [], ["manageEvents"], events)).status).toBe(204);
+  expect((await update(trustee.cookie, targetId, 2, ["arrangeSetlists", "manageAttendance"], [], events)).status).toBe(403);
+  expect((await update(trustee.cookie, targetId, 2, ["arrangeSetlists", "manageEvents"], [], events)).status).toBe(204);
+  expect((await update(owner.cookie, targetId, 3, [])).status).toBe(204);
+  expect(await read("?rehearsal=1")).toMatchObject({ capabilities: { operations: { operations: [] } } });
+  expect(await read(events)).toMatchObject({ capabilities: { operations: { operations: ["manageEvents"] } } });
 });
 
 it("rejects future revisions before authorizing a permission update", async () => {
@@ -524,4 +531,64 @@ it("filters removed members by the current operation grant and preserves the opt
   expect(restricted.memberships.some(row => row.id === removedId)).toBe(false);
   expect(restricted.memberships.every(row => !Object.hasOwn(row, "removedAt"))).toBe(true);
   expect((await read(owner.cookie)).memberships.find(row => row.id === removedId)).toMatchObject({ recoverable: 1 });
+});
+
+it("preserves the start roster, reply and idempotent marks across removal and cleanup", async () => {
+ const owner=await person("agenda@example.test"), member=await person("guest@example.test");
+ const choirId=await drive(owner,member);
+ const path=`/api/choirs/${choirId}/events`;
+ const send=(user:typeof owner,data?:unknown)=>callWorker(path,{method:data?"POST":"GET",headers:{cookie:user.cookie,"X-Same-Page-Owner-User-Id":user.id,"content-type":"application/json"},body:data?JSON.stringify(data):undefined});
+ const read=async(user=owner)=> (await send(user)).json<import("../src/shared/events").Schedule>();
+ const target=(await state(member.cookie)).memberships[0].id;
+ const series=crypto.randomUUID(),starts=Date.now()+100000;
+ const details={title:"Meeting",category:"Board",place:"",note:"",zone:"UTC",invite:null,resources:[],attendance:true,rsvp:true};
+ const create={action:"create",series,details,slots:[{starts,ends:starts+60000},{starts:starts+604800000,ends:starts+604860000}]};
+ expect((await send(member,create)).status).toBe(409);
+ expect((await send(owner,create)).status).toBe(204);
+ const event={id:series+"-0",revision:0};
+ const later={id:series+"-1",revision:0};
+ const batch={...event,action:"edit",slot:create.slots[0],future:true,following:[later],
+   details:{...details,title:"Renamed",zone:"America/Los_Angeles"}};
+ // Moving the anchor into yesterday would leave only the second slot in the future.
+ const beforeMove=(await read()).events;
+ const yesterday=starts-86400000;
+ expect((await send(owner,{...batch,slot:{starts:yesterday,ends:yesterday+60000}})).status).toBe(409);
+ expect((await read()).events).toEqual(beforeMove);
+ await env.DB.prepare("UPDATE drive_events SET details=json_set(details,'$.zone','Asia/Shanghai') WHERE id=?")
+   .bind(later.id).run();
+ const exception={...later,action:"edit",slot:{...create.slots[1],ends:starts+604920000},future:false,
+   details:{...details,place:"Room B",invite:[target]}};
+ expect((await send(owner,exception)).status).toBe(204);
+ expect((await send(owner,batch)).status).toBe(409);
+ expect((await send(owner,{...batch,following:[]})).status).toBe(409);
+ expect((await send(owner,{...batch,details:{...details,place:"Room C"}})).status).toBe(409);
+ expect((await send(owner,{...event,action:"cancel",future:true,following:[later]})).status).toBe(409);
+ expect((await read()).events).toMatchObject([
+   {revision:0,title:"Meeting",cancelled:0}, {revision:1,place:"Room B",cancelled:0},
+ ]);
+ expect((await send(owner,{...batch,following:[{...later,revision:1}]})).status).toBe(204);
+ expect((await read()).events).toMatchObject([
+   {...create.slots[0],zone:"UTC",title:"Renamed",invite:null},
+   {...exception.slot,zone:"Asia/Shanghai",title:"Renamed",place:"Room B",invite:[target]},
+ ]);
+ expect((await send(owner,{...exception,revision:2,details:{...exception.details,invite:null}})).status).toBe(204);
+ event.revision++;
+ expect((await read(member)).events[0].people).toHaveLength(1);
+ expect((await send(member,{...event,action:"reply",reply:"yes"})).status).toBe(204);
+ expect((await read()).events[0].people.find(p=>p.member===target)).toMatchObject({reply:"yes",mark:null});
+ await env.DB.prepare("UPDATE drive_events SET starts=? WHERE id=?").bind(Date.now(),event.id).run();
+ await env.DB.prepare("UPDATE memberships SET status='removed' WHERE id=?").bind(target).run();
+ expect((await send(member)).status).toBe(403);
+ await env.DB.prepare("DELETE FROM memberships WHERE id=?").bind(target).run();
+ await env.DB.prepare("INSERT INTO memberships(id,choir_id,user_id,display_name) VALUES('later',?,?,'Later')").bind(choirId,member.id).run();
+ const mark={...event,action:"mark",actor:(await read()).actor,member:target,op:crypto.randomUUID(),mark:"late",version:0};
+ expect((await send(owner,mark)).status).toBe(204);
+ expect((await send(owner,mark)).status).toBe(204);
+ expect((await send(owner,{...mark,op:crypto.randomUUID(),mark:"absent"})).status).toBe(409);
+ expect((await send(owner,{...event,action:"complete"})).status).toBe(204);
+ const events=(await read()).events;
+ expect(events[0].people.find(p=>p.member===target)).toMatchObject({reply:"yes",mark:"late",version:1});
+ expect(events[0].people.some(p=>p.member==="later")).toBe(false);
+ expect(events[1].people.some(p=>p.member==="later")).toBe(true);
+ expect((await read(member)).events).toHaveLength(1);
 });
