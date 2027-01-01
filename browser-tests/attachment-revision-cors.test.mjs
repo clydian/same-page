@@ -82,7 +82,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
       finally { lease.release(); }
     }, source);
     const mode = value => page.evaluate(async value => (await import('/src/client/connection/connection.ts')).setConnectionMode(value), value);
-    const openAttachment = async name => {
+    const attachmentButton = async name => {
       await page.getByRole('button', { name: '本地链路测试：2 个附件', exact: true }).click();
       // The dev server compiles each lazy player on first use per origin.
       // Load its code before timing the real permission and media checks.
@@ -90,8 +90,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
         if (xml) await import('/src/client/playback/musicxml-player.tsx');
         else await import('/src/client/playback/audio-player.tsx');
       }, name.endsWith('.xml'));
-      await page.getByRole('button', { name, exact: true }).click();
+      return page.getByRole('button', { name, exact: true });
     };
+    const openAttachment = async name => (await attachmentButton(name)).click();
     const directory = `artifacts/verification/attachment-revision-cors/${name}`;
     await withBrowserEvidence(context, directory, async () => {
       await mode('backup');
@@ -176,6 +177,10 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
 
       await page.goto(library);
       await mode('backup');
+      // Opening XML also loads the reader. Finish its dev-module burst before
+      // Playwright intercepts requests and the metadata read starts its deadline.
+      const xml = await attachmentButton('跨域练习.xml');
+      await page.evaluate(async () => (await import('/src/client/reader/reader-runtime.ts')).prepareReaderRuntime());
       const file = url => url.pathname.endsWith(`/attachments/${source.attachment.id}/file`);
       let renameStatus;
       await page.route(file, async route => {
@@ -187,9 +192,12 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
         renameStatus = rename.status();
         await route.continue();
       }, { times: 1 });
-      const conflict = page.waitForResponse(response => file(new URL(response.url())) && response.request().method() === 'GET');
-      await openAttachment('跨域练习.xml');
-      const result = await conflict;
+      const [result] = await Promise.all([
+        page.waitForResponse(response => file(new URL(response.url())) && response.request().method() === 'GET'),
+        xml.click(),
+      ]);
+      assert.equal(new URL(result.url()).origin, origins.backup);
+      assert.equal(new URL(result.url()).searchParams.get('revision'), '1');
       assert.equal(renameStatus, 204);
       assert.equal(result.status(), 409);
       assert.equal((await result.allHeaders())['x-attachment-revision'], '2');
