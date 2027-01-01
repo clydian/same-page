@@ -341,7 +341,7 @@
   "practiceTrial": "Em ajustes · Experimente",
   "musicTools": "Ferramentas musicais",
   "pasteLinkAction": "Colar link",
-  "openLink": "Abrir link de exercício",
+  "openLink": "Abrir um link compartilhado do Same Page",
   "pasteLink": "Cole o link de um exercício de solfejo ou ritmo",
   "invalidLink": "Nenhum link válido de exercício do Same Page encontrado. Confira o link e tente de novo.",
   "openExercise": "Abrir exercício",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "Transcrever partitura",
-    "costNote": "Caro · Buscamos opções mais baratas",
+    "costNote": "Buscamos opções mais baratas",
     "localFixture": "Esta demonstração local usa uma partitura sintética e não se conecta a serviços de IA.",
     "source": "Origem da partitura",
     "library": "Escolher na unidade",

@@ -341,7 +341,7 @@
   "practiceTrial": "In lavorazione · Provalo",
   "musicTools": "Strumenti musicali",
   "pasteLinkAction": "Incolla link",
-  "openLink": "Apri link esercizio",
+  "openLink": "Apri un link condiviso di Same Page",
   "pasteLink": "Incolla il link di un esercizio di canto a prima vista o di ritmo",
   "invalidLink": "Nessun link valido a un esercizio di Same Page. Controlla il link e riprova.",
   "openExercise": "Apri esercizio",
@@ -727,7 +727,7 @@
   },
   "transcription": {
     "title": "Trascrivi partitura",
-    "costNote": "Costoso · Cerchiamo alternative più economiche",
+    "costNote": "Cerchiamo alternative più economiche",
     "localFixture": "Questa demo locale usa una partitura di esempio e non contatta servizi di IA.",
     "source": "Origine della partitura",
     "library": "Scegli dall’unità",
