@@ -176,7 +176,7 @@ it('expires a hung shared metadata request even when a lifetime consumer remains
  await expect(readPlaybackAttachment(source,signal())).resolves.toEqual(source.attachment);
  expect(readAttachment).toHaveBeenCalledTimes(2);
 });
-it.each(['capture','first-fence','final-fence'])('bounds the entire local preparation when %s hangs and discards every local capability',async stage=>{
+it.each(['capture','first-fence','final-fence'])('bounds a stalled %s without replacing the original save fences',async stage=>{
  vi.useFakeTimers();
  let complete!:()=>void;
  if(stage==='capture') vi.mocked(captureMusicXmlAccess).mockImplementationOnce(()=>new Promise(done=>{complete=()=>done(access);}));
@@ -189,9 +189,12 @@ it.each(['capture','first-fence','final-fence'])('bounds the entire local prepar
  const result=await pending;
  expect(result.tier).toBe('network');expect(result.save).toBeTypeOf('function');expect(result.prepared).toBeUndefined();expect(result.retainPreparation).toBeUndefined();
  expect(attachmentFetch).toHaveBeenCalledOnce();
- expect(vi.mocked(captureMusicXmlAccess).mock.calls[0][1].aborted).toBe(true);
  complete();await Promise.resolve();await Promise.resolve();
- expect(access.save).not.toHaveBeenCalled();expect(attachmentFetch).toHaveBeenCalledOnce();
+ expect(access.save).not.toHaveBeenCalled();
+ await result.deferredSave!(result.bytes, signal());
+ expect(access.save).toHaveBeenCalledWith(bytes, expect.any(AbortSignal), true);
+ expect(captureMusicXmlAccess).toHaveBeenCalledOnce();
+ expect(attachmentFetch).toHaveBeenCalledOnce();
 });
 it('retries saving downloaded bytes with fresh authorization and a new bounded workspace after a local timeout',async()=>{
  vi.useFakeTimers();
@@ -204,7 +207,7 @@ it('retries saving downloaded bytes with fresh authorization and a new bounded w
  const retry = result.save!(result.bytes,signal()).catch(reason => reason);
  await vi.advanceTimersByTimeAsync(800);
  await expect(retry).resolves.toBeUndefined();
- expect(access.save).toHaveBeenCalledWith(bytes,expect.any(AbortSignal));
+ expect(access.save).toHaveBeenCalledWith(bytes,expect.any(AbortSignal),true);
  expect(readAttachment).toHaveBeenCalledTimes(2);expect(attachmentFetch).toHaveBeenCalledOnce();
  expect(result.retainPreparation).toBeUndefined();
 });

@@ -36,22 +36,28 @@ const signal = () => new AbortController().signal;
 let source: PlaybackSource;
 let opening: ReturnType<typeof openMusicXmlPlayback>;
 let snapshot: MusicXmlOpeningSnapshot;
-let firstSystem: () => void, notify: () => void, finishFile: (response: Response) => void;
+let releaseCapture: () => void, notify: () => void, finishFile: (response: Response) => void;
 let state: { status: 'preparing' | 'ready' };
 let captureActual: typeof captureMusicXmlAccess;
 beforeEach(async () => {
   vi.clearAllMocks(); clearPlaybackPreparations(); vi.stubGlobal('Blob', NodeBlob);
   const actual = await vi.importActual<typeof import('./offline-musicxml')>('./offline-musicxml');
   captureActual = actual.captureMusicXmlAccess;
-  vi.mocked(captureMusicXmlAccess).mockImplementation(captureActual).mockImplementationOnce(() => new Promise(() => {}));
+  // Return the original, real workspace snapshot after the fast read budget.
+  // A cleanup while it is pending must still prevent its background write.
+  const gate = new Promise<void>(resolve => { releaseCapture = resolve; });
+  vi.mocked(captureMusicXmlAccess).mockImplementation(captureActual).mockImplementationOnce(async (...args) => {
+    const access = await captureActual(...args);
+    await gate;
+    return access;
+  });
   await localDatabase.open(); await activateAuthenticatedLocalOwner('one');
   startPlayback(inputSource); source = playbackStore.getSnapshot()!;
   await (await captureAttachmentDirectoryWrite(createLocalWorkspace('user:one' as never, 'drive', 'score')))(source.score, [source.attachment], signal());
   vi.mocked(readAttachment).mockResolvedValue(source.attachment);
   vi.mocked(attachmentFetch).mockImplementation(() => new Promise(done => { finishFile = done; }));
   state = { status: 'preparing' };
-  vi.mocked(createPlayerSession).mockImplementation((_element, _bytes, options) => {
-    firstSystem = options?.onFirstReadableSystem ?? (() => {});
+  vi.mocked(createPlayerSession).mockImplementation(() => {
     return { dispose() {}, getSnapshot: () => state, subscribe: (listener: () => void) => { notify = listener; return () => {}; } } as unknown as ReturnType<typeof createPlayerSession>;
   });
 });
@@ -63,7 +69,7 @@ async function openWithTimedOutLocalStorage() {
 async function finishOpening() {
   finishFile(new Response(bytes.slice(), { headers: { 'X-Attachment-Revision': '1' } }));
   await waitFor(() => expect(createPlayerSession).toHaveBeenCalledOnce());
-  state = { status: 'ready' }; firstSystem(); notify();
+  state = { status: 'ready' }; notify(); releaseCapture();
   await waitFor(() => expect(snapshot.offlineStatus).toBe('failed'));
 }
 it('does not restore a cleaned raw original automatically after local timeout and a late network/worker result', async () => {
@@ -84,7 +90,9 @@ it('allows an explicit offline retry to capture a new intent after cleanup witho
   expect(attachmentFetch).toHaveBeenCalledOnce(); expect(createPlayerSession).toHaveBeenCalledOnce();
 });
 it('captures the explicit retry cleanup fence before its fresh metadata read and rejects cleanup during that read', async () => {
-  await openWithTimedOutLocalStorage(); await finishOpening();
+  await openWithTimedOutLocalStorage();
+  await clearLocalFiles({ ownerKey: 'user:one' as never });
+  await finishOpening();
   let completeMetadata!: (attachment: typeof source.attachment) => void;
   vi.mocked(readAttachment).mockImplementationOnce(() => new Promise(done => { completeMetadata = done; }));
   opening.retryOffline();

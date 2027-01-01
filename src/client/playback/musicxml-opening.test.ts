@@ -14,6 +14,10 @@ import { startPlayback, stopPlayback, playbackStore, type PlaybackSource } from 
 import { clearPlaybackPreparations } from './playback-preparation';
 import { openMusicXmlPlayback, type MusicXmlOpeningSnapshot } from './musicxml-opening';
 
+vi.mock('../offline/offline-score', () => ({ OfflinePreparation: class {
+  async prepare() {}
+  dispose() {}
+} }));
 vi.mock('./offline-player-assets', () => ({ prepareOfflinePlayerAssets: vi.fn(async () => {}), offlinePlayerAssetsReady: async () => false }));
 vi.mock('@same-page/player', () => ({ createPlayerSession: vi.fn() }));
 vi.mock('../score-library/attachments/api', async original => ({ ...await original<typeof import('../score-library/attachments/api')>(), readAttachment: vi.fn() }));
@@ -78,15 +82,13 @@ it('authorizes the opening once and checks fresh authority on focus before stopp
   expect(readAttachment).toHaveBeenCalledTimes(2);
 });
 
-it('prepares offline only after readable notation and a ready player, retaining playback when public resources fail', async () => {
+it('saves when playable even without visible notation, retaining playback when public resources fail', async () => {
   vi.useRealTimers();
   const saveDirectory = await captureAttachmentDirectoryWrite(createLocalWorkspace(authenticatedLocalOwnerKey('one'), 'drive', 'score'));
   await saveDirectory(source.score, [source.attachment], new AbortController().signal);
-  let firstSystem = () => {};
   let notify = () => {};
   let state = { status: 'preparing' };
-  vi.mocked(createPlayerSession).mockImplementation((_container, _bytes, options) => {
-    firstSystem = options?.onFirstReadableSystem ?? (() => {});
+  vi.mocked(createPlayerSession).mockImplementation(() => {
     return { dispose, subscribe: (listener: () => void) => { notify = listener; return () => {}; }, getSnapshot: () => state } as unknown as ReturnType<typeof createPlayerSession>;
   });
   vi.mocked(prepareOfflinePlayerAssets).mockRejectedValue(new Error('public_bundle_unavailable'));
@@ -95,12 +97,29 @@ it('prepares offline only after readable notation and a ready player, retaining 
   const player = snapshot.session;
   const access = await captureMusicXmlAccess(source, new AbortController().signal);
   state = { status: 'ready' }; notify();
-  expect(await access.read()).toBeNull();
-  firstSystem();
+
   await vi.waitFor(() => expect(snapshot.offlineStatus).toBe('failed'));
   expect(Array.from((await access.read())!)).toEqual([60, 115, 99, 111, 114, 101, 47, 62]);
   expect(snapshot.session).toBe(player);
   expect(snapshot.error).toBeNull();
+});
+
+it('commits the selected original when exiting in the same turn as player readiness', async () => {
+  vi.useRealTimers();
+  const access = await captureMusicXmlAccess(source, new AbortController().signal);
+  let ready = false, notify = () => {};
+  vi.mocked(createPlayerSession).mockImplementation(() => ({
+    dispose, subscribe: (listener: () => void) => { notify = listener; return () => {}; },
+    getSnapshot: () => ({ status: ready ? 'ready' : 'preparing' }),
+  } as unknown as ReturnType<typeof createPlayerSession>));
+  open();
+  await vi.waitFor(() => expect(snapshot.session).not.toBeNull());
+  expect(await access.read()).toBeNull();
+  ready = true;
+  notify();
+  stopPlayback();
+  expect(dispose).toHaveBeenCalledOnce();
+  await vi.waitFor(async () => expect(new TextDecoder().decode((await access.read()) ?? undefined)).toBe('<score/>'));
 });
 
 it('releases a replaced playback immediately and ignores its late focus denial', async () => {
@@ -138,17 +157,15 @@ it('keeps one offline task through playback changes and cancels it on an engine 
   vi.useRealTimers();
   const saveDirectory = await captureAttachmentDirectoryWrite(createLocalWorkspace(authenticatedLocalOwnerKey('one'), 'drive', 'score'));
   await saveDirectory(source.score, [source.attachment], new AbortController().signal);
-  let firstSystem = () => {}, notify = () => {};
+  let notify = () => {};
   let state = { status: 'preparing', playing: false };
-  vi.mocked(createPlayerSession).mockImplementation((_container, _bytes, options) => {
-    firstSystem = options?.onFirstReadableSystem ?? (() => {});
+  vi.mocked(createPlayerSession).mockImplementation(() => {
     return { dispose, subscribe: (listener: () => void) => { notify = listener; return () => {}; }, getSnapshot: () => state } as unknown as ReturnType<typeof createPlayerSession>;
   });
   let finishAssets!: () => void;
   vi.mocked(prepareOfflinePlayerAssets).mockImplementationOnce(() => new Promise(done => { finishAssets = done; }));
   open(); await vi.waitFor(() => expect(snapshot.session).not.toBeNull());
-  // Readable notation may arrive before sound is ready.
-  firstSystem();
+
   expect(prepareOfflinePlayerAssets).not.toHaveBeenCalled();
   state = { status: 'ready', playing: false }; notify();
   await vi.waitFor(() => expect(prepareOfflinePlayerAssets).toHaveBeenCalledOnce());

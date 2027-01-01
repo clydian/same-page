@@ -1,3 +1,4 @@
+import { forgetPlayback } from "../playback/verified-playback";
 import { isPublishedQuestionStorageId, publishedQuestionFiles, publishedQuestionStorageId } from "../platform/published-question-files";
 import { musicXmlFiles } from "../platform/musicxml-files";
 import { deleteMaterialFiles, readMaterialCatalog, storedMaterialFiles } from "../platform/material-files";
@@ -105,6 +106,7 @@ export async function clearLocalFiles(scope: LocalFileScope) {
     await localDatabase.system.bulkDelete(questionCopies.map(file => file.key));
     const materialBytes = await deleteMaterialFiles(scope.ownerKey, scope.choirId, scope.scoreId);
     await localDatabase.system.bulkDelete(xml.map(file => file.key));
+    if (xml.length) forgetPlayback(scope.choirId, scope.scoreId);
     await localDatabase.offlineScores.bulkDelete(files.map(file => file.key));
     await localDatabase.offlineSnapshots.bulkDelete(files.map(file => file.key));
     return [...files, ...xml, ...questionCopies].reduce((bytes, file) => bytes + (file.blob?.size ?? 0), materialBytes);

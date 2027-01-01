@@ -1,3 +1,4 @@
+import { forgetPlayback } from "../../playback/verified-playback";
 import { attachmentListSchema, type ScoreAttachment } from "../../../shared/attachment-list";
 import type { ScoreSummary } from "../../../shared/scores";
 import { localDatabase, guestOwnerSystemKey } from "../../platform/local-database";
@@ -35,6 +36,7 @@ export async function attachmentDirectoryFence(workspace: LocalWorkspace) {
   return (await localDatabase.system.get(fenceKey(workspace)))?.value;
 }
 export async function clearAttachmentDirectories(workspace: LocalWorkspace) {
+  forgetPlayback(workspace.choirId);
   await withLocalWorkspaceTransaction(workspace, "rw", [], async () => {
     const start = JSON.stringify([prefix, workspace.ownerKey.replace(/^experience:/, ""), workspace.choirId]).slice(0, -1);
     await localDatabase.system.filter(row => row.key.startsWith(start)).delete();
@@ -45,9 +47,9 @@ export async function captureAttachmentDirectoryWrite(input: LocalWorkspace) {
   const workspace = await captureLocalWorkspaceSession(input);
   const currentIdentity = captureNavigationIdentity();
   const fence = await withLocalWorkspaceTransaction(workspace, "r", [], async () => (await localDatabase.system.get(fenceKey(workspace)))?.value);
-  return async (score: DirectoryScore, attachments: ScoreAttachment[], signal: AbortSignal) => {
+  return async (score: DirectoryScore, attachments: ScoreAttachment[], signal?: AbortSignal) => {
     await withLocalWorkspaceTransaction(workspace, "rw", [], async () => {
-      signal.throwIfAborted();
+      signal?.throwIfAborted();
       if (!currentIdentity() || fence !== (await localDatabase.system.get(fenceKey(workspace)))?.value) return;
       await localDatabase.system.put({ key: key(workspace), value: JSON.stringify({ revision: attachmentRevision(score), attachments: attachments.filter(item => item.scoreId === score.id && !item.trashExpiresAt) }) });
     });
@@ -82,8 +84,11 @@ async function refreshDirectories(
   for (const attachment of attachments) byScore.get(attachment.scoreId)?.push(attachment);
   // Rows can be shown immediately, but completing a refresh still includes
   // persistence (including known empty lists on offline remount).
+  // Opening a published row unmounts its picker. Finish storing that already
+  // accepted directory under the captured account and denial fences.
+  const writeSignal = persistence === "required" ? signal : undefined;
   received?.(byScore);
-  await Promise.all(targets.map(({ score, save }) => save ? persist(save(score, byScore.get(score.id) ?? [], signal)) : undefined));
+  await Promise.all(targets.map(({ score, save }) => save ? persist(save(score, byScore.get(score.id) ?? [], writeSignal)) : undefined));
   signal.throwIfAborted();
   return byScore;
 }

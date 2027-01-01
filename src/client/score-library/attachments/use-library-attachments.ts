@@ -126,6 +126,7 @@ export function useLibraryAttachments(choirId: string, scores: ScoreSummary[], a
     get items() { return allItems ??= [...visible.values()].flatMap(entry => entry.items); },
     itemsFor: (scoreId: string): readonly ScoreAttachment[] => visible.get(scoreId)?.items ?? [],
     statusFor,
+    restoring: restored?.scope !== scope,
     loading: active && scores.some(score => (score.attachmentCount ?? 0) > 0 && statusFor(score.id) === "loading"),
     pending: active && (!current || current.refreshing),
     refreshing: current?.refreshing ?? false, error: Boolean(current?.failed), denied: current?.failed === "denied",
