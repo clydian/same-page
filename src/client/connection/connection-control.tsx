@@ -1,6 +1,6 @@
 import { useAppLocale, useMessages } from "../../i18n";
 import { ChevronRight, Wifi, WifiOff, X } from "lucide-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Button, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Link } from "react-router-dom";
 
@@ -94,26 +94,29 @@ function ConnectionButton({ floating = false, children }: { floating?: boolean; 
     // Health alone cannot establish identity, permissions or completed writes.
     if (needsSessionRecovery || previous.active !== connections.getSnapshot().active) await refetch();
   }, [refetch, needsSessionRecovery]);
+  // useNetworkStatus can rerender during online dispatch. Replacing the
+  // listener mid-dispatch loses the event before recovery can run.
+  const recover = useEffectEvent(() => {
+    if (document.hidden) return;
+    const returnedAt = Date.now();
+    setNow(returnedAt);
+    const needsCheck = !browserOnline || !navigator.onLine || state.routesExhausted;
+    if (!checkOnReturn.current && (!needsCheck || returnedAt - lastRecovery.current < 30_000)) return;
+    checkOnReturn.current = false;
+    lastRecovery.current = returnedAt;
+    void check();
+  });
   useEffect(() => {
     if (!floating) return;
-    const recover = () => {
-      if (document.hidden) return;
-      const returnedAt = Date.now();
-      setNow(returnedAt);
-      const needsCheck = !browserOnline || !navigator.onLine || state.routesExhausted;
-      if (!checkOnReturn.current && (!needsCheck || returnedAt - lastRecovery.current < 30_000)) return;
-      checkOnReturn.current = false;
-      lastRecovery.current = returnedAt;
-      void check();
-    };
+    const onVisibility = () => recover();
     const onOnline = () => {
       checkOnReturn.current = true;
       recover();
     };
     window.addEventListener("online", onOnline);
-    document.addEventListener("visibilitychange", recover);
-    return () => { window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", recover); };
-  }, [state.routesExhausted, check, floating, browserOnline]);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { window.removeEventListener("online", onOnline); document.removeEventListener("visibilitychange", onVisibility); };
+  }, [floating]);
   const openPanel = () => { setNow(Date.now()); setOpen(true); void check(); };
   return <>
     {floating ? (attention && <Button className="connection-fab" aria-label={[t("connectionControl.title"), accessibleStatus].join(locale.startsWith("zh-") ? "，" : ", ")}
