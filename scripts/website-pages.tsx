@@ -2,18 +2,20 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { createTranslator } from "use-intl/core";
+import { FaqContent } from "../src/client/routes/faq-content";
 import { Manual } from "../src/client/routes/manual";
 import { MarketingPage } from "../src/client/routes/marketing-page";
-import { supportedLocales } from "../src/i18n/locales";
+import { sourceLocale, supportedLocales } from "../src/i18n/locales";
 import { siteOrigin, sitePages, sitePath, websiteFile } from "../src/shared/website-pages";
 
 // Finish all documents at build time. The Worker only streams the selected file.
 export function websitePages(root: string, screens: string, bar: string, layer: string) {
   const shell = readFileSync(root + "/index.html", "utf8");
+  const translations = (locale: string) => (feature: string) => createTranslator({
+    locale, onError(error) { throw error; }, messages: JSON.parse(readFileSync(`src/i18n/messages/${locale}/${feature}.json`, "utf8")),
+  });
   const fragments = Object.fromEntries(sitePages.map(({ locale, path }) => {
-    const messages = (feature: string) => createTranslator({
-      locale, onError(error) { throw error; }, messages: JSON.parse(readFileSync(`src/i18n/messages/${locale}/${feature}.json`, "utf8")),
-    });
+    const messages = translations(locale);
     const intro = messages("public-intro");
     const entry = messages("entry");
     const common = messages("common");
@@ -39,36 +41,41 @@ export function websitePages(root: string, screens: string, bar: string, layer: 
     return [path, { head, body }];
   }));
   // Existing help and policy pages retain their own browser locale selection.
-  const catalog = (feature: string) => JSON.parse(readFileSync(`src/i18n/messages/zh-Hans/${feature}.json`, "utf8"));
-  const common = catalog("common");
-  const entry = catalog("entry");
+  const messages = translations(sourceLocale);
+  const common = messages("common");
+  const entry = messages("entry");
+  const t = messages("system");
+  const practice = messages("practice");
+  const intro = messages("public-intro");
   const support = {
-    faq: [catalog("system").installFaq.label, catalog("system").installFaq.question],
-    help: [entry.about.manual, entry.help.lead],
-    "help/mic": [catalog("practice").sight.microphoneHelp, catalog("practice").sight.microphoneAccessHint],
-    pricing: [common.pricing, entry.pricing.heading],
-    privacy: [common.privacy, entry.privacy.lead],
-    refunds: [common.refunds],
-    terms: [common.terms],
+    faq: [t("installFaq.label"), t("installFaq.question")],
+    help: [entry("about.manual"), entry("help.lead")],
+    "help/mic": [practice("sight.microphoneHelp"), practice("sight.microphoneAccessHint")],
+    pricing: [common("pricing"), entry("pricing.heading")],
+    privacy: [common("privacy"), entry("privacy.lead")],
+    refunds: [common("refunds")],
+    terms: [common("terms")],
   };
   for (const [slug, [label, summary]] of Object.entries(support)) {
     const head = renderToStaticMarkup(<>
-      <title>{label + " · " + common.appTitle}</title>
+      <title>{label + " · " + common("appTitle")}</title>
       {summary && <meta name="description" content={summary} />}
       <link rel="canonical" href={siteOrigin + "/" + slug} />
     </>);
-    const body = slug === "help" ? renderToStaticMarkup(<div className="page-with-footer">
+    const body = slug === "help" || slug === "faq" ? renderToStaticMarkup(<div className="page-with-footer">
       <div className="privacy-page">
-        <header className="manual-static"><a href="/">{common.home}</a><h1>{label}</h1></header>
-        <Manual t={createTranslator({ locale: "zh-Hans", messages: entry, onError(error) { throw error; } })} bar={bar} layer={layer}
-          links={{ install: catalog("public-intro").home.openInstall, faq: support.faq[0], mic: support["help/mic"][0] }} />
+        <header className="manual-static"><a href="/">{common("home")}</a><h1>{label}</h1></header>
+        {slug === "faq"
+          ? <FaqContent {...{ common, t, practice, intro }} />
+          : <Manual t={entry} bar={bar} layer={layer}
+              links={{ install: intro("home.openInstall"), faq: support.faq[0], mic: support["help/mic"][0] }} />}
       </div>
     </div>) : "";
     fragments["/" + slug] = { head, body };
   }
   const render = (path: string) => {
     const { head, body } = fragments[path];
-    const locale = sitePages.find(item => item.path === path)?.locale ?? "zh-Hans";
+    const locale = sitePages.find(item => item.path === path)?.locale ?? sourceLocale;
     return shell.replace('lang="zh-Hans"', () => `lang="${locale}"`)
       .replace(/<meta\s+name="description"[^>]*>\s*/, "")
       .replace(/<title>.*?<\/title>/, () => head)

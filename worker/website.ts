@@ -41,7 +41,8 @@ export function appTransition(url: URL, scoped: boolean) {
 }
 
 const sitemap = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-  sitePages.map(page => `<url><loc>${siteOrigin}${page.path}</loc></url>`).join("\n") + "</urlset>";
+  [...sitePages.map(page => page.path), "/help", "/faq"]
+    .map(path => `<url><loc>${siteOrigin}${path}</loc></url>`).join("\n") + "</urlset>";
 
 export async function website(request: Request, env: Env) {
   const url = new URL(request.url);
@@ -67,6 +68,10 @@ export async function website(request: Request, env: Env) {
   // Vite serves extensionless development modules such as /@vite/client
   // and /@react-refresh through the asset binding.
   if (env.RELEASE_CHANNELS_ENABLED !== "true" && pathname.startsWith("/@")) return;
+  // Preserve the bare root for legacy installed icons and hash invitations.
+  if (read && (pathname === "/en" || pathname === "/en/")) {
+    return new Response(null, { status: 308, headers: { Location: "/" + url.search } });
+  }
   const localized = sitePages.find(item => item.path === pathname);
   const html = pages.test(pathname) || Boolean(localized);
   if (read && !html && !pathname.includes(".") && pathname !== "/app" && pathname !== "/api" && !legacyAppPath.test(pathname)) {

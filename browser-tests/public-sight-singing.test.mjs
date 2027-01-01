@@ -21,7 +21,7 @@ test('a new visitor can score, review and change drills from sample tools', { ti
   t.after(() => browser.close());
   const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
   const capture = name => page.screenshot({ path: `artifacts/verification/public-singing/${name}.png` });
-  await page.goto(fixture.origin + '/');
+  await page.goto(fixture.origin + '/zh/');
   await page.getByRole('link', { name: '打开示例乐谱' }).first().click();
   await page.getByRole('link', { name: '工具', exact: true }).click();
   const link = page.getByRole('link', { name: '视唱练习', exact: true });

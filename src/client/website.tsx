@@ -38,14 +38,14 @@ window.addEventListener("hashchange", () => {
 });
 
 const page = sitePages.find(item => item.path === location.pathname);
-const preferred = page && page.path !== "/" ? page.locale : getInitialLocale();
+const preferred = page?.locale ?? getInitialLocale();
 void loadLocale(preferred).then(async loaded => {
   // A failed locale chunk must not overwrite a complete translated document.
   const root = document.getElementById("root")!;
   const prerendered = page && root.querySelector("[data-public-home]");
   if (!loaded && prerendered) return;
-  // Keep the readable manual in place while the interactive route downloads.
-  if (root.querySelector(".manual")) {
+  // Keep prerendered support content in place while the interactive route downloads.
+  if (root.querySelector(".manual-static")) {
     try { await loadSupport(); } catch { return; }
   }
   const locale = loaded ? preferred : sourceLocale;
