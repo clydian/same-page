@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { CalendarDays, ChevronRight, Clock3, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAppLocale } from "../../i18n";
@@ -16,11 +17,17 @@ function Preview({ userId, choirId, writable }: NonNullable<ReturnType<typeof us
   const t = useLabels();
   const { locale } = useAppLocale();
   const now = useNow();
-  const { data, issue } = useSchedule(userId, choirId, writable);
+  const { data, recent, issue, refresh } = useSchedule(userId, choirId, writable, true);
+  const expired = recent?.refreshAt != null && now >= recent.refreshAt;
+  useEffect(() => {
+    if (expired) refresh();
+  }, [expired, refresh]);
   if (issue === "revoked" || issue === "login") return null;
   const root = "/choirs/" + encodeURIComponent(choirId) + "/events";
-  const event = data && nearest(data.events, now);
-  const mine = event?.people.find((p) => p.member === data?.actor);
+  const cached = data && nearest(data.events, now);
+  const event = recent ? recent.event : cached;
+  const mine = cached?.people.find((p) => p.member === data?.actor);
+  const reply = recent ? recent.event?.reply : mine && cached?.rsvp ? mine.reply ?? "waiting" : null;
   return (
     <section className="home-agenda">
       <div className="home-agenda-heading">
@@ -57,12 +64,12 @@ function Preview({ userId, choirId, writable }: NonNullable<ReturnType<typeof us
               ? t.ended
               : event.starts <= now
                 ? t.ongoing
-                : mine && event.rsvp
-                  ? t[mine.reply ?? "waiting"]
+                : reply
+                  ? t[reply]
                   : null}
           </span>
         </Link>
-      ) : data ? (
+      ) : data || recent ? (
         <p>{t.empty}</p>
       ) : null}
     </section>

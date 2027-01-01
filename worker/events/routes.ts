@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { marks, presets, replies, type Details, type Participant, type Schedule, type Resource, type Person } from "../../src/shared/events";
+import { marks, presets, replies, type RecentEvent, type RecentSchedule, type Details, type Participant, type Schedule, type Resource, type Person } from "../../src/shared/events";
 import { resolveContextPrincipal } from "../auth/context-principal";
 import type { AppEnvironment } from "../env";
 import { limitDriveMutation } from "../security/drive-rate-limit";
@@ -59,11 +59,44 @@ const auth = `WITH actor AS MATERIALIZED (
  FROM membership_capabilities m LEFT JOIN event_rights ON membership_id=m.id
  JOIN choirs c ON c.id=m.choir_id WHERE m.choir_id=?1 AND m.user_id=?2 AND c.is_preview_entry=0)`;
 const invited = "EXISTS(SELECT 1 FROM event_roster r WHERE r.event_id=e.id AND r.member=a.id)";
+
+// Match nearest() on the full schedule ordered by start, without expanding
+// every event into its attendance roster. Only the selected card needs a reply.
+const recentSql = auth + `, visible AS MATERIALIZED (
+ SELECT e.id,e.starts,e.details->>'$.ends' AS ends,e.rowid AS position
+ FROM drive_events e JOIN actor a USING(choir_id)
+ WHERE e.choir_id=?1 AND NOT e.cancelled AND (a.edit OR a.take OR e.id IN (
+   SELECT event_id FROM event_roster WHERE choir_id=?1 AND member=(SELECT id FROM actor)
+ ))
+), closest AS (
+ SELECT * FROM visible
+ ORDER BY CASE WHEN ends<=?3 THEN 2 WHEN starts<=?3 THEN 0 ELSE 1 END,
+          CASE WHEN ends<=?3 THEN -ends WHEN starts<=?3 THEN -starts ELSE starts END,
+          starts,position
+ LIMIT 1
+)
+SELECT e.id,e.starts,v.ends,e.details->>'$.title' AS title,e.details->>'$.place' AS place,
+ CASE WHEN e.details->>'$.rsvp' AND ${invited} THEN coalesce(s.reply,'waiting') END AS reply,
+ (SELECT min(starts) FROM visible WHERE starts>?3) AS nextStart
+ FROM actor a LEFT JOIN closest v ON true LEFT JOIN drive_events e ON e.id=v.id
+ LEFT JOIN event_records s ON s.event_id=e.id AND s.member=a.id`;
+
 eventRoutes.get(root, async (c) => {
   const p = await resolveContextPrincipal(c);
   if (p?.kind !== "user" || p.userId !== c.req.header("X-Same-Page-Owner-User-Id")) return c.json({ error: "login" }, 401);
   const drive = c.req.param("choirId");
   const db = c.env.DB;
+  if (c.req.query("recent") === "1") {
+    const now = Date.now();
+    const row = await db.prepare(recentSql).bind(drive, p.userId, now)
+      .first<RecentEvent & { nextStart: number | null }>();
+    if (!row) return c.json({ error: "event_access_revoked" }, 403);
+    const { nextStart, ...event } = row;
+    // Another event may start before the current one ends.
+    const refreshAt = event.starts <= now && now < event.ends ? Math.min(event.ends, nextStart ?? event.ends) : nextStart;
+    c.header("Cache-Control", "private, no-store");
+    return c.json({ event: event.id ? event : null, refreshAt } satisfies RecentSchedule);
+  }
   const query = (sql: string) => db.prepare(auth + " " + sql).bind(drive, p.userId);
   const [actor, events, people, members, resources] = await db.batch<Record<string, unknown>>([
     query("SELECT id,edit,take FROM actor"),
