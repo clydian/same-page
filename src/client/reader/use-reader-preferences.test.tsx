@@ -25,7 +25,7 @@ describe("useReaderPreferences", () => {
     expect(stored.get("reader-preferences:guest:choir-1:score-1")).toBe('{"layout":"page","page":2}');
   });
 
-  it("restores one scoped layout and page preference without leaking to another score", async () => {
+  it("shares the last selected layout per account while restoring each score’s page", async () => {
     const scope = { identity: "guest", choirId: "choir-1", scoreId: "score-1" };
     const first = renderHook(() => useReaderPreferences(scope));
 
@@ -44,10 +44,19 @@ describe("useReaderPreferences", () => {
     expect(reopened.result.current.layout).toBe("continuous");
     expect(reopened.result.current.currentPage).toBe(3);
 
+    stored.set("reader-preferences:guest:choir-1:score-2", '{"layout":"page","page":1}');
     const otherScore = renderHook(() =>
       useReaderPreferences({ ...scope, scoreId: "score-2" }),
     );
-    expect(otherScore.result.current.layout).toBe("page");
+    expect(otherScore.result.current.layout).toBe("continuous");
     expect(otherScore.result.current.currentPage).toBe(1);
+
+    const otherUser = renderHook(() => useReaderPreferences({ ...scope, identity: "another" }));
+    expect(otherUser.result.current.layout).toBe("page");
+
+    act(() => otherScore.result.current.setLayout("page"));
+    const returned = renderHook(() => useReaderPreferences(scope));
+    expect(returned.result.current.layout).toBe("page");
+    expect(returned.result.current.currentPage).toBe(3);
   });
 });
