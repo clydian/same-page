@@ -367,20 +367,19 @@ test(`webkit: unified editing dock keeps completion, properties and layer dialog
     if (width <= 640) await expect(page.locator('.annotation-controls')).toBeHidden();
     else await expect(page.locator('.annotation-controls')).toBeVisible();
   }
-  for (const shortcut of ["显示参考笔记", "管理个人层"]) {
-    await page.getByRole("button", { name: /当前编辑层/ }).click();
-    await page.getByRole("button", { name: shortcut }).click();
-    await expect(page.getByRole("dialog", { name: "笔记图层", exact: true })).toBeVisible();
-    await expect(page.getByRole("tab", { name: shortcut === "显示参考笔记" ? "共享层" : "个人层", exact: true })).toHaveAttribute("aria-selected", "true");
-    assert.ok(await properties.evaluate(dock => {
-      const backdrop = document.querySelector('.reader-layers-backdrop');
-      const box = dock.getBoundingClientRect();
-      return Number(getComputedStyle(backdrop).zIndex) > Number(getComputedStyle(dock).zIndex)
-        && backdrop.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-    }), "the layer dialog must intercept hits above the still-mounted property dock");
-    await page.getByRole("button", { name: "关闭笔记显示", exact: true }).click();
-    await expect(properties).toBeVisible();
-  }
+  await page.getByRole("button", { name: /当前编辑层/ }).click();
+  await page.getByRole("button", { name: "图层设置", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "笔记图层", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "个人层", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "共享层", exact: true }).click();
+  assert.ok(await properties.evaluate(dock => {
+    const backdrop = document.querySelector('.reader-layers-backdrop');
+    const box = dock.getBoundingClientRect();
+    return Number(getComputedStyle(backdrop).zIndex) > Number(getComputedStyle(dock).zIndex)
+      && backdrop.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  }), "the layer dialog must intercept hits above the still-mounted property dock");
+  await page.getByRole("button", { name: "关闭笔记显示", exact: true }).click();
+  await expect(properties).toBeVisible();
 });
 
 for (const [engineName, engine] of Object.entries({ chromium, webkit })) {
