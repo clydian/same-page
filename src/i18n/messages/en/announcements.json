@@ -1,0 +1,11 @@
+{
+  "all": "All announcements",
+  "create": "New announcement",
+  "publish": "Publish",
+  "title": "Title",
+  "body": "Message",
+  "remove": "Delete",
+  "confirm": "Delete announcement?",
+  "permanent": "This cannot be undone.",
+  "conflict": "The announcement or your access changed. Reopen to check."
+}

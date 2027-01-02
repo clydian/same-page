@@ -83,6 +83,7 @@
   "later": "This and future events",
   "confirm": "Cancel event?",
   "missing": "Some entries are blank. Finish anyway?",
+  "emptySchedule": "No events",
   "empty": "No events",
   "invalid": "Check times, repeat range and invitees",
   "search": "Find a member",

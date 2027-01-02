@@ -1,0 +1,11 @@
+{
+  "all": "Tout voir",
+  "create": "Nouvelle annonce",
+  "publish": "Publier",
+  "title": "Titre",
+  "body": "Message",
+  "remove": "Supprimer",
+  "confirm": "Supprimer cette annonce ?",
+  "permanent": "Cette action est définitive.",
+  "conflict": "L’annonce ou vos droits ont changé. Rouvrez l’annonce."
+}

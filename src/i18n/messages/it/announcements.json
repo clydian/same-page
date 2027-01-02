@@ -1,0 +1,11 @@
+{
+  "all": "Vedi tutti",
+  "create": "Nuovo annuncio",
+  "publish": "Pubblica",
+  "title": "Titolo",
+  "body": "Messaggio",
+  "remove": "Elimina",
+  "confirm": "Eliminare questo annuncio?",
+  "permanent": "Operazione irreversibile.",
+  "conflict": "Annuncio o autorizzazioni modificati. Riapri l’annuncio."
+}

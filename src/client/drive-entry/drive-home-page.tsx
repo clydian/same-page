@@ -1,4 +1,3 @@
-import { Megaphone } from "lucide-react";
 import { lazy, Suspense } from "react";
 import { useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
@@ -10,13 +9,13 @@ import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-libr
 import "../score-library/library-ux.css";
 import "./drive-entry.css";
 
+const Announcements = lazy(() => import("../announcements/announcements"));
 const Recent = lazy(() => import("../events/recent"));
 const DriveHomeHeader = lazy(() => import("./drive-home-header"));
 
 export default function DriveHomePage() {
   const { choirId = "" } = useParams();
   const identity = useApplicationIdentity();
-  const t = useMessages("library");
   const common = useMessages("common");
   const cachedName = identity.restoring ? undefined : cachedDriveName(driveCacheOwnerKey(identity.localUserId, choirId), choirId);
   const local = useLocalDriveInfo(cachedName ? null : identity.localUserId, choirId);
@@ -29,13 +28,9 @@ export default function DriveHomePage() {
       <DriveHomeHeader key={identity.localUserId ?? undefined} choirId={choirId} identity={identity} previewName={previewName} />
     </Suspense>
     <main className="page-shell drive-home-main" aria-label={common("home")}>
-      <section className="drive-home-announcement">
-        <span className="drive-home-announcement-icon" aria-hidden="true"><Megaphone size={19} /></span>
-        <div>
-          <h2>{t("driveHomeAnnouncements")}</h2>
-          <p>{t("driveHomeNoAnnouncements")}</p>
-        </div>
-      </section>
+      <RouteErrorBoundary fallback={null}>
+        <Suspense fallback={null}><Announcements /></Suspense>
+      </RouteErrorBoundary>
       {identity.localUserId && <RouteErrorBoundary key={identity.localUserId} fallback={null}>
         <Suspense fallback={null}><Recent /></Suspense>
       </RouteErrorBoundary>}

@@ -1,0 +1,53 @@
+.drive-home-page :is(.drive-header, .drive-home-main) { max-width: 52rem; }
+.home-panel { border-radius: .875rem; border: 1px solid var(--line); background: var(--surface); padding: .3125rem 1rem 0; }
+.home-panel + .home-panel { margin-top: .875rem; }
+.home-heading, .home-heading h2, .home-heading :is(a,button), .home-event-date, .home-event-meta {
+  display: flex; align-items: center; gap: .55rem;
+}
+.home-heading { min-height: 44px; flex-wrap: wrap; gap: 0 .6rem; }
+.home-heading h2 { font-size: 1rem; font-weight: 650; line-height: 1.5; margin: 0 auto 0 0; }
+.home-heading svg, .home-event-meta svg { flex: none; }
+.home-heading svg { color: var(--brand); }
+.home-heading :is(a,button), .home-row {
+  font: inherit; border: 0; padding: 0; background: transparent; color: var(--brand); cursor: pointer; text-decoration: none;
+}
+.home-heading :is(a,button) { font-size: .875rem; min-height: 44px; gap: .125rem; }
+.home-heading .home-add { width: 44px; justify-content: center; margin-inline: -.5rem -.75rem; }
+.home-panel > p { margin: 0 0 .9375rem 1.75rem; }
+.home-row {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .3125rem .75rem;
+  padding: .8125rem 0 .9375rem; border-top: 1px solid var(--line); width: 100%; text-align: start; overflow-wrap: anywhere;
+}
+.home-row strong, .home-row small {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.home-row strong { font-size: 1.0625rem; line-height: 1.5; color: var(--ink); font-weight: 620; }
+.home-panel > p, .home-row :is(time,small), .home-event-state, .home-event-meta, .notice-copy time {
+  font-size: .875rem; color: var(--muted); line-height: 1.55;
+}
+.home-event-state { grid-area: 1/2; }
+.home-row small, .home-event-date, .home-event-meta { grid-column: 1/-1; }
+.home-event-date { font-size: .9375rem; line-height: 1.5; column-gap: .75rem; font-weight: 520; flex-wrap: wrap; font-variant-numeric: tabular-nums; row-gap: 0; }
+.home-event-meta { gap: .3125rem; }
+.home-panel :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: .25rem; }
+.home-row:hover strong, .home-heading :is(a,button):hover { text-decoration: underline; text-underline-offset: 3px; }
+.home-panel :is(button,a):active, .home-row:active { background: var(--brand-soft); }
+@media (min-width:740px) {
+  .home-panel { padding: .5625rem 1.375rem .125rem; }
+  .home-row { padding: 1rem 0 1.125rem; }
+  .home-panel + .home-panel { margin-top: 1.125rem; }
+}
+@media (max-width:360px) {
+  .home-row time { grid-column: 1/-1; font-size: .8125rem; }
+  .home-panel { padding-inline: .8125rem; }
+}
+.app-dialog:has(.notice-copy) .dialog-heading h2 { overflow-wrap: anywhere; font-size: 1.3rem; }
+.notice-copy { margin-top: 1rem; overflow-wrap: anywhere; }
+.notice-copy p { white-space: pre-wrap; line-height: 1.7; }
+.notice-form textarea { display: block; resize: vertical; }
+.notice-form :is(input,textarea) {
+  width: 100%; margin-top: .4rem; border: 1px solid var(--line); border-radius: .7rem;
+  padding: .7rem .85rem; color: var(--ink); background: var(--surface); font-size: 1rem; font-weight: 400; line-height: 1.5;
+}
+.notice-form .dialog-actions { margin: 0; }
+.primary-button.notice-delete { background: var(--danger, #ac332c); border-color: transparent; }

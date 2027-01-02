@@ -83,6 +83,7 @@
   "later": "Este e os próximos",
   "confirm": "Cancelar evento?",
   "missing": "Faltam registros. Finalizar?",
+  "emptySchedule": "Sem eventos",
   "empty": "Nenhum evento",
   "invalid": "Confira horários, repetição e convidados",
   "search": "Buscar membro",

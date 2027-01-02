@@ -83,6 +83,7 @@
   "later": "Dieser und folgende Termine",
   "confirm": "Termin absagen?",
   "missing": "Einträge fehlen. Trotzdem abschließen?",
+  "emptySchedule": "Keine Termine",
   "empty": "Keine Termine",
   "invalid": "Zeiten, Zeitraum und Einladungen prüfen",
   "search": "Mitglied suchen",
