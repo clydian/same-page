@@ -232,6 +232,38 @@ node --test --test-name-pattern='^chromium: preview notes stay local signed-in-d
 iPhone Safari／主屏幕安装版的小屏输入、切去邮箱再返回、横竖屏和键盘收起仍需人工验收，
 按[发布 runbook](production-release.md#人工验收脚本)记录设备与结果，不能用模拟通过代替实机通过。
 
+### 核心机制的手动复查
+
+核心逻辑变更或每月抽查时，选涉及的行。先用 Node 24 在一次性 worktree 运行 `npm ci` 和对应基线。无需生产凭据，不加入 PR 门禁。
+
+| 机制 | 基线命令 | 复查边界 |
+| --- | --- | --- |
+| 离线笔记 | `npm run test:client -- annotations/sync.test.ts` | Dexie + fake-indexeddb，模拟网络。手工逐项放过重复、缺项或陌生回执，观察重开后的队列和版本。 |
+| 权限 | `npm run test:worker:integration -- worker/admin-flow.test.ts worker/lifecycle-flow.test.ts` | 真实 Worker 路由和隔离 D1。分别把 adminAuthority 的会话有效期放宽一天、移除账号删除条件，检查 R2 写入期间到期和恢复登录。 |
+| 删除与引用 | `npm run test:worker:integration -- worker/attachments-flow.test.ts` | 隔离 R2 和 D1。单独漏查 score_attachment_files 引用，确认在用附件仍可读取的断言能失败。 |
+| 缓存 | `npm run test:unit -- drive-library-cache` 和 `npm run test:client -- reader-document-cache` | 目录隔离和 PDF 引用释放。内存模型与模拟加载无法验证真机内存回收。 |
+| 应用版本 | `npm run test:unit -- release-permission` | 通道切换、过期和离线许可。Cache 替身无法验证真实浏览器升级。 |
+
+[缓存属性测试](https://github.com/clydian/same-page/pull/1338)用 fast-check 5.0.1，目录 seed 1337（48 轮），PDF seed 2026（16 轮）。在同一版本的 `fc.assert` 参数中填失败报告的 `seed`、`path` 和 `endOnFailure: true`，重跑对应命令。
+[离线笔记矩阵](https://github.com/clydian/same-page/pull/1343)固定枚举，可追加 `-t 'duplicate, edit=true'`，无需随机种子。复查历史结果时，分别检出缓存 `6a0fe49d`、笔记与引用及版本许可 `3c7730a6`。
+
+下例按范围自动变异。先核对行号仍对应 PDF 释放和版本许可逻辑，分别保存报告。只在临时目录运行，勿提交配置、故障或报告。
+
+```bash
+tools=$(mktemp -d)
+npm install --prefix "$tools" --ignore-scripts --no-audit @stryker-mutator/core@10.3.0 @stryker-mutator/vitest-runner@10.3.0 vitest@5.1.2
+sed 's@src/client/\*\*/\*.test.{ts,tsx}@src/client/reader/reader-document-cache.test.ts@' vitest.client.config.ts > vitest.pdf.config.ts
+review_mutations() {
+  printf '{"plugins":["%s/node_modules/@stryker-mutator/vitest-runner/dist/src/index.js"],"testRunner":"vitest","vitest":{"configFile":"vitest.%s.config.ts"},"mutate":%s,"concurrency":2,"reporters":["clear-text","json"],"coverageAnalysis":"perTest","timeoutMS":%s}\n' "$tools" "$1" "$2" "$3" > stryker.conf.json
+  "$tools/node_modules/.bin/stryker" run && cp reports/mutation/mutation.json "$tools/$4.json"
+}
+review_mutations node '["src/client/score-library/drive-library-cache.ts"]' 5000 library
+review_mutations pdf '["src/client/reader/reader-document-cache.ts:125-145","src/client/reader/reader-document-cache.ts:213-224"]' 8000 pdf
+review_mutations node '["service-worker/release-permission.ts:48-63"]' 5000 release
+```
+
+前后固定业务代码、依赖和测试范围，自动变异按位置、算子和替换内容配对，不复用增量缓存。手工故障每次只注入一项，复跑后还原，单独列样本。分别记录检出、存活、无覆盖、超时和编译错误，只有目标断言失败才算检出。保留无法证明等价的存活项，检查原有检出是否丢失，不外推全仓。
+
 ## 产物与发布
 
 PWA 测试在 Chromium/WebKit 验证首页动画的按需缓存和静态离线兜底；构建审计限制应用壳预缓存为 20 MiB，并检查 PDF 和播放引擎的离线依赖。预算、缓存生命周期与回归职责见 [预缓存说明](pwa-precache.md)。
