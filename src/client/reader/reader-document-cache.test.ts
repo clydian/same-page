@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authenticatedLocalOwnerKey } from "../platform/local-workspace";
@@ -32,34 +33,47 @@ describe("reader document cache", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps a replaced document alive until its last reader releases it", async () => {
-    const options = { ownerKey: ownerA, choirId: "choir", scoreId: "score", source: "/score.pdf", sourceKind: "cloud" as const };
-    const old = acquireReaderDocument({ ...options, versionId: "v1" });
-    await old.promise;
-    const next = acquireReaderDocument({ ...options, versionId: "v2" });
-    await next.promise;
-    expect(destroy).not.toHaveBeenCalled();
-    old.release();
-    expect(destroy).toHaveBeenCalledTimes(1);
-    expect(await next.promise).toBe(document);
-    next.release();
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(destroy).toHaveBeenCalledTimes(2);
+  const score = { ownerKey: ownerA, choirId: "choir", scoreId: "score", sourceKind: "cloud" as const };
+  const options = { ...score, source: "/score.pdf" };
+
+  it("retires a replaced or revoked PDF only after its last distinct reader leaves", async () => {
+    const order = fc.array(fc.integer({ min: 0, max: 3 }), { maxLength: 10 });
+    await fc.assert(fc.asyncProperty(order, fc.boolean(), async (releases, revoked) => {
+      clearReaderDocumentCache();
+      vi.clearAllMocks();
+      const destroyOld = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(loadPdfDocument).mockReturnValueOnce({
+        promise: Promise.resolve({ document, versionId: "v1" }), destroy: destroyOld,
+      } as never);
+      const readers = Array.from({ length: 4 }, () => acquireReaderDocument({ ...options, versionId: "v1" }));
+      await Promise.all(readers.map(reader => reader.promise));
+      expect(loadPdfDocument).toHaveBeenCalledTimes(1);
+      if (revoked) invalidateReaderDocument(score);
+      const next = acquireReaderDocument({ ...options, versionId: revoked ? "v1" : "v2" });
+      await next.promise;
+      expect(loadPdfDocument).toHaveBeenCalledTimes(2);
+      expect(destroyOld).not.toHaveBeenCalled();
+
+      // A retry cannot release another reader's reference.
+      const remaining = new Set(readers);
+      for (const index of [...releases, ...readers.keys()]) {
+        readers[index].release();
+        remaining.delete(readers[index]);
+        expect(destroyOld).toHaveBeenCalledTimes(remaining.size ? 0 : 1);
+      }
+      expect(destroy).not.toHaveBeenCalled();
+      next.release();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(destroy).toHaveBeenCalledTimes(1);
+    }), { seed: 2026, numRuns: 16 });
   });
 
   it("reuses a short reopen of the same immutable score version", async () => {
-    const options = {
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "score",
-      source: "/score.pdf",
-      sourceKind: "cloud" as const,
-      versionId: "version-1",
-    };
-    const first = acquireReaderDocument(options);
+    const sameVersion = { ...options, versionId: "version-1" };
+    const first = acquireReaderDocument(sameVersion);
     await first.promise;
     first.release();
-    const second = acquireReaderDocument(options);
+    const second = acquireReaderDocument(sameVersion);
     await second.promise;
 
     expect(loadPdfDocument).toHaveBeenCalledTimes(1);
@@ -69,116 +83,39 @@ describe("reader document cache", () => {
   });
 
   it("bounds retained PDF documents under rapid score switching", async () => {
-    const leases = [];
     for (const scoreId of ["one", "two", "three"]) {
-      const lease = acquireReaderDocument({
-        ownerKey: ownerA,
-        choirId: "choir",
-        scoreId,
-        source: `/${scoreId}.pdf`,
-        sourceKind: "cloud",
-        versionId: "version-1",
-      });
+      const lease = acquireReaderDocument({ ...options, scoreId, source: `/${scoreId}.pdf`, versionId: "version-1" });
       await lease.promise;
       lease.release();
-      leases.push(lease);
     }
 
     expect(loadPdfDocument).toHaveBeenCalledTimes(3);
     expect(destroy).toHaveBeenCalledTimes(1);
 
-    const reopened = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "one",
-      source: "/one.pdf",
-      sourceKind: "cloud",
-      versionId: "version-1",
-    });
+    const reopened = acquireReaderDocument({ ...options, scoreId: "one", source: "/one.pdf", versionId: "version-1" });
     await reopened.promise;
     expect(loadPdfDocument).toHaveBeenCalledTimes(4);
     reopened.release();
-    expect(leases).toHaveLength(3);
   });
 
   it("does not claim a version match before a PDF task exists", () => {
-    expect(
-      confirmReaderDocumentVersion({
-        ownerKey: ownerA,
-        choirId: "choir",
-        scoreId: "not-opened",
-        sourceKind: "cloud",
-        versionId: "version-1",
-      }),
-    ).toBe("missing");
+    expect(confirmReaderDocumentVersion({ ...score, scoreId: "not-opened", versionId: "version-1" })).toBe("missing");
   });
 
   it("invalidates on a version or owner change", async () => {
-    const first = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "score",
-      source: "/score.pdf",
-      sourceKind: "cloud",
-    });
+    const first = acquireReaderDocument(options);
     await first.promise;
-    expect(
-      confirmReaderDocumentVersion({
-        ownerKey: ownerA,
-        choirId: "choir",
-        scoreId: "score",
-        sourceKind: "cloud",
-        versionId: "version-1",
-      }),
-    ).toBe("match");
-    expect(
-      confirmReaderDocumentVersion({
-        ownerKey: ownerA,
-        choirId: "choir",
-        scoreId: "score",
-        sourceKind: "cloud",
-        versionId: "version-2",
-      }),
-    ).toBe("mismatch");
+    expect(confirmReaderDocumentVersion({ ...score, versionId: "version-1" })).toBe("match");
+    expect(confirmReaderDocumentVersion({ ...score, versionId: "version-2" })).toBe("mismatch");
     first.release();
     await Promise.resolve();
     expect(destroy).toHaveBeenCalledTimes(1);
 
-    const second = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "score",
-      source: "/score.pdf",
-      sourceKind: "cloud",
-      versionId: "version-2",
-    });
+    const second = acquireReaderDocument({ ...options, versionId: "version-2" });
     await second.promise;
     activateReaderDocumentOwner(ownerB);
     await Promise.resolve();
     expect(destroy).toHaveBeenCalledTimes(2);
-  });
-
-  it("destroys a cached cloud document when access changes", async () => {
-    const lease = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "score",
-      source: "/score.pdf",
-      sourceKind: "cloud",
-      versionId: "version-1",
-    });
-    await lease.promise;
-
-    invalidateReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "score",
-      sourceKind: "cloud",
-    });
-    await Promise.resolve();
-    expect(destroy).not.toHaveBeenCalled();
-    lease.release();
-    expect(destroy).toHaveBeenCalledTimes(1);
   });
 
   it("rejects when the downloaded current PDF differs from the bootstrap version", async () => {
@@ -189,22 +126,8 @@ describe("reader document cache", () => {
       }),
       destroy,
     } as never);
-    const lease = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "racing-replacement",
-      source: "/score.pdf",
-      sourceKind: "cloud",
-    });
-    expect(
-      confirmReaderDocumentVersion({
-        ownerKey: ownerA,
-        choirId: "choir",
-        scoreId: "racing-replacement",
-        sourceKind: "cloud",
-        versionId: "version-2",
-      }),
-    ).toBe("match");
+    const lease = acquireReaderDocument({ ...options, scoreId: "racing-replacement" });
+    expect(confirmReaderDocumentVersion({ ...score, scoreId: "racing-replacement", versionId: "version-2" })).toBe("match");
 
     resolveTask({ document, versionId: "version-1" });
 
@@ -218,13 +141,7 @@ describe("reader document cache", () => {
     vi.mocked(loadPdfDocument).mockReturnValueOnce(
       { promise: new Promise(() => {}), destroy } as never,
     );
-    const lease = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "pending",
-      source: "/pending.pdf",
-      sourceKind: "cloud",
-    });
+    const lease = acquireReaderDocument({ ...options, scoreId: "pending", source: "/pending.pdf" });
 
     lease.release();
     await vi.advanceTimersByTimeAsync(15_000);
@@ -243,22 +160,8 @@ describe("reader document cache", () => {
         promise: Promise.resolve({ document, versionId: "version-2" }),
         destroy,
       } as never);
-    const first = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "changing",
-      source: "/version-1.pdf",
-      sourceKind: "cloud",
-      versionId: "version-1",
-    });
-    const second = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "changing",
-      source: "/version-2.pdf",
-      sourceKind: "cloud",
-      versionId: "version-2",
-    });
+    const first = acquireReaderDocument({ ...options, scoreId: "changing", source: "/version-1.pdf", versionId: "version-1" });
+    const second = acquireReaderDocument({ ...options, scoreId: "changing", source: "/version-2.pdf", versionId: "version-2" });
 
     await expect(second.promise).resolves.toBe(document);
     expect(loadPdfDocument).toHaveBeenCalledTimes(2);
@@ -268,7 +171,7 @@ describe("reader document cache", () => {
     second.release();
   });
 
-  it("destroys a PDF task when loading rejects naturally", async () => {
+  it("destroys a rejected PDF task and allows retrying the same version", async () => {
     const failedDestroy = vi.fn().mockResolvedValue(undefined);
     const failedPromise = Promise.reject(new Error("parse failed"));
     void failedPromise.catch(() => undefined);
@@ -276,18 +179,15 @@ describe("reader document cache", () => {
       promise: failedPromise,
       destroy: failedDestroy,
     } as never);
-    const lease = acquireReaderDocument({
-      ownerKey: ownerA,
-      choirId: "choir",
-      scoreId: "broken",
-      source: "/broken.pdf",
-      sourceKind: "cloud",
-      versionId: "version-1",
-    });
+    const broken = { ...options, scoreId: "broken", source: "/broken.pdf", versionId: "version-1" };
+    const lease = acquireReaderDocument(broken);
 
     await expect(lease.promise).rejects.toThrow("parse failed");
     expect(failedDestroy).toHaveBeenCalledTimes(1);
+    const retry = acquireReaderDocument(broken);
     lease.release();
+    await expect(retry.promise).resolves.toBe(document);
+    retry.release();
   });
 });
 
