@@ -1,4 +1,0 @@
-# Preserve unified diff context for the installed alphaTab build.
-/packages/player/alphatab.patch -whitespace text eol=lf
-
-/scripts/fixtures/storage-bootstrap.json.gz linguist-generated=true
