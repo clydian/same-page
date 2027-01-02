@@ -22,7 +22,7 @@ test(`XML rhythm, count-in and precise speed (chromium)`, {timeout:180000}, asyn
  await page.getByRole('button',{name:'播放乐谱',exact:true}).click();
  const bar=page.getByTestId('musicxml-player');
  await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
- await bar.getByRole('button',{name:'调节速度',exact:true}).click();
+ await bar.getByRole('button',{name:/调节速度$/}).click();
  const speed=page.getByRole('dialog',{name:'调节速度',exact:true});
  await speed.getByRole('slider',{name:'播放速度',exact:true}).fill('0.83');
  await expect(speed).toContainText('当前位置原速 ♩ = 80');await expect(speed).toContainText('调整后 ♩ = 66.4');

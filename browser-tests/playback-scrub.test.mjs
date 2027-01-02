@@ -185,7 +185,7 @@ for (const engine of (process.env.SCRUB_ENGINE ? [process.env.SCRUB_ENGINE] : ['
  await page.setViewportSize({width:390,height:600});
  for(let i=0;i<4;i++) await page.getByRole('button',{name:'放大谱面',exact:true}).click();
  await slider.press('Home');await expect(slider).toHaveValue('0');
- await bar.getByRole('button',{name:'调节速度',exact:true}).click();await page.getByRole('slider',{name:'播放速度',exact:true}).fill('2');await page.getByRole('button',{name:'关闭速度调节',exact:true}).click();
+ await bar.getByRole('button',{name:/调节速度$/}).click();await page.getByRole('slider',{name:'播放速度',exact:true}).fill('2');await page.getByRole('button',{name:'关闭速度调节',exact:true}).click();
  const readingTop=await viewport.evaluate(e=>e.scrollTop);
  await bar.getByRole('button',{name:'播放',exact:true}).click();
  await expect.poll(()=>slider.inputValue(),{timeout:10000}).not.toBe('0');

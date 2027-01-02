@@ -70,7 +70,6 @@ export function ReaderEditingControls({
   const panelId = useId();
   const shapeButton = useRef<HTMLButtonElement>(null);
   const shapePanel = useRef<HTMLDivElement>(null);
-  const shapeDescriptionId = useId();
   const permissionHelpId = useId();
   const { shared: sharedLayers, personal: personalLayers } = groupReaderLayers(layers);
   const hasReadOnlyLayers = sharedLayers.some(layer => !layer.canEdit);
@@ -188,10 +187,10 @@ export function ReaderEditingControls({
           }}>
             <ReaderToolButton ref={shapeButton} placement="top" isDisabled={controlsDisabled}
               className="annotation-tool-button annotation-tool-divider"
-              aria-label={t("shapeTools")} aria-pressed={choosingShape || shapeSelected}
-              aria-describedby={shapeSelected ? shapeDescriptionId : undefined}>
+              aria-label={shapeSelected ? `${toolNames[tool]} ${t("shapeTools")}` : t("shapeTools")}
+              aria-pressed={choosingShape || shapeSelected}>
               <ShapeIcon shape={shapeSelected ? tool : undefined} />
-              {shapeSelected && <span className="annotation-tool-name" id={shapeDescriptionId}>{toolNames[tool]}</span>}
+              {shapeSelected && <span className="annotation-tool-name">{toolNames[tool]}</span>}
             </ReaderToolButton>
             <Popover ref={shapePanel} isNonModal triggerRef={panelBounds} shouldCloseOnInteractOutside={element => !shapeButton.current?.contains(element)}
               className="annotation-style-popover annotation-shape-picker" placement={inward ?? "top end"} offset={12}>

@@ -39,6 +39,7 @@ export function PracticePlayerShell(props: Props) {
   });
   const readerView = useSyncExternalStore(playbackViewStore.subscribe, playbackViewStore.getSnapshot);
   const view = props.embedded ? 'xml' : readerView;
+  const speedLabel = `${(props.speed ?? 1).toFixed(2)}×`;
   const viewLabels = { pdf: t("originalPdf"), xml: t("reflowedScore"), compare: t("compare") };
   const [panel, setPanel] = useState<'settings' | 'position' | 'speed' | null>(null);
   const positionTrigger = useRef<HTMLButtonElement>(null);
@@ -103,7 +104,12 @@ export function PracticePlayerShell(props: Props) {
     {isXml && <header className="practice-header" aria-label={t("practiceReading")} data-no-native-selection data-floating={!props.embedded || undefined} ref={header}>
       <div id="practice-view-controls" className="practice-header-tools" hidden={toolsCollapsed}>
       {props.embedded ? <strong>{props.embeddedTitle ?? t("candidatePreview")}</strong> : <MenuTrigger>
-        <Button className="practice-view-trigger" aria-label={t("showScore")} aria-description={t("currentView", { view: viewLabels[view] })} data-short-label={view === 'pdf' ? 'PDF' : view === 'compare' ? t("compare") : t("reflow")}><span className="practice-view-label">{viewLabels[view]}</span><ChevronDown size={14} aria-hidden="true" /></Button>
+        <Button className="practice-view-trigger">
+          <span className="practice-view-label">{viewLabels[view]}</span>
+          <span className="practice-view-short">{view === 'pdf' ? 'PDF' : view === 'compare' ? t("compare") : t("reflow")}</span>
+          <span className="visually-hidden">{t("showScore")}</span>
+          <ChevronDown size={14} aria-hidden="true" />
+        </Button>
         <Popover className="practice-view-popover" placement="bottom start" offset={6}>
           <Menu aria-label={t("showScore")} selectionMode="single" selectedKeys={[view]} onAction={key => { if (key === 'pdf' || key === 'xml' || key === 'compare') selectView(key); }}>
             {(["pdf", "xml", "compare"] as const).map(key => <MenuItem key={key} id={key} textValue={viewLabels[key]} className="practice-view-option"><span>{viewLabels[key]}</span>{view === key && <Check size={16} aria-hidden="true" />}</MenuItem>)}
@@ -124,8 +130,8 @@ export function PracticePlayerShell(props: Props) {
         <div id="practice-expanded-controls" className="practice-expanded-controls" hidden={controlsCollapsed}><PlaybackTimeline timeline={props.timeline} isXml={isXml} /></div>
 
         <div id="practice-bar-meta" className="practice-bar-meta" hidden={controlsCollapsed}>
-          <Button ref={positionTrigger} className="practice-position" aria-label={isXml ? t("findMeasure") : t("findTime")} aria-expanded={panel === 'position'} isDisabled={props.timeline.disabled} onPress={() => setPanel(panel === 'position' ? null : 'position')} aria-description={props.timeline.label(props.timeline.value)}>{props.position}</Button>
-          {props.setSpeed && (isXml ? <Button ref={speedTrigger} className="practice-speed" aria-label={t("adjustSpeed")} aria-expanded={panel === 'speed'} isDisabled={!props.ready} onPress={() => setPanel(panel === 'speed' ? null : 'speed')}>{(props.speed ?? 1).toFixed(2)}×</Button> : <select className="practice-speed" aria-label={t("speed")} value={props.speed} disabled={!props.ready} onChange={event => props.setSpeed?.(Number(event.target.value))}>{[.5,.75,1,1.25,1.5].map(speed => <option key={speed} value={speed}>{speed}×</option>)}</select>)}
+          <Button ref={positionTrigger} className="practice-position" aria-label={`${props.position} ${isXml ? t("findMeasure") : t("findTime")}`} aria-expanded={panel === 'position'} isDisabled={props.timeline.disabled} onPress={() => setPanel(panel === 'position' ? null : 'position')} aria-description={props.timeline.label(props.timeline.value)}>{props.position}</Button>
+          {props.setSpeed && (isXml ? <Button ref={speedTrigger} className="practice-speed" aria-label={`${speedLabel} ${t("adjustSpeed")}`} aria-expanded={panel === 'speed'} isDisabled={!props.ready} onPress={() => setPanel(panel === 'speed' ? null : 'speed')}>{speedLabel}</Button> : <select className="practice-speed" aria-label={t("speed")} value={props.speed} disabled={!props.ready} onChange={event => props.setSpeed?.(Number(event.target.value))}>{[.5,.75,1,1.25,1.5].map(speed => <option key={speed} value={speed}>{speed}×</option>)}</select>)}
         </div>
         <div className="practice-transport">
         {!controlsCollapsed && icon(isXml ? t("previousMeasure") : t("rewindTen"), <span className="practice-skip" aria-hidden="true"><RotateCcw size={26} /><span>{isXml ? 1 : 10}</span></span>, props.previous, !props.ready || props.previousDisabled)}

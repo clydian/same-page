@@ -38,7 +38,7 @@ test("reader shapes are single movable notes that survive offline editing, sync 
   const menu = page.getByRole("menu", { name: "形状与音乐记号", exact: true });
   const svg = paper().locator(".annotation-overlay > svg");
   const handle = button("移动标注", paper());
-  const shapes = button("形状与音乐记号");
+  const shapes = page.getByRole("button", { name: /形状与音乐记号$/ });
   const pen = button("画笔");
   await shapes.press("Enter");
   await expect(shapes).toHaveAttribute("aria-pressed", "true");
@@ -58,6 +58,7 @@ test("reader shapes are single movable notes that survive offline editing, sync 
     await shapes.click();
     await menu.getByRole("menuitemradio", { name, exact: true }).click();
     await expect(menu).toBeHidden();
+    await expect(shapes).toHaveAccessibleName(`${name} 形状与音乐记号`);
   };
   const draw = async (x, y, toX = x, toY = y) => {
     const bounds = await svg.boundingBox();

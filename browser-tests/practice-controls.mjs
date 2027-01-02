@@ -2,12 +2,14 @@ import { expect } from '@playwright/test';
 
 export async function selectPracticeView(page, name) {
   await expandPracticeTools(page);
-  await page.getByRole('button', { name: '显示谱面', exact: true }).click();
+  await page.getByRole('button', { name: /显示谱面$/ }).click();
   await page.locator('.practice-view-option').filter({ hasText: name }).click();
-  await expect(page.getByRole('button', { name: '显示谱面', exact: true })).toHaveText(name);
+  const trigger = page.getByRole('button', { name: /显示谱面$/ });
+  await expect(trigger.locator('.practice-view-label')).toHaveText(name);
+  if (name === "对照") await expect(trigger).toHaveAccessibleName("对照 显示谱面");
 }
 export async function changeNotationSize(page, operation, count = 1) {
-  if (operation === '恢复默认谱面大小') await page.getByRole('button', { name: '谱面大小', exact: true }).click();
+  if (operation === '恢复默认谱面大小') await page.getByRole('button', { name: /谱面大小$/ }).click();
   else for (let i = 0; i < count; i++) await page.getByRole('button', { name: operation, exact: true }).click();
 }
 

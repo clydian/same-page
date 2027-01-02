@@ -199,7 +199,8 @@
 .practice-split-handle { position: absolute; display: flex; align-items: center; justify-content: center; background: var(--ui-soft, #e0e5dc); pointer-events: auto; touch-action: none; outline: none; }
 .practice-split-handle::before { content: ''; position: absolute; inset: -12px 0; }
 .practice-split-handle > span { width: 36px; height: 3px; border-radius: 3px; background: var(--ui-accent-fill, #8b9d8e); }
-.practice-split-handle:focus-visible, .practice-split-handle:hover { background: var(--ui-soft, #c8d6c9); }
+.practice-split-handle:focus-visible { outline: 2px solid var(--ui-accent, #365747); outline-offset: -2px; }
+.practice-split-handle:hover { background: var(--ui-soft, #c8d6c9); }
 :root[data-practice-split=rows] .practice-comparison-pdf { height: var(--practice-first); bottom: auto; }
 :root[data-practice-split=rows] .practice-notation[data-compare] { top: calc(var(--practice-top-inset,56px) + var(--practice-first) + 12px); left: var(--safe-left); right: var(--safe-right); }
 :root[data-practice-split=rows] .practice-split-handle { top: var(--practice-first); left: 0; right: 0; height: 12px; cursor: row-resize; }
@@ -287,10 +288,11 @@
 .practice-focus-notice { position: fixed; z-index: 95; display: flex; align-items: center; gap: 4px; top: calc(var(--safe-top) + var(--practice-tools-clearance,64px) + 8px); left: max(12px,var(--safe-left)); max-width: min(320px,calc(100vw - 32px)); padding: 10px 14px; border-radius: 12px; background: #31463af5; color: white; font-size: 12px; line-height: 1.5; pointer-events: auto; }
 .practice-focus-notice .practice-icon { color: white; }
 @media (max-height: 500px) { .practice-bar { --practice-bar-top-padding: 8px; min-height: 56px; padding-block: var(--practice-bar-top-padding) 0; } }
+.practice-view-short { display: none; }
 @media (max-width: 480px) {
   .practice-header[data-floating] .practice-view-trigger { min-width: 44px; padding-inline: 4px; gap: 2px; font-size: 11px; }
   .practice-header[data-floating] .practice-view-label, .practice-fullscreen > span { display: none; }
-  .practice-header[data-floating] .practice-view-trigger::before { content: attr(data-short-label); }
+  .practice-header[data-floating] .practice-view-short { display: inline; }
   .practice-header[data-floating] .practice-fullscreen { width: 44px; padding: 0; }
 }
 @media (max-width: 380px) {
