@@ -28,6 +28,7 @@ import { useLibraryAttachments } from '../score-library/attachments/use-library-
 import { driveCacheOwnerKey, type DriveCacheOwnerKey } from '../score-library/drive-library-cache';
 import { useDriveLibraryResource } from '../score-library/use-drive-library';
 import { PracticePanel } from './practice-panel';
+import { useExitLayer } from '../navigation/navigation-context';
 import { Menu } from '../navigation/overlays';
 import { captureNavigationIdentity, type DriveReadIdentity } from '../settings/navigation-events';
 import { invalidateReadResources } from '../settings/read-resource';
@@ -764,6 +765,13 @@ export function QuestionWorkspace({ publicPractice, practiceCue, driveName, cata
   const [saving, setSaving] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  function backFromEditor() {
+    if (saving || deleting) return 'cancelled';
+    if (step > 0) setStep(step - 1);
+    else onBack();
+    return true;
+  }
+  useExitLayer(editing, 'editing', destination => destination || backFromEditor());
   const [audioBusy, setAudioBusy] = useState(false);
   const [panel, setPanel] = useState<'settings' | 'scores' | 'mixer' | null>(null);
   const [rhythmActions, setRhythmActions] = useState<HTMLDivElement | null>(null);
@@ -1095,7 +1103,7 @@ export function QuestionWorkspace({ publicPractice, practiceCue, driveName, cata
   return <div className="app-page challenge-workspace" data-rhythm={rhythm || undefined} data-practice={!editing || undefined}>
     <TaskHeader title={<span ref={heading} tabIndex={-1} id={`${id}-heading`}>{editing ? t(saved ? 'sight.edit' : 'sight.create') : saved?.title}</span>}
       subtitle={editing || !saved ? editorSubtitle : `${practiceContext}${versionSuffix}${offlineReady ? ` · ${libraryMessages('localStorageAvailableOffline')}` : ''}`}
-      backTo={`/choirs/${choirId}`} onBack={editing && step ? () => { if (!saving) setStep(step - 1); } : onBack}
+      backTo={`/choirs/${choirId}`} onBack={editing ? backFromEditor : onBack}
       backLabel={t(editing && step ? 'sight.previousStep' : 'sight.backToQuestions')}
       actions={!editing && <div className="challenge-header-actions">
         {rhythm && <div className="rhythm-actions" ref={setRhythmActions} />}
@@ -1221,7 +1229,7 @@ export function QuestionWorkspace({ publicPractice, practiceCue, driveName, cata
         </fieldset>}
         {step === 2 && online && !canReadCloud && <button type="button" className="secondary-button" onClick={retryConnection}>{entry('identity.retryConnection')}</button>}
         <div className="challenge-actions">
-          {step > 0 && <button type="button" className="secondary-button" disabled={saving} onClick={() => setStep(step - 1)}>{t('sight.previousStep')}</button>}
+          {step > 0 && <button type="button" className="secondary-button" disabled={saving || deleting} onClick={backFromEditor}>{t('sight.previousStep')}</button>}
           {step < 2
             ? <button type="submit" className="primary-button" disabled={step === 0 ? !playable : invalidName}>{t('sight.nextStep')}</button>
             : <button type="submit" className="primary-button"

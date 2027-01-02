@@ -57,7 +57,7 @@ test('both tools publish a range, reuse the source group and rename it without t
     await next();
     await expect(title).toHaveValue('第 2–8 小节');
     await title.fill('第二段');
-    await back();
+    await page.goBack();
     await next();
     await expect(title).toHaveValue('第二段');
     await next();
