@@ -27,7 +27,7 @@ import { MaterialEditor, MaterialScorePicker, type MaterialKind, type MaterialWr
 import { MaterialFileDialog } from "./material-file-dialog";
 import { materialCategory } from "./material-file-format";
 import { materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
-import { appendScoreReceipts, applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, relocateDirectory, renameMaterialAncestor } from "./materials-cache";
+import { appendScoreReceipts, applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, reconcileMaterialPath, relocateDirectory, renameMaterialAncestor } from "./materials-cache";
 import { sortMaterials, type MaterialsSortPreference } from "./materials-view-state";
 import { MaterialOrderControls } from "./material-order-controls";
 import { useMaterialOrder } from "./use-material-order";
@@ -47,6 +47,11 @@ const kindOptions = [
 ] as const;
 type Task = { action: "move"; entries: MaterialEntry[]; batch?: boolean } | { action: "select"; ids: string[] } | { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
+
+function reconcilePath(directories: Map<string | undefined, MaterialDirectory>, result: MaterialDirectory) {
+  if (!result.ancestors.length) return;
+  for (const [id, saved] of directories) directories.set(id, reconcileMaterialPath(saved, result.ancestors));
+}
 
 export function MaterialsView({ rootActions, reconnect, choirId, folderId, userId, sessionId, directories, search, sort, reordering,
   onReorderingChange, onManualOrderSaved, writable, capabilities, canArrangeSetlists, scores, scoreActions, onFolderOpen, onDirectoryChange }: {
@@ -125,9 +130,10 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
     reading.current = controller;
     const active = captureNavigationIdentity();
     let published = false;
-    const showDirectory = (result: MaterialDirectory) => {
+    const showDirectory = (result: MaterialDirectory, fresh = false) => {
       if (controller.signal.aborted || (writable && !active())) return;
       published = true;
+      if (fresh) reconcilePath(directories, result);
       directories.set(folderId, result);
       setDirectory(result);
       setPreview(undefined);
@@ -147,7 +153,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
         setPreview(saved);
         if (!saved) setTask(current => current?.action === "view" ? null : current);
       } } : undefined,
-      onFresh: showDirectory,
+      onFresh: result => showDirectory(result, true),
     }).then(result => {
       if (published || controller.signal.aborted || (writable && !active())) return;
       if (result && "pathsOnly" in result) {
@@ -233,6 +239,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
     try {
       const fresh = await readMaterialDirectory(userId, choirId, folderId, true, signal, { requireFresh: true });
       if (!fresh || signal.aborted || !active()) return;
+      reconcilePath(directories, fresh);
       directories.set(folderId, fresh);
       setDirectory(fresh);
       setLoadIssue(null);

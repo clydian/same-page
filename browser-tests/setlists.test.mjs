@@ -53,7 +53,6 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await memberPage.getByRole("button", { name: "文件夹操作" }).click();
   await expect(memberPage.getByRole("menuitem", { name: "合并导出 PDF" })).toBeVisible();
   await expect(memberPage.getByRole("menuitem", { name: /选择|调整顺序/ })).toHaveCount(0);
-  await memberPage.close();
   const denied = await viewer.request.put(api + "/order", {
     headers: { "x-same-page-owner-user-id": member.id },
     data: { parentId, previous: baseline, order: [...baseline].reverse() },
@@ -121,10 +120,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await existing.check();
   await button("添加 1 份").click();
   await expect(names).toHaveText([b, a, b]);
-  const saveAll = async () => {
-    await button("文件夹操作").click();
-    await menu("保存全部乐谱供离线使用").click();
-    await button("保存").click();
+  const saveAll = async (device = page) => {
+    await device.getByRole("button", { name: "文件夹操作", exact: true }).click();
+    await device.getByRole("menuitem", { name: "保存全部乐谱供离线使用", exact: true }).click();
+    await device.getByRole("button", { name: "保存", exact: true }).click();
   };
   // B appears twice. Hold its PDF while A finishes, then cancel the batch.
   const [first] = await listing();
@@ -157,6 +156,9 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   for (const [id, name] of [[folderA, "排练"], [folderB, "演出"]]) {
     assert.equal((await context.request.post(api, { headers, data: { id, name, kind: "folder", parentId: null } })).status(), 201);
   }
+  const memberNames = memberPage.locator(".material-list .file-row__name");
+  await memberPage.goto(drive + "/materials");
+  await expect(memberNames).toHaveCount(3);
   await page.goto(drive + "/materials");
   const root = async () => (await (await context.request.get(api)).json()).items;
   const item = (await root()).find(row => row.id === folderA);
@@ -202,6 +204,24 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await context.setOffline(false);
   await page.reload();
   await expect(button("添加乐谱")).toBeVisible();
+
+  // On a second device, refresh the deep link before its stale parent.
+  // Saving the new path must survive both the old listing and its refresh.
+  await memberPage.goto(deepLink);
+  await expect(memberPage.locator(".material-breadcrumbs")).toHaveText("资料演出排练联排");
+  await saveAll(memberPage);
+  await memberPage.getByRole("button", { name: "完成", exact: true }).click();
+  await viewer.setOffline(true);
+  await memberPage.goto(drive + "/materials");
+  await expect(memberNames).toHaveText(["演出"]);
+  await viewer.setOffline(false);
+  await Promise.all([memberPage.waitForResponse(api), memberPage.reload()]);
+  await expect(memberNames).toHaveText(["演出"]);
+  await viewer.setOffline(true);
+  await memberPage.goto(deepLink);
+  await expect(memberNames).toHaveText([b, a, b]);
+  await expect(memberPage.locator(".material-list a")).toHaveCount(3);
+  await memberPage.close();
 
   // Replace B outside the open page. Both references and their order survive.
   // A failed update must be reported once and leave the old PDF readable.

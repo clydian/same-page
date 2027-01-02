@@ -126,6 +126,26 @@ export function relocateDirectory(directory: MaterialDirectory, entries: Materia
   return items.length === directory.items.length ? directory : { ...directory, items };
 }
 
+// A fresh breadcrumb proves each folder's parent, even on a device that
+// missed the move. Drop stale edges before refreshing the old parent can
+// mistake them for deletions. Never invent an editable entry from a path.
+export function reconcileMaterialPath(saved: MaterialDirectory, path: MaterialDirectory["ancestors"]) {
+  const items = saved.items.filter(item => {
+    const index = path.findIndex(folder => folder.id === item.id);
+    return index < 0 || item.parentId === (path[index - 1]?.id ?? null);
+  });
+  const { ancestors } = saved;
+  for (let i = ancestors.length - 1; i >= 0; i--) {
+    const index = path.findIndex(folder => folder.id === ancestors[i].id);
+    if (index < 0) continue;
+    if (index !== i || path.slice(0, index).some((folder, j) => folder.id !== ancestors[j].id)) {
+      return { ...saved, items, ancestors: [...path.slice(0, index + 1), ...ancestors.slice(i + 1)] };
+    }
+    break;
+  }
+  return items.length === saved.items.length ? saved : { ...saved, items };
+}
+
 export async function captureMaterialMove(userId: string, choirId: string, signal: AbortSignal) {
   const cache = await captureAccess(userId, choirId, signal);
   return (entries: MaterialEntry[], target: MaterialDirectory) => cache.save(async () => {
@@ -294,6 +314,16 @@ export function readMaterialDirectory(
       await cache.save(async () => {
         const entries = new Map(fresh.items.map(entry => [entry.id, entry]));
         const old = parseDirectory((await localDatabase.system.get(key))?.value);
+        const path = fresh.ancestors;
+        if (path.length && (old?.ancestors.length !== path.length || path.some((folder, i) => folder.id !== old.ancestors[i].id))) {
+          for (const row of await materialDirectories(cache.owner, choirId).toArray()) {
+            if (row.key === key) continue;
+            const saved = parseDirectory(row.value);
+            if (!saved) continue;
+            const next = reconcileMaterialPath(saved, path);
+            if (next !== saved) await localDatabase.system.put({ key: row.key, value: JSON.stringify(next) });
+          }
+        }
         const removedIds = new Set<string>();
         const revisedIds: string[] = [];
         for (const previous of old?.items ?? []) {
