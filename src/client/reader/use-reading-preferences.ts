@@ -1,5 +1,7 @@
 import { getMessages, sourceLocale, useMessages } from "../../i18n";
 import type { AnnotationLayerSummary } from "../../shared/annotations";
+import { diagnosticFetch } from "../diagnostics/diagnostics";
+import { membershipEpoch } from "../platform/membership-epoch";
 import { useReadResource } from "../settings/use-read-resource";
 import { useReadingPreferenceIntents, currentReadingIntent, setReadingIntent, finishReadingIntent, clearReadingIntent } from "./reading-preference-intents";
 import { useEffect, useRef } from "react";
@@ -79,7 +81,14 @@ export function useScoreReadingPreferences(workspace: LocalWorkspace, signedIn: 
 // knowledge stays with the reading preference implementation.
 export function useDriveReadingPreferences(workspace: LocalWorkspace, signedIn: boolean) {
   const resource = useReadResource({ owner: workspace.ownerKey, driveId: workspace.choirId, kind: "reading-defaults" },
-    signal => loadDriveReadingPreferences(workspace, signal),
+    signal => loadDriveReadingPreferences(workspace, signal, async (input, init) => {
+      // A shared read can outlive its last subscriber. Reject a pre-removal
+      // response before the storage adapter can cache the old defaults.
+      const epoch = membershipEpoch(workspace.ownerKey, workspace.choirId);
+      const [before, response] = await Promise.all([epoch, diagnosticFetch(input, init)]);
+      if (before !== await membershipEpoch(workspace.ownerKey, workspace.choirId)) throw new Error("revoked");
+      return response;
+    }),
     () => restoreDriveReadingPreferences(workspace));
   const { rows, save, feedback } = useReadingPreferences(workspace, signedIn && resource.authority !== "revoked" && resource.authority !== "signed-out");
   return { drive: resource.data?.drive ?? null, layers: projectDriveReadingPreferences(resource.data?.layers ?? [], rows),

@@ -1,4 +1,3 @@
-import { driveDefaultsKey, membershipEpoch } from "../platform/membership-epoch";
 import { driveLayerPreferencesResponseSchema, resolveSharedLayerPreference, type DriveLayerPreferenceSummary, type AnnotationLayerSummary } from "../../shared/annotations";
 import { localDatabase } from "../platform/local-database";
 import { assertLocalWorkspaceActive, withLocalWorkspaceTransaction, type LocalWorkspace } from "../platform/local-workspace";
@@ -57,9 +56,10 @@ export async function reconcileAnnotationReadingPreferences(
   return projected;
 }
 
+const driveDefaultsKey = (workspace: LocalWorkspace) => JSON.stringify(["reading-defaults", workspace.ownerKey, workspace.choirId]);
+
 export async function loadDriveReadingPreferences(workspace: LocalWorkspace, signal: AbortSignal, transport: typeof fetch = diagnosticFetch) {
-  const [version, epoch] = await withLocalWorkspaceTransaction(workspace, "r", [], () =>
-    Promise.all([readingPreferenceVersion(workspace), membershipEpoch(workspace.ownerKey, workspace.choirId)]));
+  const version = await withLocalWorkspaceTransaction(workspace, "r", [], () => readingPreferenceVersion(workspace));
   signal.throwIfAborted();
   const body = driveLayerPreferencesResponseSchema.parse(await settingsResponse(await transport(
     `/api/choirs/${encodeURIComponent(workspace.choirId)}/shared-layer-preferences`,
@@ -67,21 +67,20 @@ export async function loadDriveReadingPreferences(workspace: LocalWorkspace, sig
   )));
   await withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.readingPreferences], async () => {
     signal.throwIfAborted();
-    if (epoch !== await membershipEpoch(workspace.ownerKey, workspace.choirId)) throw new Error("revoked");
     if (version === await readingPreferenceVersion(workspace)) {
       const rows = await readReadingPreferences(workspace);
       for (const row of rows.filter(row => row.kind === "drive" && !row.pending)) {
         await localDatabase.readingPreferences.update(row.key, { observed: true });
       }
     }
-    await localDatabase.system.put({ key: driveDefaultsKey(workspace.ownerKey, workspace.choirId), value: JSON.stringify(body) });
+    await localDatabase.system.put({ key: driveDefaultsKey(workspace), value: JSON.stringify(body) });
   });
   return body;
 }
 
 export function restoreDriveReadingPreferences(workspace: LocalWorkspace) {
   return withLocalWorkspaceTransaction(workspace, "r", [], async () => {
-    const saved = await localDatabase.system.get(driveDefaultsKey(workspace.ownerKey, workspace.choirId));
+    const saved = await localDatabase.system.get(driveDefaultsKey(workspace));
     return saved ? driveLayerPreferencesResponseSchema.parse(JSON.parse(saved.value)) : null;
   });
 }
