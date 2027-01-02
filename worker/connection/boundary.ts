@@ -31,8 +31,11 @@ export async function connectionBoundary(request: Request, env: Env, ctx: WaitUn
   }
   if (request.method === "OPTIONS") {
     const wanted = request.headers.get("Access-Control-Request-Headers")?.toLowerCase().split(",").map(value => value.trim()).filter(Boolean) ?? [];
-    if (!origin || wanted.some(value => !allowedHeaders.has(value)) || !methods.split(", ").includes(request.headers.get("Access-Control-Request-Method") ?? "")) return new Response(null, { status: 403, headers });
-    headers.set("Access-Control-Allow-Headers", [...allowedHeaders].join(", "));
+    const method = request.headers.get("Access-Control-Request-Method") ?? "";
+    const permitted = method === "POST" && /^\/choirs\/[^/]+\/scores\/[^/]+\/assistant\/dictate$/.test(match[2])
+      ? new Set([...allowedHeaders, "x-score-version"]) : allowedHeaders;
+    if (!origin || wanted.some(value => !permitted.has(value)) || !methods.split(", ").includes(method)) return new Response(null, { status: 403, headers });
+    headers.set("Access-Control-Allow-Headers", [...permitted].join(", "));
     headers.set("Access-Control-Allow-Methods", methods);
     return new Response(null, { status: 204, headers });
   }

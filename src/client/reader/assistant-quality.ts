@@ -1,3 +1,4 @@
+import { connectionFetch } from "../connection/connection";
 import type { QualityRecord } from "../../shared/assistant-quality";
 import { component, omitAnswer, safeText } from "../../shared/assistant-quality";
 import { attachmentFormat } from "../../shared/attachments";
@@ -112,7 +113,7 @@ export async function saveQuality(
       const stack = container?.querySelector(`[data-turn="${record.turn}"] .sa-stack`);
       record.components = describeComponents(answer, stack);
     }
-    await fetch("/api/assistant-quality", {
+    await connectionFetch("/api/assistant-quality", {
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(10000),
