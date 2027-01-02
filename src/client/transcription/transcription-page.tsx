@@ -51,6 +51,7 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
   const [job, setJob] = useState<TranscriptionJob>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorMessage>();
+  const [failedPollJobId, setFailedPollJobId] = useState<string>();
   const [preview, setPreview] = useState(false);
   const lifetime = useRef<AbortController | null>(null);
   const jobId = job?.id;
@@ -58,6 +59,7 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
   const jobUrl = `${base}/${jobId}`;
   const active = state === "running";
   const ready = state === "ready";
+  const visibleError = error ?? ((active || ready) && failedPollJobId === jobId ? "requestError" : undefined);
   const score = scores.scores?.find(item => item.id === scoreId);
 
   const pages = source === "library" ? score?.pages : uploadPages;
@@ -113,10 +115,12 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
         if (!response.ok) throw new Error("status_failed");
         const data = await response.json();
         const next = transcriptionJobSchema.parse(data);
-        if (!controller.signal.aborted && data.credits) setCredits(data.credits);
-        if (!controller.signal.aborted) setJob(current => current?.id === jobId && current.state !== "cancelled" ? next : current);
+        if (controller.signal.aborted) return;
+        setFailedPollJobId(undefined);
+        if (data.credits) setCredits(data.credits);
+        setJob(current => current?.id === jobId && current.state !== "cancelled" ? next : current);
       } catch {
-        if (!controller.signal.aborted) setError("requestError");
+        if (!controller.signal.aborted) setFailedPollJobId(jobId);
       } finally {
         if (!controller.signal.aborted) timer = setTimeout(() => void check(), ready ? 5000 : local ? 600 : 3000);
       }
@@ -231,7 +235,7 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
         <div><button type="submit" className="primary-button" disabled={!pages || insufficient || (payer === "drive" && !credits.allowed)}>{t("start")}</button></div>
       </fieldset>
     </form>
-    {error && <p role="alert">{t(error)}</p>}
+    {visibleError && <p role="alert">{t(visibleError)}</p>}
     {job && <section className="transcription-result" aria-label={t("result")}>
       <p role="status">{t(job.state)}</p>
       <div className="transcription-actions">
