@@ -60,11 +60,10 @@ function ToolsWorkspace({ choirId, pianoLink }: { choirId?: string; pianoLink: P
         <ul className="workspace-tools" role="list">
           {practiceTools.filter(tool => choirId || tool.path === "sight-singing").map(({ path, label, Icon }) => (
             <li key={path}>
-              <Link className="workspace-tool" to={!team && path === "sight-singing" ? "/sight-singing" : `${drive}/${path}`} aria-label={practice(label)} aria-describedby={`${statusId}-${path}`}>
+              <Link className="workspace-tool" to={!team && path === "sight-singing" ? "/sight-singing" : `${drive}/${path}`} aria-label={practice(label)}>
                 <Icon size={40} strokeWidth={1.6} aria-hidden="true" />
                 <span className="workspace-tool-copy">
                   <strong>{practice(label)}</strong>
-                  <small className="workspace-tool-trial" id={`${statusId}-${path}`}>{practice("practiceTrial")}</small>
                 </span>
               </Link>
             </li>
