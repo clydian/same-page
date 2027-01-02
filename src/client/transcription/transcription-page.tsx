@@ -4,6 +4,8 @@ import { useParams } from "react-router-dom";
 import { useMessages } from "../../i18n";
 import type practiceMessages from "../../i18n/messages/zh-Hans/practice.json";
 import { transcriptionJobSchema, transcriptionPageLimit, transcriptionPdfLimit, type TranscriptionJob } from "../../shared/transcription";
+import { readBody } from "../../shared/read-transport";
+import { diagnosticFetch, diagnosticRead, diagnosticWrite } from "../diagnostics/diagnostics";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { TaskHeader } from "../components/task-header";
 import { MusicXmlPractice } from "../playback/musicxml-practice";
@@ -84,7 +86,7 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
   useEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
-    void fetch(base, { signal: controller.signal, cache: "no-store" }).then(async response => {
+    void diagnosticFetch(base, { signal: controller.signal, cache: "no-store" }).then(async response => {
       if (!response.ok) throw new Error("unavailable");
       const data: { scores: Score[]; credits: Credits; local: boolean; job: TranscriptionJob | null } = await response.json();
       if (controller.signal.aborted) return;
@@ -102,7 +104,8 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
     let timer: ReturnType<typeof setTimeout>;
     const check = async () => {
       try {
-        const response = await fetch(jobUrl, { signal: controller.signal, cache: "no-store" });
+        // Polling advances the job. Verify the entry first, then send one GET per tick.
+        const response = await diagnosticWrite(jobUrl, { method: "GET", signal: controller.signal, cache: "no-store" });
         if ([401, 403, 404].includes(response.status)) {
           if (!controller.signal.aborted) setJob(current => current?.id === jobId ? { id: jobId, state: "revoked" } : current);
           return;
@@ -137,7 +140,7 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
     try {
       requestId.current ??= crypto.randomUUID();
       const query = new URLSearchParams({ payer, pages: String(pages), requestId: requestId.current });
-      const response = await fetch(base + "?" + query, {
+      const response = await diagnosticWrite(base + "?" + query, {
         method: "POST", signal,
         headers: { "Content-Type": source === "library" ? "application/json" : "application/pdf", "X-Same-Page-Owner-User-Id": userId },
         body: source === "library" ? JSON.stringify({ scoreId: score?.id, versionId: score?.versionId }) : file,
@@ -162,7 +165,7 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
     if (!signal || !job) return;
     setBusy(true);
     try {
-      const response = await fetch(jobUrl, { method: "DELETE", signal });
+      const response = await diagnosticWrite(jobUrl, { method: "DELETE", signal });
       if (!response.ok) throw new Error("cancel_failed");
       const data = await response.json();
       if (!signal.aborted) { setCredits(data.credits); setJob({ id: job.id, state: "cancelled" }); }
@@ -177,9 +180,8 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
     const signal = lifetime.current?.signal;
     if (!signal) return;
     try {
-      const result = await fetch(`${jobUrl}/musicxml`, { signal, cache: "no-store" });
-      if (!result.ok) throw new Error("result_unavailable");
-      const blob = await result.blob();
+      const { bytes, type } = await readResult(`${jobUrl}/musicxml`, signal);
+      const blob = new Blob([bytes], { type });
       if (signal.aborted) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -244,6 +246,12 @@ function TranscriptionForm({ choirId, userId }: { choirId: string; userId: strin
   </>;
 }
 
+async function readResult(url: string, signal: AbortSignal) {
+  const { response, body } = await diagnosticRead(url, { signal, cache: "no-store" }, readBody);
+  if (!response.ok || !body) throw new Error("result_unavailable");
+  return { bytes: body, type: response.headers.get("Content-Type") ?? "" };
+}
+
 function TranscriptionPreview({ url }: { url: string }) {
   const t = useTranscriptionMessages();
   const container = useRef<HTMLDivElement>(null), viewport = useRef<HTMLDivElement>(null);
@@ -253,9 +261,7 @@ function TranscriptionPreview({ url }: { url: string }) {
   useEffect(() => {
     const controller = new AbortController();
     let player: PlayerSession | undefined;
-    void fetch(url, { signal: controller.signal, cache: "no-store" }).then(async response => {
-      if (!response.ok) throw new Error("result_unavailable");
-      const bytes = new Uint8Array(await response.arrayBuffer());
+    void readResult(url, controller.signal).then(({ bytes }) => {
       if (controller.signal.aborted || !container.current) return;
       player = createPlayerSession(container.current, bytes, { scrollElement: viewport.current ?? undefined });
       setSession(player);

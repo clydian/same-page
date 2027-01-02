@@ -31,6 +31,14 @@ logout or revocation races. A timeout, disconnect or bare HTTP status alone
 does not confirm lost access. Preserve account isolation and honor explicit
 logout and confirmed access changes.
 
+### Client network requests
+
+Send first-party business API paths through `diagnosticFetch`, or `diagnosticRead`
+for complete files. Use `diagnosticWrite` for single-attempt operations, including
+polls that advance jobs. Keep caller cancellation and receipt checks. For native
+media, downloads and uploads use the existing connection endpoint builders.
+Keep host-bound release selection, public assets and external URLs separate.
+
 ### Established UI decisions
 
 Show only what helps users understand, decide, or act, making problems that

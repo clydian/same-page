@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMessages } from "../../i18n";
+import { diagnosticFetch } from "../diagnostics/diagnostics";
 
 export function CreditBalance({ userId, choirId }: { userId: string; choirId?: string }) {
   const t = useMessages("practice");
@@ -7,7 +8,7 @@ export function CreditBalance({ userId, choirId }: { userId: string; choirId?: s
   useEffect(() => {
     const controller = new AbortController();
     const path = choirId ? `/api/choirs/${encodeURIComponent(choirId)}/transcription/credits` : "/api/user/credits";
-    void fetch(path, { headers: { "X-Same-Page-Owner-User-Id": userId }, cache: "no-store", signal: controller.signal })
+    void diagnosticFetch(path, { headers: { "X-Same-Page-Owner-User-Id": userId }, cache: "no-store", signal: controller.signal })
       .then(async response => {
         if (!response.ok) return;
         const data: { balance: number } = await response.json();

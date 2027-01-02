@@ -88,6 +88,15 @@ it('reads the public quote through the shared fallback without sending session c
   }
 });
 
+it('does not replay a state-advancing GET after a gateway failure', async () => {
+  const send = vi.fn<typeof fetch>(async input => requestPath(input).pathname.endsWith('/connection/status')
+    ? Response.json({ sessionId: 'session' }) : new Response(null, { status: 502 }));
+  const controller = make(send, { sessionId: 'session' });
+  const path = '/api/choirs/drive/transcription/job';
+  expect((await controller.write(path, { method: 'GET' })).status).toBe(502);
+  expect(send.mock.calls.filter(([input]) => requestPath(input).pathname.endsWith('/transcription/job'))).toHaveLength(1);
+});
+
 it('preflights a write on available entries and submits once even when its response is lost', async () => {
   const send = vi.fn<typeof fetch>(async input => {
     const url = requestPath(input);
