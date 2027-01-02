@@ -773,6 +773,8 @@
     "actions": "Ações para {name}",
     "edit": "Editar",
     "deleteEntry": "Excluir “{name}” permanentemente?",
+    "deleteBatch": "Excluir permanentemente estes itens ({count})?",
+    "duplicateScore": "Esta pasta já contém uma partitura selecionada.",
     "deleteTree": "Excluir permanentemente “{name}” e seu conteúdo ({count} itens)?",
     "keepOriginals": "Só as referências são removidas. Partituras, notas e anexos permanecem intactos.",
     "removalUnknown": "Exclusão não confirmada. Feche e confira o conteúdo atualizado.",

@@ -773,6 +773,8 @@
     "actions": "{name} 的操作",
     "edit": "编辑",
     "deleteEntry": "永久删除「{name}」？",
+    "deleteBatch": "永久删除以下 {count} 项？",
+    "duplicateScore": "此文件夹中已有相同的乐谱。",
     "deleteTree": "永久删除「{name}」及其中的 {count} 项？",
     "keepOriginals": "仅移除乐谱引用，原谱、笔记和附件保留。",
     "removalUnknown": "无法确认本次删除，请关闭后核对最新内容。",

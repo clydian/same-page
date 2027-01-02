@@ -773,6 +773,8 @@
     "actions": "Actions for {name}",
     "edit": "Edit",
     "deleteEntry": "Permanently delete “{name}”?",
+    "deleteBatch": "Permanently delete the following items ({count})?",
+    "duplicateScore": "This folder already contains a selected score.",
     "deleteTree": "Permanently delete “{name}” and its contents ({count} items)?",
     "keepOriginals": "Only score references are removed. Original scores, notes and attachments are kept.",
     "removalUnknown": "Deletion could not be confirmed. Close and check the latest contents.",
