@@ -33,13 +33,18 @@ announcementRoutes.on(["GET", "POST"], "/choirs/:choirId/announcements", async (
   const query = (sql: string, ...args: (number | string | null)[]) =>
     db.prepare(actor + " " + sql).bind(drive, p.userId, ...args);
   const all = c.req.query("all") === "1";
+  // Once a device has fetched history, replace it atomically when anything
+  // changes. A normal Home read still needs at most three rows.
+  const known = c.req.query("historyVersion");
+  const history = known === undefined ? null : Number(known);
   const statements = [
     query(`SELECT manage,${version} AS version FROM actor`),
     query(
       `SELECT id,title,body,published,revision FROM drive_announcements
       WHERE choir_id=?1 AND title IS NOT NULL AND EXISTS(SELECT 1 FROM actor)
-      ORDER BY published DESC,id DESC LIMIT ?3`,
+      ORDER BY published DESC,id DESC LIMIT CASE WHEN ?4 <> ${version} THEN -1 ELSE ?3 END`,
       all ? -1 : 3,
+      Number.isSafeInteger(history) ? history : null,
     ),
   ];
   if (c.req.method === "POST") {
@@ -87,9 +92,10 @@ announcementRoutes.on(["GET", "POST"], "/choirs/:choirId/announcements", async (
   if (!access) return c.json({ error: "announcement_access_revoked" }, 403);
   if (results.length && !access.manage) return c.json({ error: "forbidden" }, 403);
   if (results.length && !results[1].results.length) return c.json({ error: "conflict" }, 409);
+  const complete = all || (Number.isSafeInteger(history) && history !== access.version);
   return c.json({
-    items: all ? rows : rows.slice(0, 2),
-    more: !all && rows.length > 2,
+    items: complete ? rows : rows.slice(0, 2),
+    more: !complete && rows.length > 2,
     version: Number(access.version),
     manage: Boolean(access.manage),
   } satisfies Bulletin);

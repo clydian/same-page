@@ -11,69 +11,77 @@ export function useAnnouncements(user: string, drive: string, writable: boolean,
   const [busy, setBusy] = useState(false);
   const current = useRef<AbortController | null>(null);
   const saving = useRef(false);
-  const received = useRef(false);
+  const [epoch, setEpoch] = useState<string>();
 
   useEffect(() => {
-    const local = new AbortController();
-    void store(local.signal)
-      .then((saved) => {
-        if (!local.signal.aborted && !received.current) setData(saved);
-      })
-      .catch(() => {});
+    const subscription = store.changes().subscribe({
+      next: (snapshot) => {
+        setEpoch(snapshot.epoch);
+        setData(snapshot.data);
+      },
+      error: () => {
+        setData(null);
+        setIssue("failed");
+      },
+    });
     return () => {
-      local.abort();
+      subscription.unsubscribe();
       current.current?.abort();
     };
   }, [store]);
 
   const request = useCallback(
-    async (change?: object, history = all) => {
+    async (change?: object, history = all, lock = Boolean(change)) => {
       if (!writable || saving.current) return false;
       current.current?.abort();
       const controller = new AbortController();
       current.current = controller;
       const { signal } = controller;
-      if (change) {
+      if (lock) {
         saving.current = true;
         setBusy(true);
       }
       try {
-        const url = "/api/choirs/" + encodeURIComponent(drive) + "/announcements";
-        const response = await diagnosticFetch(url + (history ? "?all=1" : ""), {
-          method: change ? "POST" : "GET",
-          headers: { "X-Same-Page-Owner-User-Id": user, "Content-Type": "application/json" },
-          body: change ? JSON.stringify(change) : undefined,
-          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-        });
+        const before = await store.read();
+        signal.throwIfAborted();
+        const query = before.data?.history ? "?historyVersion=" + before.data.version : history ? "?all=1" : "";
+        const response = await diagnosticFetch(
+          "/api/choirs/" + encodeURIComponent(drive) + "/announcements" + query,
+          {
+            method: change ? "POST" : "GET",
+            headers: { "X-Same-Page-Owner-User-Id": user, "Content-Type": "application/json" },
+            body: change ? JSON.stringify(change) : undefined,
+            signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+          },
+        );
         if (!response.ok) {
           const error = ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
           signal.throwIfAborted();
           if (error === "announcement_access_revoked") {
-            received.current = true;
             setData(null);
             setIssue("revoked");
-            await store(new AbortController().signal, null).catch(() => {});
+            await store.revoke();
           } else if (error === "login") {
             setIssue("login");
           } else if (error === "forbidden" || error === "conflict") {
             setIssue("conflict");
+            return "conflict" as const;
           } else setIssue("failed");
           return false;
         }
         const fresh = (await response.json()) as Bulletin;
         if (!Array.isArray(fresh.items)) throw Error("invalid response");
         signal.throwIfAborted();
-        received.current = true;
-        const saved = await store(signal, fresh).catch(() => null);
+        const accepted = await store.commit(before.epoch, fresh, Boolean(query), signal);
+        if (!accepted) return false;
         signal.throwIfAborted();
-        setData(saved ?? fresh);
         setIssue(undefined);
-        return true;
+        return accepted;
       } catch {
         if (!signal.aborted) setIssue("failed");
         return false;
       } finally {
-        if (change) {
+        if (lock) {
           saving.current = false;
           setBusy(false);
         }
@@ -93,5 +101,5 @@ export function useAnnouncements(user: string, drive: string, writable: boolean,
       if (!saving.current) current.current?.abort();
     };
   }, [writable]);
-  return { data, issue, busy, request };
+  return { data, epoch, issue, busy, request };
 }

@@ -6,6 +6,7 @@ import { bodyLimit, titleLimit } from "../../shared/announcements";
 import { useEventAccess } from "../events/access";
 import { useLabels } from "../events/labels";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
+import { useUnsavedChangesGuard } from "../settings/use-unsaved-changes";
 import { useAnnouncements } from "./use-announcements";
 import { useAnnouncementLabels } from "./labels";
 
@@ -35,25 +36,41 @@ function Stamp({ published, full = false }: { published: number; full?: boolean 
   );
 }
 
-type Draft = Pick<Announcement, "id" | "title" | "body"> & { revision?: number };
-function Board({
-  userId,
-  choirId,
-  writable,
-  online,
-  isOwner,
-  recoverAccess,
-}: NonNullable<ReturnType<typeof useEventAccess>>) {
+type Access = NonNullable<ReturnType<typeof useEventAccess>>;
+type Draft = Pick<Announcement, "id" | "title" | "body"> & { base?: Announcement };
+function Board(access: Access) {
+  const [all, setAll] = useState(false);
+  const state = useAnnouncements(access.userId, access.choirId, access.writable, all);
+  if (state.issue === "revoked" || (!state.data && state.epoch)) return null;
+  return <Content key={state.epoch} access={access} state={state} all={all} setAll={setAll} />;
+}
+
+function Content({
+  access,
+  state,
+  all,
+  setAll,
+}: {
+  access: Access;
+  state: ReturnType<typeof useAnnouncements>;
+  all: boolean;
+  setAll: (value: boolean) => void;
+}) {
+  const { writable, online, isOwner, recoverAccess } = access;
   const t = useMessages("library");
   const labels = useAnnouncementLabels();
   const shared = useLabels();
-  const [all, setAll] = useState(false);
   const [selected, select] = useState<string>();
   const [draft, setDraft] = useState<Draft>();
   const [deleting, setDeleting] = useState<Announcement>();
   const [failure, setFailure] = useState(false);
-  const { data, busy, issue, request } = useAnnouncements(userId, choirId, writable, all);
-  if (issue === "revoked") return null;
+  const { data, busy, issue, request } = state;
+  const [conflict, setConflict] = useState(false);
+  const [previous, setPrevious] = useState<Draft>();
+  const dirty = Boolean(
+    draft && (previous || draft.title !== (draft.base?.title ?? "") || draft.body !== (draft.base?.body ?? "")),
+  );
+  const { confirm, confirmation } = useUnsavedChangesGuard({ dirty });
   const manage = data?.manage && writable && isOwner && issue !== "login";
   const items = data?.items ?? [];
   const current = items.find((item) => item.id === selected);
@@ -77,7 +94,10 @@ function Board({
           : issue === "conflict"
             ? labels.conflict
             : shared.failed;
-  const close = () => {
+  const close = async () => {
+    if (busy || (dirty && (await confirm()) !== true)) return;
+    setConflict(false);
+    setPrevious(undefined);
     setFailure(false);
     if (draft) setDraft(undefined);
     else if (deleting) setDeleting(undefined);
@@ -85,12 +105,32 @@ function Board({
     else setAll(false);
     if (issue === "conflict") void request();
   };
-  const submit = async (change: object) => {
-    setFailure(false);
-    if (!(await request(change))) {
+  const reload = async () => {
+    if (!draft) return;
+    const result = await request(undefined, true, true);
+    const latest =
+      result && result !== "conflict" && result.manage && result.items.find((item) => item.id === draft.id);
+    if (!latest) {
       setFailure(true);
       return;
     }
+    setPrevious(draft);
+    setDraft({ id: latest.id, title: latest.title, body: latest.body, base: latest });
+    setConflict(false);
+    setFailure(false);
+  };
+  const submit = async (change: object) => {
+    setFailure(false);
+    const result = await request(change);
+    if (!result || result === "conflict") {
+      if (result === "conflict" && draft) {
+        setConflict(true);
+        return;
+      }
+      setFailure(true);
+      return;
+    }
+    setPrevious(undefined);
     setDraft(undefined);
     setDeleting(undefined);
     select(undefined);
@@ -140,7 +180,8 @@ function Board({
       ) : null}
       {draft ? (
         <LibraryTaskDialog
-          title={draft.revision ? shared.edit : labels.create}
+          preserveOnNavigate={dirty}
+          title={draft.base ? shared.edit : labels.create}
           onClose={close}
           busy={busy}
           size="compact"
@@ -149,7 +190,14 @@ function Board({
             className="entry-form dialog-form notice-form"
             onSubmit={(event) => {
               event.preventDefault();
-              void submit({ ...draft, action: draft.revision ? "edit" : "publish" });
+              if (conflict || busy) return;
+              void submit({
+                id: draft.id,
+                title: draft.title,
+                body: draft.body,
+                revision: draft.base?.revision,
+                action: draft.base ? "edit" : "publish",
+              });
             }}
           >
             <label>
@@ -173,24 +221,50 @@ function Board({
                 onChange={(e) => setDraft({ ...draft, body: e.target.value })}
               />
             </label>
-            {(failure || !writable) && (
+            {previous && (
+              <details open className="notice-copy">
+                <summary>{t("materials.unsavedDraft")}</summary>
+                <p>{previous.title}</p>
+                <p>{previous.body}</p>
+              </details>
+            )}
+            {(failure || conflict || !writable) && (
               <div role="alert">
-                {problem} {(!writable || issue === "login") && retry}
+                {conflict && writable ? (failure ? t("materials.reloadFailed") : shared.conflict) : problem}{" "}
+                {(!writable || issue === "login") && retry}
               </div>
             )}
             <div className="dialog-actions">
               <button type="button" className="secondary-button" disabled={busy} onClick={close}>
                 {t("cancel")}
               </button>
-              <button
-                type="submit"
-                className="primary-button"
-                disabled={busy || !writable || !draft.title.trim() || !draft.body.trim()}
-              >
-                {busy ? shared.saving : draft.revision ? shared.save : labels.publish}
-              </button>
+              {conflict ? (
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={!writable || busy}
+                  onClick={() => void reload()}
+                >
+                  {t("materials.reloadLatest")}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  className="primary-button"
+                  disabled={
+                    busy ||
+                    !writable ||
+                    !draft.title.trim() ||
+                    !draft.body.trim() ||
+                    (draft.title === draft.base?.title && draft.body === draft.base.body)
+                  }
+                >
+                  {busy ? shared.saving : draft.base ? shared.save : labels.publish}
+                </button>
+              )}
             </div>
           </form>
+          {confirmation}
         </LibraryTaskDialog>
       ) : deleting ? (
         <LibraryTaskDialog title={labels.confirm} onClose={close} busy={busy} size="compact">
@@ -232,7 +306,7 @@ function Board({
                     id: current.id,
                     title: current.title,
                     body: current.body,
-                    revision: current.revision,
+                    base: current,
                   })
                 }
               >
