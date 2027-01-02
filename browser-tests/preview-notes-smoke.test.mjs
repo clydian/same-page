@@ -219,8 +219,8 @@ for (const [engine, browserType] of [["chromium", chromium], ["webkit", webkit]]
                 await expect(page).toHaveURL(`${reader}?experience=1`);
                 await page.getByRole("button", { name: "展开练习控制", exact: true }).click();
                 await expandPracticeTools(page);
-                const view = page.getByRole("button", { name: "显示谱面", exact: true });
-                await expect(view).toHaveText("重排谱面", { timeout: 60_000 });
+                const view = page.getByRole("button", { name: /显示谱面$/ });
+                await expect(view.locator(".practice-view-label")).toHaveText("重排谱面", { timeout: 60_000 });
                 // The preparation notice changes the dock height. Let that finish
                 // before a PDF tap whose pending intent is fenced by viewport size.
                 await expect(page.getByTestId("musicxml-player").getByRole("button", { name: "播放", exact: true })).toBeEnabled({ timeout: 60_000 });

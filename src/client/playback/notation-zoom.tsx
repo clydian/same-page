@@ -9,7 +9,7 @@ export function NotationZoom({ scale, ready, onChange, defaultScale, minPercent 
   const t = useMessages("practice");
   const descriptionId = useId();
   const percent = Math.round(scale * 100);
-  const reset = <Button className="practice-size-reset" aria-label={t("scoreSize")}
+  const reset = <Button className="practice-size-reset" aria-label={`${percent}% ${t("scoreSize")}`}
     aria-describedby={descriptionId}
     aria-live="polite" aria-atomic="true" isDisabled={!ready} onPress={() => onChange(defaultScale)}>{percent}%</Button>;
   return <div className="practice-notation-size" role="group" aria-label={t("reflowSize")} aria-description={pinchHint ? t("reflowSizingDetails") : undefined}>

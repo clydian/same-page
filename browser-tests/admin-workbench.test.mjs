@@ -175,7 +175,7 @@ test(
     await expect(
       page.locator(".admin-comparison canvas").first(),
     ).toBeAttached({ timeout: 20000 });
-    const notationSize = page.getByRole("button", { name: "谱面大小", exact: true });
+    const notationSize = page.getByRole("button", { name: /谱面大小$/ });
     await expect(notationSize).toHaveText("100%");
     await page.locator(".admin-musicxml .practice-notation-scroll").dispatchEvent("wheel", { ctrlKey: true, deltaY: -80 });
     await expect(notationSize).toHaveText("100%");

@@ -116,15 +116,15 @@ test('webkit: appearance preferences, PDF/annotation separation and live practic
   const notation = page.locator('.practice-notation-paper');
   const paperColor = () => notation.evaluate(element => getComputedStyle(element).backgroundColor);
   const soft = await paperColor();
-  await page.getByRole('button', { name: '调节速度', exact: true }).click();
+  await page.getByRole('button', { name: /调节速度$/ }).click();
   await page.getByRole('button', { name: '速度减少 0.01 倍' }).click();
   await page.getByRole('button', { name: '关闭速度调节' }).click();
   await set({ darkPaper: 'inverted' });
-  await expect(page.getByRole('button', { name: '调节速度', exact: true })).toHaveText('0.99×');
+  await expect(page.getByRole('button', { name: /调节速度$/ })).toHaveText('0.99×');
   await expect.poll(paperColor).not.toBe(soft);
   const inverted = await paperColor();
   await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: '显示谱面', exact: true }).click();
+  await page.getByRole('button', { name: /显示谱面$/ }).click();
   await page.locator('.practice-view-option').filter({ hasText: '对照' }).click();
   const comparison = page.locator('.practice-comparison-pdf');
   await expect(comparison.locator('[data-pdf-canvas-active]').first()).toHaveCSS('filter', /invert/);

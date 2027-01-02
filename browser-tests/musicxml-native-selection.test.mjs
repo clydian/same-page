@@ -49,7 +49,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
     await expect(page.locator('.practice-view-label')).toBeVisible();
     await expect(page.locator('.practice-view-label')).toHaveCSS('user-select', 'none');
     await player.getByRole('button', { name: '展开练习控制', exact: true }).click();
-    await player.getByRole('button', { name: '调节速度', exact: true }).click();
+    await player.getByRole('button', { name: /调节速度$/ }).click();
     const speed = page.getByRole('dialog', { name: '调节速度', exact: true });
     await speed.locator('header strong').dblclick();
     assert.equal(await page.evaluate(() => getSelection()?.toString()), '');

@@ -23,7 +23,7 @@ test(`flat MXL Opus uses ordinary practice controls (chromium)`,{timeout:180000}
  await page.getByRole('button',{name:'本地链路测试：1 个附件',exact:true}).click();await page.getByRole('button',{name:'Original-opus.mxl',exact:true}).click();
  const bar=page.getByTestId('musicxml-player'),timeline=bar.getByRole('slider',{name:'播放进度',exact:true});
  const expectSourceTempo = async bpm => {
-  await bar.getByRole('button',{name:'调节速度',exact:true}).click();
+  await bar.getByRole('button',{name:/调节速度$/}).click();
   const speed=page.getByRole('dialog',{name:'调节速度',exact:true});
   await expect(speed).toContainText(`当前位置原速 ♩ = ${bpm}`);
   await speed.getByRole('button',{name:'关闭速度调节',exact:true}).click();
@@ -97,7 +97,7 @@ test(`flat MXL Opus uses ordinary practice controls (chromium)`,{timeout:180000}
  const reading=page.locator('.practice-measure-label').filter({hasText:/^12-1$/}),readingY=()=>reading.evaluate(node=>node.getBoundingClientRect().y);await expect(reading).toBeVisible();
  await viewport.hover();await page.mouse.wheel(0,40);await expect(page.getByRole('button',{name:'恢复自动跟随',exact:true})).toBeVisible();
  const before=(await readingY());
- await changeNotationSize(page,'放大谱面');await expect(page.getByRole('button',{name:'谱面大小',exact:true})).toHaveText('110%');
+ await changeNotationSize(page,'放大谱面');await expect(page.getByRole('button',{name:/谱面大小$/})).toHaveText('110%');
  await expect(reading).toBeVisible();await expect.poll(async()=>Math.abs(await readingY()-before),{message:'reflow preserves the source measure at the reading position'}).toBeLessThan(12);
  assert.ok(await mounted.count()<8,'reflow does not engrave the whole book');
  await viewport.hover();await page.mouse.wheel(0,900);
