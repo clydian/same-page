@@ -153,7 +153,11 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   // Move the saved list, then its parent. The original deep link must retain
   // both occurrences and the new path, including after an offline reload.
   const deepLink = page.url();
-  const shot = name => page.screenshot({ path: "artifacts/verification/move/" + name + ".png" });
+  // Temporary review capture for this PR, using only the isolated synthetic fixture.
+  const shot = async (name, view = page) => {
+    const jpeg = await view.screenshot({ type: "jpeg", quality: 85, animations: "disabled" });
+    for (const line of jpeg.toString("base64").match(/.{1,4000}/g)) console.log("MATERIAL_VIEW", name, line);
+  };
   await shot("01-saved");
   const folderA = crypto.randomUUID(), folderB = crypto.randomUUID();
   for (const [id, name] of [[folderA, "排练"], [folderB, "演出"]]) {
@@ -175,6 +179,12 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   })).status(), 409);
   await expect(button("排练 的操作")).toBeVisible();
   await shot("02-before");
+  const readonly = await viewer.newPage();
+  await readonly.goto(drive + "/materials");
+  await expect(readonly.locator(".material-list")).toContainText("联排");
+  await expect(readonly.getByRole("button", { name: "联排 的操作" })).toHaveCount(0);
+  await shot("02-member", readonly);
+  await readonly.close();
   await page.setViewportSize({ width: 820, height: 1024 });
   await button("排练须知 的操作").click();
   await menu("移动").click();
@@ -201,6 +211,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
       await expect(dialog.getByRole("alert")).toBeVisible();
       await shot("05-failure");
     }
+    if (name === "排练") {
+      await expect(confirm).toBeEnabled();
+      await shot("06-target");
+    }
     await confirm.click();
     await expect(dialog).toHaveCount(0);
     await expect(names).not.toContainText([name]);
@@ -208,6 +222,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   const target = (await (await context.request.get(api + "?folder=" + folderA)).json()).items.find(row => row.id === parentId);
   assert.deepEqual((await (await context.request.get(api + "?folder=" + parentId)).json()).ancestors.map(row => row.id),
     [folderB, folderA, parentId]);
+  const cycle = await context.request.post(api + "/move", {
+    headers, data: { parentId: null, items: [(await root()).find(row => row.id === folderB)], path: [folderA] },
+  });
+  assert.equal(cycle.status(), 409);
   await context.setOffline(true);
   await page.goto(deepLink);
   await expect(page.locator(".material-breadcrumbs")).toHaveText("资料演出排练联排");
