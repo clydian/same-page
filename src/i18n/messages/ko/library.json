@@ -704,6 +704,8 @@
   "scoreCancelOpeningNamed": "{name} 열기 취소",
   "scoreCloseOpenFeedback": "악보 열기 알림 닫기",
   "materials": {
+    "move": "이동",
+    "moveHere": "여기로 이동({count})",
     "sorting": "자료 정렬",
     "sortFormat": "형식",
     "sortManual": "수동 순서",

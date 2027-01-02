@@ -704,6 +704,8 @@
   "scoreCancelOpeningNamed": "取消開啟 {name}",
   "scoreCloseOpenFeedback": "關閉開啟提示",
   "materials": {
+    "move": "移動",
+    "moveHere": "移動到這裡（{count}）",
     "sorting": "資料排序",
     "sortFormat": "格式",
     "sortManual": "手動順序",

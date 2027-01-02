@@ -115,6 +115,38 @@ export function renameMaterialAncestor(directory: MaterialDirectory, folder: Mat
 
 // Capture cleanup and ownership before issuing a write. Only patch the matching
 // cached row, so neither a late receipt nor a partial list replaces newer data.
+export function relocateDirectory(directory: MaterialDirectory, entries: MaterialEntry[], path: MaterialDirectory["ancestors"]) {
+  const ids = new Set(entries.map(entry => entry.id));
+  const parentId = directory.ancestors.at(-1)?.id ?? null;
+  const destination = path.at(-1)?.id ?? null;
+  const index = directory.ancestors.findIndex(folder => ids.has(folder.id));
+  if (index >= 0) return { ...directory, ancestors: [...path, ...directory.ancestors.slice(index)] };
+  const items = directory.items.filter(item => !ids.has(item.id));
+  if (parentId === destination) {
+    return { ...directory, items: [...items, ...entries.map(entry => ({ ...entry, parentId }))] };
+  }
+  return items.length === directory.items.length ? directory : { ...directory, items };
+}
+
+export async function captureMaterialMove(userId: string, choirId: string, signal: AbortSignal) {
+  const cache = await captureAccess(userId, choirId, signal);
+  return (entries: MaterialEntry[], target: MaterialDirectory) => cache.save(async () => {
+    const path = target.ancestors;
+    const key = materialDirectoryKey(cache.owner, choirId, path.at(-1)?.id);
+    const paths: MaterialDirectory["ancestors"][] = [];
+    for (const row of await materialDirectories(cache.owner, choirId).toArray()) {
+      const saved = parseDirectory(row.value);
+      if (!saved || row.key === key) continue;
+      const next = relocateDirectory(saved, entries, path);
+      if (next === saved) continue;
+      await localDatabase.system.put({ key: row.key, value: JSON.stringify(next) });
+      if (next.ancestors !== saved.ancestors) paths.push(next.ancestors);
+    }
+    await localDatabase.system.put({ key, value: JSON.stringify(relocateDirectory(target, entries, path)) });
+    for (const ancestors of paths) await rememberSetlistPath(cache.owner, choirId, ancestors);
+  });
+}
+
 export async function captureMaterialReceipt(userId: string, choirId: string, signal: AbortSignal) {
   const cache = await captureAccess(userId, choirId, signal);
   return (receipt: MaterialEntry | MaterialEntry[], created: boolean) => cache.save(async () => {

@@ -171,6 +171,44 @@ materialsRoutes.post(`${root}/scores`, async context => {
   return context.json({ entries: confirmed.results.map(materialRow) });
 });
 
+materialsRoutes.post(`${root}/move`, async context => {
+  const choirId = context.req.param("choirId");
+  const data = z.object({
+    parentId: z.uuid().nullable(),
+    path: z.array(z.uuid()),
+    items: z.array(z.object({ id: z.uuid(), updatedAt: z.number().int().nonnegative() })).min(1).max(MAX_MATERIAL_ITEMS),
+  }).safeParse(await context.req.json().catch(() => null));
+  if (!data.success) return context.json({ error: "invalid_material" }, 400);
+  const { parentId, path, items } = data.data;
+  const destination = path.at(-1) ?? null;
+  if (destination === parentId || new Set(items.map(item => item.id)).size !== items.length ||
+      items.some(item => path.includes(item.id))) return context.json({ error: "invalid_material" }, 400);
+  const writer = await materialWriter(context, choirId, "modifyFiles", "folder", items[0].id);
+  // Match every edge from the root. A stale or truncated breadcrumb cannot hide a cycle.
+  // Materialize both the selection and the append positions before the first update.
+  const moved = await context.env.DB.prepare(`WITH siblings AS MATERIALIZED (
+    SELECT position FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3
+  ), targets AS MATERIALIZED (
+    SELECT m.id, ROW_NUMBER() OVER (ORDER BY m.position, m.id) +
+      COALESCE((SELECT MAX(position) FROM siblings), -1) AS next_position
+    FROM json_each(?4) j JOIN drive_materials m ON m.choir_id = ?1 AND m.id = json_extract(j.value, '$.id')
+    WHERE m.ready = 1 AND m.parent_id IS ?2 AND m.updated_at = json_extract(j.value, '$.updatedAt')
+      ${writer.permission === "arrangeSetlists" ? "AND m.is_setlist = 1" : ""}
+      AND (?2 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?2
+        AND kind = 'folder' AND is_setlist = 0 AND ready = 1))
+      AND (SELECT COUNT(*) FROM siblings) + json_array_length(?4) <= ${MAX_MATERIAL_ITEMS}
+      AND (SELECT COUNT(*) FROM json_each(?5) p JOIN drive_materials f ON f.choir_id = ?1 AND f.id = p.value
+        WHERE f.kind = 'folder' AND f.is_setlist = 0 AND f.ready = 1
+          AND f.parent_id IS CASE WHEN p.key > 0 THEN json_extract(?5, '$[' || (p.key - 1) || ']') END) = json_array_length(?5)
+      AND ${operationPredicate(writer.permission)}
+  ) UPDATE drive_materials SET parent_id = ?3, position = (SELECT next_position FROM targets WHERE targets.id = drive_materials.id)
+    WHERE choir_id = ?1 AND id IN (SELECT id FROM targets)
+      AND (SELECT COUNT(*) FROM targets) = json_array_length(?4) RETURNING id`)
+    .bind(choirId, parentId, destination, JSON.stringify(items), JSON.stringify(path), writer.id).all<{ id: string }>();
+  if (!moved.results.length) return context.json({ error: "material_conflict" }, 409);
+  return context.json({ ids: moved.results.map(row => row.id) });
+});
+
 materialsRoutes.post(`${root}/remove-scores`, async context => {
   const choirId = context.req.param("choirId");
   const data = z.object({
