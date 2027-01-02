@@ -6,7 +6,7 @@ import { captureOfflineFileFence } from '../offline/preparation-tasks';
 import { createLocalWorkspace, captureLocalWorkspaceSession, withLocalWorkspaceTransaction, type LocalWorkspaceOwnerKey } from '../platform/local-workspace';
 import { attachmentDirectoryFence, attachmentWorkspace, readAttachmentDirectory, clearAttachmentDirectories } from '../score-library/attachments/attachment-directory';
 import { readLogoutFence } from '../auth/logout-fence';
-import { findVerifiedOfflineScore, sha256Hex } from '../offline/offline-score-verification';
+import { findVerifiedOfflineScore, rejectedOfflineCopy, sha256Hex } from '../offline/offline-score-verification';
 import { captureNavigationIdentity } from '../settings/navigation-events';
 import type { PlaybackSource } from './playback-store';
 import { offlinePlayerAssetsReady, prepareOfflinePlayerAssets } from './offline-player-assets';
@@ -106,13 +106,21 @@ export async function captureMusicXmlAccess(source: PlaybackSource, signal: Abor
 }
 // Private: capture all protected-content eligibility and its read lifetime. The
 // caller separately establishes current public-bundle validity for this task.
-async function captureOfflineMusicXmlRead(source: PlaybackSource, signal: AbortSignal) {
+async function captureOfflineMusicXmlRead(source: PlaybackSource, signal: AbortSignal, purpose: 'open' | 'indicator' = 'open') {
   const { workspace, read } = await captureLocalMusicXml(source, signal);
   const directory = await readAttachmentDirectory(workspace, source.score, source.score.attachmentCount === undefined);
   if (!directory?.some(item => item.id === source.attachment.id && item.scoreId === source.score.id && item.revision === source.attachment.revision && item.sizeBytes === source.attachment.sizeBytes && item.kind === 'musicxml' && !item.trashExpiresAt)) return null;
-  // Retained PDF authority is required in addition to original-byte integrity.
-  const pdf = await findVerifiedOfflineScore(workspace);
+  // The list only needs a display hint. Opening and preparing music always
+  // require a full PDF and annotation check before returning a byte reader.
+  const pdf = purpose === 'open' ? await findVerifiedOfflineScore(workspace)
+    : await findActiveOfflineFile(workspace.ownerKey, workspace.choirId, workspace.scoreId);
   if (pdf?.versionId !== source.score.currentVersion.id || pdf.sha256 !== source.score.currentVersion.sha256) return null;
+  if (purpose === 'indicator') {
+    if (!pdf.verifiedAt || pdf.scopeKey !== workspace.scopeKey || rejectedOfflineCopy(pdf) ||
+        pdf.blob?.size !== source.score.currentVersion.sizeBytes) return null;
+    const keys = await localDatabase.offlineSnapshots.where('scopeKey').equals(workspace.scopeKey).primaryKeys();
+    if (!keys.includes(pdf.key)) return null;
+  }
   return read;
 }
 export async function readOfflineMusicXml(source: PlaybackSource, signal: AbortSignal = new AbortController().signal) {
@@ -188,7 +196,7 @@ export async function findOfflineVersion(source: Omit<PlaybackSource, 'attachmen
     try {
       const workspace = await playbackWorkspace(candidate);
       if (!await localDatabase.system.get(keyFor(candidate, workspace.ownerKey))) continue;
-      const read = await captureOfflineMusicXmlRead(candidate, signal);
+      const read = await captureOfflineMusicXmlRead(candidate, signal, 'indicator');
       if (read && await read()) return attachment;
     } catch { /* A missing or damaged copy does not rule out other versions. */ }
   }

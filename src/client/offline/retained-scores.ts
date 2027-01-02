@@ -8,7 +8,7 @@ export function offlineScoreSummary(record: OfflineScoreFile): ScoreSummary {
 
 // Saved navigation is not a certificate that bytes or note permissions are valid.
 // Like LocalLibrary, list owner-fenced metadata without rereading every PDF.
-// Opening and the offline badge still verify current bytes and snapshots.
+// Opening and the offline details still verify current bytes and snapshots.
 export async function readRetainedScores(workspace: LocalWorkspace): Promise<ScoreSummary[]> {
   await assertLocalWorkspaceActive(workspace);
   const files = await localDatabase.offlineScores.where("ownerKey")

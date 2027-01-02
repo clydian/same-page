@@ -1,28 +1,19 @@
 import { useMessages } from "../../i18n";
 import { loadReaderPage } from "../reader/reader-runtime";
 import { readerHref } from "../reader/reader-entry";
-import { useLiveQuery } from "dexie-react-hooks";
-import { useMemo, type ReactNode, type MouseEvent } from "react";
+import type { OfflineRow } from "./use-offline-listing";
+import type { ReactNode, MouseEvent } from "react";
 import { FileOpenButton, FileOpenLink, type OpenFileMenu } from "./file-open-link";
-import { useOfflineScore } from "../offline/use-offline-score";
-import { experienceOwnerKey, authenticatedLocalOwnerKey, createLocalWorkspace, currentLocalOwnerKey } from "../platform/local-workspace";
 
-export function ScoreLink({ userId, choirId, scoreId, local, experience = false, onUnavailable, label, description, children, onOpen, onClick, onLongPress }: {
+export function ScoreLink({ offline, choirId, scoreId, local, experience = false, onUnavailable, label, description, children, onOpen, onClick, onLongPress }: {
+  offline?: OfflineRow;
   onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   onLongPress?: OpenFileMenu;
   onUnavailable?: (reason?: string) => void; label: string; description: string; experience?: boolean; userId?: string; choirId: string; scoreId: string; local: boolean; children: ReactNode; onOpen: () => void;
 }) {
   const t = useMessages("library");
-  const guestOwner = useLiveQuery(async () => {
-    if (userId || !local) return null;
-    const owner = await currentLocalOwnerKey();
-    return owner?.startsWith("guest:") ? owner : null;
-  }, [userId, local]);
-  const owner = userId ? authenticatedLocalOwnerKey(userId) : guestOwner;
-  const workspace = useMemo(() => owner && local ? createLocalWorkspace(experience ? experienceOwnerKey(owner) : owner, choirId, scoreId) : null, [owner, choirId, scoreId, local, experience]);
-  const offline = useOfflineScore(workspace);
-  const ready = offline?.scopeKey === workspace?.scopeKey && offline?.record && !offline.invalid;
-  const inspected = Boolean(workspace && offline?.scopeKey === workspace.scopeKey);
+  const ready = offline?.record && !offline.invalid;
+  const inspected = !!offline;
   const unavailable = local && !ready
     ? inspected ? offline?.readFailed ? t("scoreLinkLocalCopyCannotVerified") : t("localLibraryNoOfflineCopyAvailable") : t("scoreLinkConfirmingHowOpen")
     : undefined;
