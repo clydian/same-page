@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "Visualizza e ruota i codici di invito del drive. La rotazione invaliderà immediatamente i vecchi codici di invito, i link di invito e i codici QR.",
   "permissionMatrixRemoveOrdinaryMembersRestore": "Rimuovere i membri ordinari e ripristinare l'iscrizione durante il periodo di conservazione. Il ripristino non ripristina le vecchie autorizzazioni o la condivisione delle note.",
   "permissionMatrixAddingRenamingSortingDeactivating": "L'aggiunta, la ridenominazione, l'ordinamento, la disattivazione, l'eliminazione e il ripristino dei livelli condivisi influiscono su tutte le partiture nel drive. Non include la modifica delle note o la concessione di permessi ad altri.",
+  "permissionAnnouncements": "Gestire gli annunci",
+  "permissionAnnouncementsHint": "Pubblicare, modificare ed eliminare annunci per tutti i membri",
   "permissionContent": "Contenuti",
   "permissionRehearsal": "Prove",
   "permissionNotes": "Note condivise",

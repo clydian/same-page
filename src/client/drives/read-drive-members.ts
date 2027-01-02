@@ -18,7 +18,7 @@ export async function readDriveMembers(owner: string, choirId: string, name: str
     }
     return { error };
   }, (error: unknown) => ({ error }));
-  const [members, definitions] = await Promise.all([read("memberships?credits=1&rehearsal=1&events=1"), read("permission-layers")]);
+  const [members, definitions] = await Promise.all([read("memberships?credits=1&rehearsal=1&events=1&announcements=1"), read("permission-layers")]);
   if ("error" in members) throw members.error;
   if ("error" in definitions) throw definitions.error;
   const next = await parseDiagnosticResponse(members, managedMembershipsSchema);

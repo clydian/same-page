@@ -7,7 +7,7 @@ export function permissionLayerName(layer: PermissionLayer, t: ReturnType<typeof
 }
 
 export const permissionGroups: { title: string; keys: Operation[] }[] = [
-  { title: "permissionContent", keys: ["uploadFiles", "modifyFiles", "trashFiles"] },
+  { title: "permissionContent", keys: ["uploadFiles", "modifyFiles", "trashFiles", "manageAnnouncements"] },
   { title: "permissionRehearsal", keys: ["arrangeSetlists", "manageExercises"] },
   { title: "events.title", keys: ["manageEvents", "manageAttendance"] },
   { title: "permissionNotes", keys: ["configureLayers"] },
@@ -15,6 +15,7 @@ export const permissionGroups: { title: string; keys: Operation[] }[] = [
 ];
 
 export const permissionMessageKeys = {
+  manageAnnouncements: "permissionAnnouncements",
   manageEvents: "events.manage", manageAttendance: "events.attendance",
   manageExercises: "permissionExercises",
   arrangeSetlists: "permissionSetlists",
