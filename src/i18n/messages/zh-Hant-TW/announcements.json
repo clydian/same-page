@@ -1,0 +1,11 @@
+{
+  "all": "全部公告",
+  "create": "發布公告",
+  "publish": "發布",
+  "title": "標題",
+  "body": "內文",
+  "remove": "刪除",
+  "confirm": "刪除這則公告？",
+  "permanent": "刪除後無法復原。",
+  "conflict": "公告或權限已變更，請重新開啟。"
+}

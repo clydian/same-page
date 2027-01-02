@@ -83,6 +83,7 @@
   "later": "本次及以后",
   "confirm": "确认取消活动？",
   "missing": "仍有未记录的成员，确认完成？",
+  "emptySchedule": "暂无日程",
   "empty": "暂无活动",
   "invalid": "请检查时间、重复范围和邀请名单",
   "search": "查找成员",

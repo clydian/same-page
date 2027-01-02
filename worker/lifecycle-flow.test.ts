@@ -605,3 +605,30 @@ it("preserves the start roster, reply and idempotent marks across removal and cl
  expect((await read(member)).events).toHaveLength(1);
  expect(await (await recent(member)).json()).toMatchObject({event:{id:later.id}});
 });
+
+it("isolates member announcements and fences publication retries, concurrent edits and removal", async () => {
+  const owner = await person("notice-owner@example.test"), member = await person("notice-member@example.test");
+  const choir = await drive(owner, member);
+  const send = (user: typeof owner, data?: unknown, path = choir, expected = user.id) =>
+    callWorker(`/api/choirs/${path}/announcements`, {
+      method: data ? "POST" : "GET",
+      headers: { cookie: user.cookie, "X-Same-Page-Owner-User-Id": expected, "content-type": "application/json" },
+      body: data ? JSON.stringify(data) : undefined,
+    });
+  const publish = { action: "publish", id: crypto.randomUUID(), title: "Entry", body: "East" };
+  expect((await send(member, publish)).ok).toBe(false);
+  expect((await send(owner, publish, choir, member.id)).status).toBe(401);
+  expect((await send(owner, publish, crypto.randomUUID())).status).toBe(403);
+  expect((await send(owner, publish)).ok).toBe(true);
+  expect((await send(owner, publish)).ok).toBe(true);
+  expect(await (await send(member)).json()).toMatchObject({ manage: false, items: [{ body: "East", revision: 1 }] });
+  const edit = { ...publish, action: "edit", revision: 1, body: "West" };
+  expect((await send(owner, edit)).ok).toBe(true);
+  expect((await send(owner, { ...edit, body: "North" })).status).toBe(409);
+  await env.DB.prepare("UPDATE memberships SET status='removed',removed_at=? WHERE choir_id=? AND user_id=?")
+    .bind(Date.now(), choir, member.id).run();
+  expect((await send(member)).status).toBe(403);
+  expect((await send(owner, { action: "delete", id: publish.id, revision: 2 })).ok).toBe(true);
+  expect((await send(owner, publish)).status).toBe(409);
+  expect(await (await send(owner)).json()).toMatchObject({ items: [], version: 3 });
+});

@@ -83,6 +83,7 @@
   "later": "이번 및 이후 행사",
   "confirm": "행사를 취소할까요?",
   "missing": "미기록 상태로 완료할까요?",
+  "emptySchedule": "일정 없음",
   "empty": "행사 없음",
   "invalid": "시간, 반복 기간, 초대 대상을 확인하세요",
   "search": "멤버 검색",

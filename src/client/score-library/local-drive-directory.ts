@@ -1,3 +1,4 @@
+import { revokeAnnouncements } from "../announcements/keys";
 import { eventCacheKeys } from "../events/cache-keys";
 import { clearDriveUsage, syncDriveInfo } from "../drives/drive-usage-summary";
 import { publishedQuestionFiles } from "../platform/published-question-files";
@@ -16,6 +17,7 @@ export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, cho
     signal.throwIfAborted();
     if (!membership) {
       await localDatabase.system.bulkDelete(eventCacheKeys(workspace.ownerKey, choir.id));
+      await revokeAnnouncements(workspace.ownerKey, choir.id);
       await publishedQuestionFiles(workspace.ownerKey, choir.id).delete();
       if (workspace.ownerKey.startsWith("user:")) await clearDriveMaterialCache(workspace.ownerKey, choir.id);
     }
@@ -68,6 +70,7 @@ export async function rememberDriveAccessRevoked(workspace: LocalWorkspace, sign
     const key = JSON.stringify([workspace.ownerKey, workspace.choirId]);
     const directory = await localDatabase.driveDirectories.get(key);
     await localDatabase.system.bulkDelete(eventCacheKeys(workspace.ownerKey, workspace.choirId));
+    await revokeAnnouncements(workspace.ownerKey, workspace.choirId);
     await clearDriveUsage(workspace);
     await clearAttachmentDirectories(workspace);
     await clearDriveMaterialCache(workspace.ownerKey, workspace.choirId);

@@ -1,11 +1,10 @@
-import { CalendarDays, ChevronRight, Clock3, MapPin } from "lucide-react";
+import { CalendarDays, ChevronRight, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAppLocale } from "../../i18n";
 import { useEventAccess } from "./access";
 import { eventDate, eventTimes, nearest, useNow } from "./agenda";
 import { useLabels } from "./labels";
 import { useSchedule } from "./use-schedule";
-import "./recent.css";
 
 export default function Recent() {
   const access = useEventAccess();
@@ -22,10 +21,10 @@ function Preview({ userId, choirId, writable }: NonNullable<ReturnType<typeof us
   const cached = data && nearest(data.events, now);
   const event = recent ? recent.event : cached;
   const mine = cached?.people.find((p) => p.member === data?.actor);
-  const reply = recent ? recent.event?.reply : mine && cached?.rsvp ? mine.reply ?? "waiting" : null;
+  const reply = recent ? recent.event?.reply : mine && cached?.rsvp ? (mine.reply ?? "waiting") : null;
   return (
-    <section className="home-agenda">
-      <div className="home-agenda-heading">
+    <section className="home-agenda home-panel">
+      <div className="home-heading">
         <h2>
           <CalendarDays size={19} aria-hidden="true" />
           {t.recent}
@@ -36,36 +35,27 @@ function Preview({ userId, choirId, writable }: NonNullable<ReturnType<typeof us
         </Link>
       </div>
       {event ? (
-        <Link className="home-event" to={root + "/" + event.id} state={{ fromHome: true }}>
-          <span className="home-event-date">
-            {new Date(event.starts).toDateString() === new Date(now).toDateString() && t.today + " · "}
-            {eventDate(event, locale, now)}
-          </span>
+        <Link className="home-event home-row" to={root + "/" + event.id} state={{ fromHome: true }}>
           <strong>{event.title}</strong>
-          <span className="home-event-meta">
+          <span className="home-event-date">
             <span>
-              <Clock3 size={16} aria-hidden="true" />
-              {eventTimes(event, locale).join(" – ")}
+              {new Date(event.starts).toDateString() === new Date(now).toDateString() && t.today + " · "}
+              {eventDate(event, locale, now)}
             </span>
-            {event.place && (
-              <span>
-                <MapPin size={16} aria-hidden="true" />
-                {event.place}
-              </span>
-            )}
+            <span>{eventTimes(event, locale).join(" – ")}</span>
           </span>
+          {event.place && (
+            <span className="home-event-meta">
+              <MapPin size={16} aria-hidden="true" />
+              {event.place}
+            </span>
+          )}
           <span className="home-event-state">
-            {event.ends <= now
-              ? t.ended
-              : event.starts <= now
-                ? t.ongoing
-                : reply
-                  ? t[reply]
-                  : null}
+            {event.ends <= now ? t.ended : event.starts <= now ? t.ongoing : reply ? t[reply] : null}
           </span>
         </Link>
       ) : data || recent ? (
-        <p>{t.empty}</p>
+        <p>{t.emptySchedule}</p>
       ) : null}
     </section>
   );

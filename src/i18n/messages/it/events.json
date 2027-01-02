@@ -83,6 +83,7 @@
   "later": "Questo e i successivi",
   "confirm": "Annullare l’evento?",
   "missing": "Mancano dati. Terminare?",
+  "emptySchedule": "Nessun evento",
   "empty": "Nessun evento",
   "invalid": "Controlla orari, ricorrenza e invitati",
   "search": "Cerca membro",

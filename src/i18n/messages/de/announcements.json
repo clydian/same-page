@@ -1,0 +1,11 @@
+{
+  "all": "Alle anzeigen",
+  "create": "Neue Ankündigung",
+  "publish": "Veröffentlichen",
+  "title": "Titel",
+  "body": "Text",
+  "remove": "Löschen",
+  "confirm": "Ankündigung löschen?",
+  "permanent": "Dies kann nicht rückgängig gemacht werden.",
+  "conflict": "Ankündigung oder Berechtigung geändert. Bitte erneut öffnen."
+}

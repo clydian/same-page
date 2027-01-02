@@ -9,7 +9,9 @@ import { BottomNavigation } from "../components/bottom-navigation";
 import { cachedDriveName, driveCacheOwnerKey } from "../score-library/drive-library-cache";
 import "../score-library/library-ux.css";
 import "./drive-entry.css";
+import "./home.css";
 
+const Announcements = lazy(() => import("../announcements/announcements"));
 const Recent = lazy(() => import("../events/recent"));
 const DriveHomeHeader = lazy(() => import("./drive-home-header"));
 
@@ -29,12 +31,11 @@ export default function DriveHomePage() {
       <DriveHomeHeader key={identity.localUserId ?? undefined} choirId={choirId} identity={identity} previewName={previewName} />
     </Suspense>
     <main className="page-shell drive-home-main" aria-label={common("home")}>
-      <section className="drive-home-announcement">
-        <span className="drive-home-announcement-icon" aria-hidden="true"><Megaphone size={19} /></span>
-        <div>
-          <h2>{t("driveHomeAnnouncements")}</h2>
-          <p>{t("driveHomeNoAnnouncements")}</p>
-        </div>
+      <section className="home-panel drive-home-announcement">
+        <h2><Megaphone size={19} aria-hidden="true" />{t("driveHomeAnnouncements")}</h2>
+        {identity.localUserId && <RouteErrorBoundary key={identity.localUserId} fallback={null}>
+          <Suspense fallback={null}><Announcements /></Suspense>
+        </RouteErrorBoundary>}
       </section>
       {identity.localUserId && <RouteErrorBoundary key={identity.localUserId} fallback={null}>
         <Suspense fallback={null}><Recent /></Suspense>

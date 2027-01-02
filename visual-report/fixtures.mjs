@@ -119,6 +119,7 @@ export function resolveFixtureRequest({
     memberships: [{ id: `visual-membership-${identity}`, choirId: choir.id, name: choir.name,
       displayName: identity === "admin" ? "林老师" : "周宁", isPreviewEntry: 0, isOwner: identity === "admin" ? 1 : 0, status: "active", revision: 0, removedAt: null }],
   });
+  if (method === "GET" && pathname === `/api/choirs/${choir.id}/announcements`) return json({ items: [], more: false, version: 0, manage: identity === "admin" });
   if (method === "GET" && pathname === `/api/choirs/${choir.id}/management`) {
     return json({ isMember: identity !== "guest", name: choir.name, guestAdmissionMode: choir.guestAdmissionMode, capabilities: capabilities(identity === "admin"),
       layers: layers.filter(layer => layer.kind === "shared").map(layer => ({ slot: layer.sharedSlot, name: layer.name, active: 1 })) });

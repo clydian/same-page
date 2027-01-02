@@ -1,0 +1,11 @@
+{
+  "all": "Ver todos",
+  "create": "Nuevo aviso",
+  "publish": "Publicar",
+  "title": "Título",
+  "body": "Mensaje",
+  "remove": "Eliminar",
+  "confirm": "¿Eliminar este aviso?",
+  "permanent": "No se puede deshacer.",
+  "conflict": "Cambió el aviso o tu acceso. Vuelve a abrirlo."
+}
