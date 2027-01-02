@@ -74,18 +74,16 @@ export async function mergeFolderPdfs({
   // Hold the local Blobs, not every decoded PDF. A later directory refresh or
   // replacement cannot evict a source while another file downloads.
   const files: Array<() => Promise<ArrayBuffer | null>> = [];
-  for (const { entry, score, name } of sources) {
+  const windowSize = 3;
+  async function capture({ entry, score, name }: FolderPdf) {
     signal.throwIfAborted();
     try {
-      if (entry.kind !== "score") {
-        files.push(await captureMaterialPdf(userId, choirId, entry, online, signal));
-        continue;
-      }
+      if (entry.kind !== "score") return await captureMaterialPdf(userId, choirId, entry, online, signal);
       if (!score || score.id !== entry.scoreId) throw new FolderPdfError(name);
       const workspace = await scoreWorkspace(userId, choirId, score.id);
-      files.push(await captureScorePdf(workspace, score, authenticated, signal));
+      const file = await captureScorePdf(workspace, score, authenticated, signal);
       const selected = selections.get(entry.id);
-      if (!selected?.layerIds.length) continue;
+      if (!selected?.layerIds.length) return file;
       const { layerIds, ready } = selected;
       const chosen = selected.layers.filter(layer => layerIds.includes(layer.id) && folderLayer(layer));
       if (selected.workspace.scopeKey !== workspace.scopeKey || selected.workspace.sessionEpoch !== workspace.sessionEpoch ||
@@ -93,15 +91,21 @@ export async function mergeFolderPdfs({
       const notes = await captureExportNotes(workspace, score, layerIds, authenticated, signal, ready);
       if (!stillReadable(notes.layers, chosen)) throw new FolderPdfError(name);
       captured.set(entry.id, notes);
+      return file;
     } catch {
       signal.throwIfAborted();
       throw new FolderPdfError(name);
     }
   }
+  // Overlap independent local lookups, but serialize note snapshots because
+  // repeated entries can sync the same workspace with different layer choices.
+  const batchSize = selections.size ? 1 : windowSize;
+  for (let start = 0; start < sources.length; start += batchSize) {
+    files.push(...await Promise.all(sources.slice(start, start + batchSize).map(capture)));
+  }
   const merged = await PDFDocument.create();
   // Hold only a small window of unread inputs. Repeated scores may reuse the
   // original bytes, never the annotated result (each occurrence has its own layers).
-  const windowSize = 3;
   const lastUse = new Map<string, number>();
   sources.forEach(({ score }, index) => { if (score) lastUse.set(score.currentVersion.id, index); });
   const repeats = new Map<string, Promise<ArrayBuffer | null>>();
