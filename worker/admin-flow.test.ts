@@ -480,15 +480,15 @@ it("reclaims an expired candidate without deleting its independently published a
     ).status,
   ).toBe(200);
 });
-it("rejects a late import commit if the source changes during R2 write", async () => {
+it.each(["source", "session"])("rejects a late import commit when the %s becomes invalid during R2 write", async (change) => {
   const put = env.SCORES_BUCKET.put.bind(env.SCORES_BUCKET);
   vi.spyOn(env.SCORES_BUCKET, "put").mockImplementationOnce(async (...args) => {
     const stored = await put(...args);
-    await env.DB.prepare(
-      "UPDATE scores SET generated_xml_disabled=1 WHERE id=?",
-    )
-      .bind(scoreId)
-      .run();
+    if (change === "session") {
+      await env.DB.prepare("UPDATE session SET expires_at=? WHERE user_id=?").bind(Date.now() - 1, operatorId).run();
+    } else {
+      await env.DB.prepare("UPDATE scores SET generated_xml_disabled=1 WHERE id=?").bind(scoreId).run();
+    }
     return stored;
   });
   const r = await upload();
@@ -498,7 +498,7 @@ it("rejects a late import commit if the source changes during R2 write", async (
       .bind(r.id)
       .first(),
   ).toEqual({ state: "failed" });
-  expect((await call(`${base()}/candidates/${r.id}/file`)).status).toBe(409);
+  expect((await call(`${base()}/candidates/${r.id}/file`)).status).toBe(change === "session" ? 403 : 409);
 });
 
 

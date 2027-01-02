@@ -79,6 +79,9 @@ describe("user and membership lifecycle", () => {
   it("revokes sessions, restricts recovery login, restores only matching deletion and retains local-owner identity", async () => {
     const admin = await person("admin@example.test"); const member = await person("member@example.test");
     const choirId = await drive(admin, member);
+    await env.DB.prepare("INSERT INTO product_administrators(user_id) VALUES(?)").bind(member.id).run();
+    const adminSession = (cookie: string) => callWorker("/api/admin/session", { headers: { cookie } });
+    expect((await adminSession(member.cookie)).status).toBe(200);
     const fresh = await reauthenticate(member);
     const wrapped = await post("/api/user/lifecycle/delete", fresh, [{ confirm: true, expectedUserId: member.id }]);
     expect(wrapped.status).toBe(409);
@@ -90,6 +93,7 @@ describe("user and membership lifecycle", () => {
     expect((await post("/api/user/lifecycle/delete", fresh, { confirm: true, expectedUserId: member.id })).status).toBe(204);
     expect((await callWorker(`/api/choirs/${choirId}/scores`, { headers: { cookie: member.cookie } })).status).toBe(403);
     const login = await signInWithPassword({ callWorker, email: member.email });
+    expect((await adminSession(cookieFrom(login))).status).toBe(403);
     const deleted = await state(cookieFrom(login));
     expect(deleted).toMatchObject({
       userId: member.id,
