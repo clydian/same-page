@@ -1,4 +1,4 @@
-import { hashPassword } from "better-auth/crypto";
+import { seedSession } from "./test/auth";
 import { env } from "cloudflare:workers";
 import {
   createExecutionContext,
@@ -9,8 +9,6 @@ import worker from "./index";
 import { provisionChoir } from "./choirs/provision";
 import { cleanupAdminXml } from "./admin/cleanup";
 import { cleanupScoreStorage } from "./scores/cleanup";
-const password = "admin-workbench-password",
-  hash = await hashPassword(password);
 const xml = new TextEncoder().encode(
   '<?xml version="1.0"?><score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Soprano</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>',
 );
@@ -42,19 +40,6 @@ async function call(path: string, init: RequestInit = {}) {
     headers: response.headers,
   });
 }
-async function user(email: string) {
-  const id = crypto.randomUUID(),
-    now = Date.now();
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO user(id,name,email,email_verified,created_at,updated_at) VALUES(?,?,?,1,?,?)",
-    ).bind(id, "测试", email, now, now),
-    env.DB.prepare(
-      "INSERT INTO account(id,account_id,provider_id,user_id,password,created_at,updated_at) VALUES(?,?,'credential',?,?,?,?)",
-    ).bind(crypto.randomUUID(), id, id, hash, now, now),
-  ]);
-  return id;
-}
 async function seedScore(drive: string, name: string) {
   const id = crypto.randomUUID(),
     v = crypto.randomUUID(),
@@ -70,14 +55,6 @@ async function seedScore(drive: string, name: string) {
     ).bind(v, id, drive, key, pdf.length, file!.httpEtag),
   ]);
   return { id, v };
-}
-async function login(email: string) {
-  const r = await call("/api/auth/sign-in/email", {
-    method: "POST",
-    ...json({ email, password }),
-  });
-  expect(r.status, await r.clone().text()).toBe(200);
-  return r.headers.get("set-cookie")!.split(";")[0];
 }
 const base = () => `/api/admin/scores/${scoreId}`;
 async function upload(
@@ -128,7 +105,6 @@ async function publish(id: string, body = publication()) {
 }
 beforeEach(async () => {
   vi.restoreAllMocks();
-  cookie = "";
   await env.DB.batch(
     [
       "DELETE FROM choirs",
@@ -146,8 +122,12 @@ beforeEach(async () => {
   await env.DB.prepare(
     "UPDATE product_admin_limits SET storage_limit_bytes=1073741824",
   ).run();
-  ownerId = await user("owner-admin@example.test");
-  operatorId = await user("operator@example.test");
+  const owner = await seedSession("owner-admin@example.test");
+  const operator = await seedSession("operator@example.test");
+  ownerId = owner.userId;
+  ownerCookie = owner.cookie;
+  operatorId = operator.userId;
+  cookie = operator.cookie;
   const drive = await provisionChoir({
     binding: env.DB,
     ownerUserId: ownerId,
@@ -168,8 +148,6 @@ beforeEach(async () => {
   await env.DB.prepare(
     "INSERT INTO product_administrators(user_id) VALUES(?)",
   ).bind(operatorId).run();
-  ownerCookie = await login("owner-admin@example.test");
-  cookie = await login("operator@example.test");
 });
 it("covers every current drive without pilot rows or membership and requires an independent operational grant", async () => {
   expect(
@@ -200,9 +178,8 @@ it("covers every current drive without pilot rows or membership and requires an 
   expect(updatedDrives.drives.map(drive => drive.id)).toContain(added.choirId);
   const filtered = await (await call(`/api/admin/scores?drive=${added.choirId}`)).json<{ scores: { id: string }[] }>();
   expect(filtered.scores.map(score => score.id)).toEqual([addedScore.id]);
-  const memberId = await user("member-admin@example.test");
+  const { userId: memberId, cookie: memberCookie } = await seedSession("member-admin@example.test");
   await env.DB.prepare("INSERT INTO memberships(id,choir_id,user_id,display_name) VALUES(?,?,?,'普通成员')").bind(crypto.randomUUID(), choirId, memberId).run();
-  const memberCookie = await login("member-admin@example.test");
   expect((await call("/api/admin/scores", { headers: { cookie: memberCookie } })).status).toBe(403);
   await env.DB.prepare("DELETE FROM product_administrators WHERE user_id=?")
     .bind(operatorId)

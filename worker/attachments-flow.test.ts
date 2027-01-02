@@ -1,4 +1,4 @@
-import { hashPassword } from "better-auth/crypto";
+import { seedSession } from "./test/auth";
 import { env } from "cloudflare:workers";
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { zipSync } from "fflate";
@@ -10,8 +10,6 @@ import { saveAttachmentFile } from "./attachments/storage";
 
 let choirId: string, scoreId: string, memberId: string, cookie: string;
 const mainBytes = new TextEncoder().encode("%PDF-1.4 main score fixture");
-const password = "attachment-test-password";
-const passwordHash = await hashPassword(password);
 const wav = new TextEncoder().encode("RIFF0000WAVEfmt fixture audio bytes");
 async function call(path: string, init: RequestInit = {}) {
   const execution = createExecutionContext();
@@ -35,13 +33,8 @@ beforeEach(async () => {
   vi.restoreAllMocks();
   await env.DB.batch(["DELETE FROM choirs", "DELETE FROM rate_limits", "DELETE FROM session", "DELETE FROM account", "DELETE FROM user", "DELETE FROM score_object_deletions"].map(sql => env.DB.prepare(sql)));
   await env.DB.prepare("UPDATE drive_platform_limits SET retained_pdf_limit_bytes = 21474836480 WHERE id = 1").run();
-  const userId = crypto.randomUUID();
-  const now = Date.now();
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO user (id, name, email, email_verified, created_at, updated_at) VALUES (?, '测试用户', 'attachment@example.test', 1, ?, ?)").bind(userId, now, now),
-    env.DB.prepare("INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at) VALUES (?, ?, 'credential', ?, ?, ?, ?)")
-      .bind(crypto.randomUUID(), userId, userId, passwordHash, now, now),
-  ]);
+  const { userId, cookie: ownerCookie } = await seedSession("attachment@example.test");
+  cookie = ownerCookie;
   const provisioned = await provisionChoir({ binding: env.DB, ownerUserId: userId, ownerDisplayName: "附件测试", inviteSecret: env.INVITE_SECRET });
   choirId = provisioned.choirId; scoreId = crypto.randomUUID();
   memberId = (await env.DB.prepare("SELECT owner_membership_id AS id FROM choirs WHERE id = ?").bind(choirId).first<{ id: string }>())!.id;
@@ -53,9 +46,6 @@ beforeEach(async () => {
     env.DB.prepare("INSERT INTO score_versions (id, choir_id, score_id, version_number, object_key, size_bytes, sha256, etag, page_count, state) VALUES (?, ?, ?, 1, ?, ?, 'fixture', ?, 1, 'ready')")
       .bind(versionId, choirId, scoreId, versionId, mainBytes.length, object!.httpEtag),
   ]);
-  cookie = "";
-  const login = await call("/api/auth/sign-in/email", { method: "POST", ...json({ email: "attachment@example.test", password }) });
-  expect(login.status, await login.clone().text()).toBe(200); cookie = login.headers.get("set-cookie")!.split(";")[0];
 });
 
 it("stores links, audio and Markdown against the score and serves authenticated byte ranges", async () => {
@@ -198,12 +188,17 @@ it("does not publish an upload after the uploader loses membership", async () =>
 it("reclaims an orphaned ready file while keeping the equally old current attachment readable", async () => {
   const { id } = await upload("笔记.md", "current");
   const usageBeforeOrphan = await usage();
+  // A stale deletion request must be acknowledged without removing the live bytes.
+  const queued = await env.DB.prepare(`INSERT INTO score_object_deletions (id, object_key)
+    SELECT id, object_key FROM score_attachment_files WHERE attachment_id = ?`).bind(id).run();
+  expect(queued.meta.changes).toBe(1);
   await env.DB.prepare(`INSERT INTO score_attachment_files
     (id, attachment_id, choir_id, object_key, size_bytes, content_type, state, created_at)
     VALUES ('orphan', ?, ?, 'orphan.md', 3, 'text/markdown', 'ready', 0)`).bind(id, choirId).run();
   await env.DB.prepare("UPDATE score_attachment_files SET created_at = 0 WHERE attachment_id = ?").bind(id).run();
   await cleanupScoreStorage(env);
   expect(await usage()).toBe(usageBeforeOrphan);
+  expect(await env.DB.prepare("SELECT count(*) AS remaining FROM score_object_deletions").first("remaining")).toBe(0);
   expect(await (await call(`${base()}/${id}/file`)).text()).toBe("current");
 });
 
@@ -346,18 +341,9 @@ const musicXml = new TextEncoder().encode('<score-partwise><part-list><score-par
 it('publishes voice-neutral challenges only to active drive members and fences source and version changes', async () => {
   const { id: attachmentId, response } = await upload('练习.musicxml', musicXml);
   expect(response.status).toBe(201);
-  const path = `/api/choirs/${choirId}/sight-singing/questions`, id = crypto.randomUUID(), now = Date.now();
+  const path = `/api/choirs/${choirId}/sight-singing/questions`, id = crypto.randomUUID();
   const owner = (await env.DB.prepare('SELECT user_id FROM memberships WHERE id = ?').bind(memberId).first<{ user_id: string }>())!.user_id;
-  const reader = crypto.randomUUID();
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO user (id,name,email,email_verified,created_at,updated_at) VALUES (?, '成员', 'sing-reader@example.test', 1, ?, ?)").bind(reader, now, now),
-    env.DB.prepare("INSERT INTO account (id,account_id,provider_id,user_id,password,created_at,updated_at) VALUES (?,?,'credential',?,?,?,?)")
-      .bind(crypto.randomUUID(), reader, reader, passwordHash, now, now),
-  ]);
-  const credentials = json({ email: 'sing-reader@example.test', password });
-  const login = await call('/api/auth/sign-in/email', { method: 'POST', body: credentials.body, headers: { ...credentials.headers, cookie: '', origin: 'https://same-page.test' } });
-  expect(login.status, await login.clone().text()).toBe(200);
-  const readerCookie = login.headers.get('set-cookie')!.split(';')[0];
+  const { userId: reader, cookie: readerCookie } = await seedSession("sing-reader@example.test");
   const fields = { title: '排练题', publication: 'official', scoreId, attachmentId, revision: 1, first: 0, last: 0, expectedVersion: null };
   const publish = (body: unknown = fields, user = owner, session = cookie) => call(`${path}/${id}`, {
     method: 'PUT', headers: { 'content-type': 'application/json', 'x-same-page-owner-user-id': user, cookie: session }, body: JSON.stringify(body),

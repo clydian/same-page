@@ -16,13 +16,31 @@ beforeEach(()=>{
  vi.stubGlobal('navigator',{onLine:true,locks:{request:async(_key: string,fn: ()=>Promise<unknown>)=>fn()}});vi.stubGlobal('location',{origin});
 });
 afterEach(()=>vi.unstubAllGlobals());
-it('rechecks the Cookie authority for activation and fallback after expiry',async()=>{
- vi.stubGlobal('fetch',vi.fn(async()=>Response.json(beta)));
- const permission=new ReleasePermission(origin,B,true);await permission.activate();expect(await permission.permits(B)).toBe(true);
- vi.stubGlobal('fetch',vi.fn(async()=>Response.json(stable)));
- expect(await permission.permits(B)).toBe(false);expect(await permission.permits(A)).toBe(true);
- await permission.displayed(A);vi.stubGlobal('fetch',vi.fn(async()=>{throw Error('offline')}));
- expect(await permission.permits(A)).toBe(true);expect(await permission.permits(B)).toBe(false);
+it('checks activation and restricts fallback to a committed build on the authorized channel', async () => {
+  const permission = new ReleasePermission(origin, B, true);
+  const fetcher = vi.fn(async () => Response.json(beta));
+  vi.stubGlobal('fetch', fetcher);
+  await expect(permission.activate()).resolves.toBe(true);
+  expect(await readReleaseReceipt(origin)).toEqual({ confirmed: beta, permitted: beta });
+
+  // Cross a same-channel update and a channel switch with the same two build IDs.
+  for (const next of [{ ...beta, target: A, revision: 2 }, stable]) {
+    fetcher.mockImplementation(async () => Response.json(next));
+    await expect(permission.permits(A)).resolves.toBe(true);
+    await expect(permission.permits(B)).resolves.toBe(next.channel === 'beta');
+    await expect(permission.permits('c'.repeat(40))).resolves.toBe(false);
+    await expect(permission.activate()).resolves.toBe(next.channel === 'beta');
+    expect((await readReleaseReceipt(origin)).permitted).toEqual(beta);
+  }
+  await permission.displayed(A);
+  fetcher.mockClear();
+  vi.stubGlobal('navigator', { onLine: false, locks: navigator.locks });
+  await expect(permission.permits(B)).resolves.toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+  vi.stubGlobal('navigator', { onLine: true, locks: navigator.locks });
+  fetcher.mockRejectedValue(new TypeError('offline'));
+  await expect(permission.permits(A)).resolves.toBe(true);
+  await expect(permission.permits(B)).resolves.toBe(false);
 });
 it('recovers pending before POST, lost POST response and lost confirmation from server readback without restoring a Cookie',async()=>{
  for(const server of [stable,beta]){
