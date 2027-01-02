@@ -591,9 +591,9 @@
 .reader-edit-layer-popover .annotation-layer-slot:hover { background: var(--ui-soft, #edf2ed); }
 .reader-edit-layer-popover .annotation-layer-slot:focus-visible { outline: 2px solid var(--ui-accent, #4b7865); outline-offset: 2px; }
 .reader-edit-layer-popover p { color: var(--reader-muted); margin: 8px 10px 4px; font-size: 11px; }
-.reader-layer-shortcuts { border-top: 1px solid var(--reader-line); margin-top: 8px; padding-top: 4px; }
-.reader-layer-shortcuts button { display: flex; justify-content: space-between; width: 100%; min-height: 44px; padding: 0 10px; font-weight: 500; border: 0; border-radius: 10px; background: transparent; color: var(--reader-ink); font-size: 13px; cursor: pointer; }
-.reader-layer-shortcuts button:hover { background: var(--reader-selected); }
+.reader-layer-settings { border-top: 1px solid var(--reader-line); margin-top: 8px; padding-top: 4px; }
+.reader-layer-settings button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 10px; font-weight: 500; border: 0; border-radius: 10px; background: transparent; color: var(--reader-ink); font-size: 13px; cursor: pointer; }
+.reader-layer-settings button:hover { background: var(--reader-selected); }
 .reader-layers-dialog .icon-button, .reader-target-heading .icon-button { border: 0; border-radius: 12px; color: var(--reader-muted); background: transparent; }
 .reader-layer-panel .layer-card { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 .reader-layer-panel .layer-card strong { color: var(--reader-ink); font-weight: 500; }

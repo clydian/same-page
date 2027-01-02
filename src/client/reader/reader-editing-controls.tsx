@@ -2,7 +2,7 @@ import { useMessages } from "../../i18n";
 import { useInteractOutside } from "react-aria";
 import { useId, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { Lasso, Settings, ChevronDown, Eraser, Highlighter, CircleHelp, Pencil, Redo2, Type, Undo2, X } from "lucide-react";
+import { Lasso, Layers, Settings, ChevronDown, Eraser, Highlighter, CircleHelp, Pencil, Redo2, Type, Undo2, X } from "lucide-react";
 import { Button, DialogTrigger, MenuItem, Menu, Popover, Switch } from "react-aria-components";
 import { Dialog } from "../navigation/overlays";
 
@@ -61,7 +61,7 @@ export function ReaderEditingControls({
   onToolChange(tool: AnnotationTool): void;
   onOpenShapePicker?(): void;
   onLayerChange(layerId: string): void;
-  onOpenLayers?(tab: "shared" | "personal"): void;
+  onOpenLayers(tab: "shared" | "personal"): void;
 }) {
   const t = useMessages("reader");
   const inward = dockEdge === "left" ? "right" : dockEdge === "right" ? "left" : undefined;
@@ -147,9 +147,13 @@ export function ReaderEditingControls({
             <div className="annotation-layer-switcher">
               {personalLayers.map(layer => <LayerSlotButton key={layer.id} isDisabled={isDisabled} layer={layer} activeLayerId={activeLayerId} onLayerChange={chooseLayer} />)}
             </div>
-            <div className="reader-layer-shortcuts">
-              <Button onPress={() => { setChoosingLayer(false); onOpenLayers?.("shared"); }}>{t("showReferenceNotes")}<span aria-hidden="true">→</span></Button>
-              <Button onPress={() => { setChoosingLayer(false); onOpenLayers?.("personal"); }}>{t("managePersonalLayers")}<span aria-hidden="true">→</span></Button>
+            <div className="reader-layer-settings">
+              <Button aria-haspopup="dialog" onPress={() => {
+                setChoosingLayer(false);
+                onOpenLayers(selectedLayer?.kind ?? "shared");
+              }}>
+                <Layers size={16} aria-hidden="true" />{t("layerSettings")}
+              </Button>
             </div>
           </Dialog>
         </Popover>
