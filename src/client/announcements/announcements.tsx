@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAppLocale, useMessages } from "../../i18n";
 import type { Announcement } from "../../shared/announcements";
@@ -160,11 +160,12 @@ function Content({
         )}
         {manage && (
           <button
-            className={more ? "home-add" : undefined}
+            className="home-add"
+            title={labels.create}
             aria-label={labels.create}
             onClick={() => setDraft({ id: crypto.randomUUID(), title: "", body: "" })}
           >
-            {more ? <Plus aria-hidden="true" size={20} /> : labels.create}
+            <Plus aria-hidden="true" size={20} />
           </button>
         )}
       </div>
@@ -290,31 +291,35 @@ function Content({
           </div>
         </LibraryTaskDialog>
       ) : current ? (
-        <LibraryTaskDialog title={current.title} onClose={close} size="compact">
+        <LibraryTaskDialog
+          title={current.title}
+          onClose={close}
+          size="compact"
+          headerActions={manage && (
+            <>
+              <button
+                className="icon-button"
+                aria-label={shared.edit}
+                title={shared.edit}
+                onClick={() => setDraft({ id: current.id, title: current.title, body: current.body, base: current })}
+              >
+                <Pencil size={20} aria-hidden="true" />
+              </button>
+              <button
+                className="icon-button"
+                aria-label={labels.remove}
+                title={labels.remove}
+                onClick={() => setDeleting(current)}
+              >
+                <Trash2 size={20} aria-hidden="true" />
+              </button>
+            </>
+          )}
+        >
           <article className="notice-copy">
             <Stamp published={current.published} full />
             <p>{current.body}</p>
           </article>
-          {manage && (
-            <div className="dialog-actions">
-              <button className="text-button" onClick={() => setDeleting(current)}>
-                {labels.remove}
-              </button>
-              <button
-                className="secondary-button"
-                onClick={() =>
-                  setDraft({
-                    id: current.id,
-                    title: current.title,
-                    body: current.body,
-                    base: current,
-                  })
-                }
-              >
-                {shared.edit}
-              </button>
-            </div>
-          )}
         </LibraryTaskDialog>
       ) : all ? (
         <LibraryTaskDialog title={labels.all} onClose={close} size="tall">
