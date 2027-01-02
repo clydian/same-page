@@ -130,10 +130,12 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
     }
   }
 
-  const download = result && <a href={result.url} download={result.file.name} className="primary-link">{reader("downloadPdf")}</a>;
-  return <LibraryTaskDialog title={t("materials.export")} size="tall" onClose={onClose} busy={busy}>
+  const closePreview = () => setPreview(false);
+  return <LibraryTaskDialog title={preview && result ? result.file.name : t("materials.export")} size="tall"
+    onClose={preview ? closePreview : onClose} busy={busy}>
     <div className="export-dialog folder-export">
-      <div className="folder-export-settings">
+      {preview && result && <AttachmentPdfPreview url={result.url} />}
+      <div className="folder-export-settings" hidden={preview}>
         <div className="folder-export-contents">
           <strong>{name}</strong>
           {setlist && <p>{t("materials.exportAll", { count: sources.length })}</p>}
@@ -190,7 +192,7 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
       <div className="material-actions folder-export-actions">
         {busy ? <>
           <div className="folder-export-progress" role="status">
-            {progress === sources.length ? <LoadingStatus>{t("libraryExportPreparing")}</LoadingStatus> : <>
+            {progress === sources.length ? t("libraryExportPreparing") : <>
               {t("materials.progress", { done: progress, count: sources.length })}
               <progress aria-hidden="true" max={sources.length} value={progress} />
             </>}
@@ -198,21 +200,14 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
           <Button className="secondary-button" onPress={() => exporting.current?.abort()}>{t("cancel")}</Button>
         </>
           : result ? <>
-            <Button className="secondary-button" onPress={() => setPreview(true)}>{t("materials.openPdf")}</Button>
-            {result.shareable && <Button className="secondary-button" onPress={() => void share(result.file)}>{reader("share")}</Button>}
-            {download}
+            <Button className="secondary-button" onPress={preview ? closePreview : () => setPreview(true)}>
+              {t(preview ? "materials.closePreview" : "materials.openPdf")}
+            </Button>
+            {!preview && result.shareable && <Button className="secondary-button" onPress={() => void share(result.file)}>{reader("share")}</Button>}
+            <a href={result.url} download={result.file.name} className="primary-link">{reader("downloadPdf")}</a>
           </> : <Button className="primary-button" isDisabled={Boolean(unavailable) || includeNotes && !layers}
             onPress={() => void generate()}>{t("materials.generate")}</Button>}
       </div>
-      {result && preview && <LibraryTaskDialog title={result.file.name} size="tall" onClose={() => setPreview(false)}>
-        <div className="export-dialog folder-export">
-          <AttachmentPdfPreview url={result.url} />
-          <div className="material-actions folder-export-actions">
-            <Button className="secondary-button" onPress={() => setPreview(false)}>{t("materials.closePreview")}</Button>
-            {download}
-          </div>
-        </div>
-      </LibraryTaskDialog>}
     </div>
   </LibraryTaskDialog>;
 }

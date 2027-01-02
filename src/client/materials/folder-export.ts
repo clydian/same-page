@@ -5,7 +5,7 @@ import type { ScoreSummary } from "../../shared/scores";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, type LocalWorkspace } from "../platform/local-workspace";
 import { captureExportNotes, prepareExportLayers, stillReadable } from "../reader/export-score";
 import { ExportError } from "../reader/export-error";
-import { exportAnnotatedPdf } from "../reader/export-pdf";
+import { buildAnnotatedPdf } from "../reader/export-pdf";
 import { loadPdfDocument } from "../reader/pdf-document";
 import { captureScorePdf } from "../reader/prepare-export";
 import { captureFolderExportAccess, captureMaterialPdf } from "./materials-cache";
@@ -54,7 +54,7 @@ async function annotate(bytes: ArrayBuffer, versionId: string, notes: CapturedNo
   signal.addEventListener("abort", destroy, { once: true });
   try {
     const { document } = await pdf.promise;
-    return await (await exportAnnotatedPdf(document, notes.annotations, notes.layers, signal)).arrayBuffer();
+    return await buildAnnotatedPdf(document, notes.annotations, notes.layers, signal);
   } finally {
     signal.removeEventListener("abort", destroy);
     destroy();
@@ -99,33 +99,41 @@ export async function mergeFolderPdfs({
     }
   }
   const merged = await PDFDocument.create();
-  // Read one file ahead. Keep PDF decoding and page insertion ordered and
-  // bound the amount of unprocessed input even for very long setlists.
+  // Hold only a small window of unread inputs. Repeated scores may reuse the
+  // original bytes, never the annotated result (each occurrence has its own layers).
+  const windowSize = 3;
+  const lastUse = new Map<string, number>();
+  sources.forEach(({ score }, index) => { if (score) lastUse.set(score.currentVersion.id, index); });
+  const repeats = new Map<string, Promise<ArrayBuffer | null>>();
   async function read(index: number) {
     try {
       await checkAccess();
-      return { bytes: await files[index]() };
+      const version = sources[index].score?.currentVersion.id;
+      const bytes = (version ? repeats.get(version) : undefined) ?? files[index]();
+      if (version && lastUse.get(version) !== index && repeats.size < windowSize) repeats.set(version, bytes);
+      return { bytes: await bytes };
     } catch (error) {
       // The preceding item might fail before this promise is consumed.
       return { error };
     }
   }
-  let pending = sources.length ? read(0) : undefined;
+  const pending = files.slice(0, windowSize).map((_, index) => read(index));
   for (const [index, { entry, score, name }] of sources.entries()) {
     signal.throwIfAborted();
     try {
-      const current = pending!;
-      if (index + 1 < sources.length) pending = read(index + 1);
-      const input = await current;
+      const input = await pending.shift()!;
+      if (index + windowSize < files.length) pending.push(read(index + windowSize));
+      if (score && lastUse.get(score.currentVersion.id) === index) repeats.delete(score.currentVersion.id);
       signal.throwIfAborted();
       if ("error" in input) throw input.error;
-      let bytes = input.bytes;
+      const bytes = input.bytes;
       if (!bytes) throw new FolderPdfError(name, true);
       const notes = captured.get(entry.id);
       // PDF.js transfers its buffer. Concurrent references may share a download.
-      if (notes && score) bytes = await annotate(bytes.slice(0), score.currentVersion.id, notes, signal);
+      const pdf = notes && score
+        ? await annotate(bytes.slice(0), score.currentVersion.id, notes, signal)
+        : await PDFDocument.load(bytes);
       signal.throwIfAborted();
-      const pdf = await PDFDocument.load(bytes);
       if (!pdf.getPageCount()) throw new Error("folder_export_empty");
       for (const page of await merged.copyPages(pdf, pdf.getPageIndices())) merged.addPage(page);
     } catch (error) {
@@ -133,6 +141,7 @@ export async function mergeFolderPdfs({
       if (error instanceof FolderPdfError) throw error;
       throw new FolderPdfError(name, error instanceof ExportError && error.messageId === "exportOfflinePdfMissing");
     }
+    signal.throwIfAborted();
     onProgress(index + 1);
   }
   const bytes = await merged.save();

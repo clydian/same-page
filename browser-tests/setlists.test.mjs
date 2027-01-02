@@ -53,6 +53,9 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
     await expect(page.locator(".attachment-pdf-toolbar")).toHaveCount(0);
     await expect(download).toHaveAttribute("href", url);
   }
+  const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
+  assert.equal(file.suggestedFilename(), "联排.pdf");
+  assert.equal(await file.failure(), null);
   await button("关闭").click();
   await expect(download).toHaveCount(0);
   const baseline = (await listing()).map(item => item.id);

@@ -216,7 +216,7 @@
 }
 
 .folder-export.export-dialog { height: 100%; min-height: 0; max-height: none; gap: .75rem; }
-.folder-export-settings { flex: 1; min-height: 0; display: grid; align-content: start; gap: .65rem; overflow-y: auto; }
+.folder-export-settings:not([hidden]) { flex: 1; min-height: 0; display: grid; align-content: start; gap: .65rem; overflow-y: auto; }
 .folder-export-contents {
   padding: .55rem .875rem;
   border: 1px solid var(--line);
