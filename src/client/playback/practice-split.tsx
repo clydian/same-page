@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useMessages } from "../../i18n";
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useElementSize } from '../reader/use-element-size';
@@ -13,7 +14,7 @@ function readRatio(ownerKey: string, direction: Direction) {
 }
 
 // One measured frame supplies both PDF and XML bounds without remounting the player.
-export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey: string }) {
+export function PracticeSplit({ active, ownerKey, settings }: { active: boolean; ownerKey: string; settings: HTMLDivElement | null }) {
   const t = useMessages("practice");
   const frame = useRef<HTMLDivElement>(null);
   const size = useElementSize(frame);
@@ -22,6 +23,7 @@ export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey:
   const extent = Math.max(1, (direction === 'columns' ? size.width : size.height) - GAP);
   const minimum = Math.min(0.4, (direction === 'columns' ? 240 : 160) / extent);
   const ratio = Math.max(minimum, Math.min(1 - minimum, ratios[direction]));
+  const values = t("splitValues", { pdf: Math.round(ratio * 100), reflow: 100 - Math.round(ratio * 100) });
   const change = (value: number) => {
     const next = Math.max(minimum, Math.min(1 - minimum, value));
     setRatios(previous => ({ ...previous, [direction]: next }));
@@ -49,7 +51,7 @@ export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey:
       aria-valuemin={Math.round(minimum * 100)}
       aria-valuemax={Math.round((1 - minimum) * 100)}
       aria-valuenow={Math.round(ratio * 100)}
-      aria-valuetext={t("splitValues", { pdf: Math.round(ratio * 100), reflow: 100 - Math.round(ratio * 100) })}
+      aria-valuetext={values}
       onDoubleClick={() => change(0.5)}
       onKeyDown={event => {
         const decrease = direction === 'columns' ? 'ArrowLeft' : 'ArrowUp';
@@ -71,5 +73,12 @@ export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey:
       }}
       onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
     ><span /></div>}
+    {active && settings && createPortal(
+      <label className="practice-field">
+        <span>{t("splitRatio")} · {values}</span>
+        <input type="range" aria-label={t("splitRatio")} aria-valuetext={values}
+          min={Math.round(minimum * 100)} max={Math.round((1 - minimum) * 100)}
+          value={Math.round(ratio * 100)} onChange={event => change(event.target.valueAsNumber / 100)} />
+      </label>, settings)}
   </div>;
 }

@@ -89,6 +89,7 @@
   "noScores": "Für diese Partitur gibt es noch keine abspielbare Version.",
   "askForPlayableScore": "Bitte ein Mitglied mit Upload-Berechtigung, eine MusicXML- oder MXL-Datei anzuhängen.",
   "uploadPlayableScore": "MusicXML- oder MXL-Anhang hochladen",
+  "splitRatio": "Aufteilung",
   "compareRatio": "Vergleichsansicht aufteilen (Doppelklick zum Zurücksetzen)",
   "ok": "Verstanden",
   "on": "An",

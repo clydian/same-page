@@ -89,6 +89,7 @@
   "noScores": "這份樂譜還沒有可播放的譜面。",
   "askForPlayableScore": "請有上傳權限的成員新增 MusicXML 或 MXL 附件。",
   "uploadPlayableScore": "上傳 MusicXML 或 MXL 附件",
+  "splitRatio": "對照比例",
   "compareRatio": "調整對照比例（點兩下恢復平分）",
   "ok": "知道了",
   "on": "開",
