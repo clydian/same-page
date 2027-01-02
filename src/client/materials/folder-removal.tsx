@@ -75,7 +75,7 @@ export function DeleteFolderDialog({ userId, choirId, entries, batch, scores, bu
     {error && <p role="alert">{error}</p>}
     <div className="material-actions">
       <Button className="secondary-button" isDisabled={busy} onPress={onClose}>{t("cancel")}</Button>
-      <Button className="primary-button" isDisabled={!valid || busy || !writable || !!error} onPress={() => rows && void onSave({
+      <Button className="primary-button destructive-button" isDisabled={!valid || busy || !writable || !!error} onPress={() => rows && void onSave({
         method: batch ? "POST" : "DELETE", removalId: requestId, suffix: batch ? "/remove" : `/${entry.id}/tree`,
         body: JSON.stringify({ selection, requestId, previous: rows.map(row => [row.id, row.parentId, row.updatedAt, row.kind, row.scoreId, row.isSetlist]) }),
       })}>{reader("delete")}</Button>
