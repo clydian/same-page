@@ -40,8 +40,6 @@ export function usePianoVoices(exclusiveRef?: RefObject<(() => void) | null>) {
     const options = { signal: controller.signal };
     window.addEventListener('blur', silence, options);
     window.addEventListener('pagehide', silence, options);
-    const portrait = matchMedia('(orientation: portrait)');
-    portrait.addEventListener('change', () => { if (portrait.matches) silence(); }, options);
     document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); }, options);
     return () => {
       if (exclusiveRef?.current === silence) exclusiveRef.current = null;

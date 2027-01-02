@@ -33,7 +33,7 @@ export function usePianoDisplay() {
 export type PianoLink = ReturnType<typeof usePianoDisplay>;
 
 // Some installed apps can lock directly. If the browser requires fullscreen,
-// let the keyboard follow the long edge in CSS without invoking browser UI.
+// keep the keyboard upright in the available viewport.
 function lockLandscape() {
   const orientation = screen.orientation;
   if (document.fullscreenElement || !orientation?.lock || !orientation.unlock ||
@@ -54,7 +54,7 @@ function lockLandscape() {
       await orientation.lock('landscape');
       locked = true;
       if (closed) release();
-    } catch { /* The rotated layout needs no orientation lock. */ }
+    } catch { /* The keyboard adapts to the available width. */ }
   }
 
   window.addEventListener('pagehide', release);

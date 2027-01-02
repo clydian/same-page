@@ -1,6 +1,7 @@
 import { Check, Music2, Settings } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button, DialogTrigger, MenuItem, MenuTrigger, Popover } from 'react-aria-components';
+import { flushSync } from 'react-dom';
 import { useLocation, useParams } from 'react-router-dom';
 import { useMessages } from '../../i18n';
 import { TaskHeader } from '../components/task-header';
@@ -43,29 +44,24 @@ function LayoutIcon({ layout }: { layout: Layout }) {
   </svg>;
 }
 
-function pianoFrame(width: number, height: number) {
-  const length = Math.max(width, height);
-  const turned = height > width;
-  return {
-    autoWidth: length >= 820 ? 15 : length >= 650 ? 12 : 8,
-    // React Aria renders these panels outside the transformed surface.
-    panel: { placement: turned ? 'left bottom' : 'bottom end', 'data-turned': turned || undefined, offset: 6 },
-  } as const;
+function automaticKeyCount(width: number) {
+  return width >= 820 ? 15 : width >= 650 ? 12 : 8;
 }
 
 export default function PianoPage() {
   const viewport = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState(() => pianoFrame(window.innerWidth, window.innerHeight));
+  const [autoWidth, setAutoWidth] = useState(() => automaticKeyCount(window.innerWidth));
   useLayoutEffect(() => {
     // Measure the usable area inside the physical safe insets.
     const observer = new ResizeObserver(([{ contentRect }]) => {
-      setFrame(pianoFrame(contentRect.width, contentRect.height));
+      // Commit before paint so the previous key count never stretches across the new width.
+      flushSync(() => setAutoWidth(automaticKeyCount(contentRect.width)));
     });
     observer.observe(viewport.current!);
     return () => observer.disconnect();
   }, []);
   return <div className="app-page piano-page" ref={viewport} data-no-native-selection>
-    <PianoSurface {...frame} />
+    <PianoSurface autoWidth={autoWidth} />
   </div>;
 }
 
@@ -74,7 +70,7 @@ function defaultLayout(): Layout {
   return ipad ? 'double' : 'single';
 }
 
-function PianoSurface({ autoWidth, panel }: ReturnType<typeof pianoFrame>) {
+function PianoSurface({ autoWidth }: { autoWidth: number }) {
   const t = useMessages('practice');
   const { choirId } = useParams();
   const { search } = useLocation();
@@ -108,7 +104,7 @@ function PianoSurface({ autoWidth, panel }: ReturnType<typeof pianoFrame>) {
             <LayoutIcon layout={layout} />
             <span className="visually-hidden" id={layoutDescription}>{t(`piano.${layout}`)}</span>
           </Button>
-          <Popover className="piano-popover piano-layout-menu" {...panel}>
+          <Popover className="piano-popover piano-layout-menu" placement="bottom end" offset={6}>
             <Menu aria-label={t('piano.layout')} selectionMode="single" disallowEmptySelection selectedKeys={[layout]}
               onAction={option => {
                 if ((option === 'single' || option === 'double' || option === 'duet') && option !== layout) {
@@ -136,7 +132,7 @@ function PianoSurface({ autoWidth, panel }: ReturnType<typeof pianoFrame>) {
           <Button className="piano-panel-trigger" aria-label={t('piano.settings')}>
             <Settings size={20} aria-hidden="true" />
           </Button>
-          <Popover className="piano-popover" {...panel}>
+          <Popover className="piano-popover" placement="bottom end" offset={6}>
             <Dialog aria-label={t('piano.settings')} className="piano-key-count">
               <div className="piano-key-count-label">
                 <label htmlFor={keyCountLabel}>{t('piano.visibleWhiteKeys')}</label>

@@ -15,7 +15,7 @@ export function PianoOverview({ start, width, row, single, onChange }: {
   const max = total - width;
   const range = keyboardRange(start, width);
   const moveTo = (next: number) => onChange(Math.max(0, Math.min(max, Math.round(next))));
-  // The input's local x axis follows both the piano surface and the opposing duet row.
+  // The input's local x axis also follows the opposing duet row.
   const pointerPosition = (event: PointerEvent<HTMLInputElement>) =>
     event.nativeEvent.offsetX / event.currentTarget.clientWidth * total;
 

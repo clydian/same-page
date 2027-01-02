@@ -64,7 +64,8 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       const down = key('降低一个八度');
       const up = key('升高一个八度');
       await expect(layout).toHaveAccessibleDescription('单排');
-      await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
+      const whiteNotes = page.locator('.piano-key:not([data-black])');
+      await expect(whiteNotes).toHaveCount(8);
       // Observe real samples on the node connected to the device destination.
       // The first short touch must play after the worklet and offline SF2 load.
       await key('C4').tap();
@@ -74,12 +75,11 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
 
       const initial = Number(await range.inputValue());
       const rail = await range.boundingBox();
-      assert.ok(rail.height > rail.width, 'the keyboard follows the long edge without an orientation lock');
-      await page.touchscreen.tap(rail.x + rail.width / 2, rail.y + rail.height - 1);
+      assert.ok(rail.width > rail.height, 'the keyboard stays upright without an orientation lock');
+      await page.touchscreen.tap(rail.x + rail.width - 1, rail.y + rail.height / 2);
       await expect(key('C8')).toBeInViewport({ ratio: 1 });
       await page.setViewportSize(devices['iPhone 13 landscape'].viewport);
-      await expect.poll(async () => (await range.boundingBox()).width).toBeGreaterThan(rail.width);
-      await expect(page.locator('.piano-key:not([data-black])')).toHaveCount(12);
+      await expect(whiteNotes).toHaveCount(12);
       await expect(key('C8')).toBeInViewport({ ratio: 1 });
       await range.fill(String(initial));
       const blackKey = key('F♯4');
@@ -152,7 +152,6 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
       await expect(page.getByRole('group', { name: /^上排琴键/ })).toBeInViewport({ ratio: 1 });
       await expect(page.getByRole('group', { name: /^下排琴键/ })).toBeInViewport({ ratio: 1 });
 
-      const whiteNotes = page.locator('.piano-key:not([data-black])');
       const settings = key('钢琴设置');
       await settings.tap();
       const settingsPanel = page.getByRole('dialog', { name: '钢琴设置' });
@@ -305,9 +304,11 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
         ...tablet.viewport, deviceScaleFactor: tablet.deviceScaleFactor, mobile: true,
       });
       await expect(c).toBeInViewport({ ratio: 1 });
-      await expect(c).not.toHaveAttribute('data-active');
-      await expect.poll(() => page.evaluate(() => window.pianoOutput.context.state)).toBe('closed');
+      await expect(lower).toHaveCSS('width', tablet.viewport.width + 'px');
+      await expect(c).toHaveAttribute('data-active', 'true');
+      await expect.poll(async () => (await frequencies(page, 261.63))[0]).toBeGreaterThan(-62);
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(c).not.toHaveAttribute('data-active');
       await page.getByRole('button', { name: '返回' }).tap();
       await expect(page).toHaveURL(/\/tools\?experience=1$/);
       await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();

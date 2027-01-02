@@ -28,17 +28,7 @@
 .piano-surface {
   display: flex;
   flex-direction: column;
-  width: 100cqmax;
-  height: 100cqmin;
-}
-
-@container piano (aspect-ratio < 1) {
-  .piano-surface {
-    transform-origin: top left;
-    transform: rotate(90deg) translateY(-100%);
-  }
-
-  .piano-surface .piano-map input { cursor: ns-resize; }
+  height: 100%;
 }
 
 :root[data-ui-theme="dark"] .piano-page {
@@ -52,7 +42,7 @@
 }
 
 .piano-page .task-header {
-  gap: clamp(.125rem, 1cqmax, .5rem);
+  gap: clamp(.125rem, 1cqw, .5rem);
   min-height: 0;
   padding: 0 .5rem 0 .25rem;
   border-color: var(--piano-divider);
@@ -106,18 +96,13 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.piano-popover[data-turned] {
-  transform-origin: bottom right;
-  transform: rotate(90deg) translateY(100%);
-}
-
 .piano-layout-menu { min-width: 10rem; }
 .piano-layout-menu [role="menu"] { outline: none; }
 
 .piano-key-count {
   display: grid;
   gap: .375rem;
-  width: min(14rem, calc(100dvmax - 2rem));
+  width: min(14rem, calc(100dvw - 2rem));
   padding: .5625rem .625rem .375rem;
   outline: none;
   font-size: .875rem;
@@ -229,7 +214,7 @@
 
 .piano-map-keys {
   position: relative;
-  height: clamp(1.5rem, 4cqmax, 2rem);
+  height: clamp(1.5rem, 4cqw, 2rem);
   overflow: hidden;
   outline: 1px solid var(--piano-cabinet);
   border-radius: .1875rem;
@@ -340,7 +325,7 @@
   background: linear-gradient(180deg, var(--piano-white-top), var(--piano-white) 48%);
   touch-action: none;
   cursor: pointer;
-  font-size: clamp(.875rem, 2.25cqmax, 1.375rem);
+  font-size: clamp(.875rem, 2.25cqw, 1.375rem);
   font-weight: 550;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -433,10 +418,10 @@
   .piano-key[data-black] { --piano-press-duration: 0ms; }
 }
 
-@container piano (min-width: 820px) or (min-height: 820px) {
+@container piano (min-width: 820px) {
   .piano-surface {
     --piano-control-height: 3.25rem;
-    --piano-control-width: clamp(2.75rem, 5cqmax, 4.5rem);
+    --piano-control-width: clamp(2.75rem, 5cqw, 4.5rem);
   }
 
   .piano-navigation {
@@ -445,5 +430,5 @@
   }
 
   .piano-step > svg { padding: .375rem; }
-  .piano-map-keys { height: clamp(2rem, 3.4cqmax, 2.5rem); }
+  .piano-map-keys { height: clamp(2rem, 3.4cqw, 2.5rem); }
 }
