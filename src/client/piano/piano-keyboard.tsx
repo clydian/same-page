@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useLayoutEffect, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { useMessages } from '../../i18n';
 import { keyboardRange } from './keyboard-range';
 import type { PianoRow, usePianoVoices } from './use-piano-voices';
@@ -13,6 +13,10 @@ export function PianoKeyboard({ start, width, row, single, voices, marked }: {
   const { first, last, keys } = keyboardRange(start, width);
   const [focused, setFocused] = useState<number>();
   const tabKey = keys.some(key => key.midi === focused) ? focused : keys[0].midi;
+
+  // Removing the focused button can skip blur and send keyup to the document.
+  // Pointer capture belongs to the row and survives the same range change.
+  useLayoutEffect(() => voices.cancelHiddenKey(row, keys), [voices, row, keys]);
 
   function keyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     if (activationKey(event.key)) {
