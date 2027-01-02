@@ -15,7 +15,7 @@ import {
   MapPin,
   Paperclip,
   Pencil,
-  CalendarX,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -404,7 +404,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
                 disabled={disabled || !!pending.length}
                 onClick={() => setCancellation({ ...change, following, future: false })}
               >
-                <CalendarX size={21} aria-hidden="true" />
+                <Trash2 size={20} aria-hidden="true" />
               </button>
             </>
           )
