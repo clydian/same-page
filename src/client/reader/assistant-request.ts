@@ -10,6 +10,8 @@ import {
   type Choice,
   type History,
 } from "../../shared/score-assistant";
+import { readBody } from "../../shared/read-transport";
+import { diagnosticRead, diagnosticWrite } from "../diagnostics/diagnostics";
 import { loadPdfDocument } from "./pdf-document";
 import type { Turn } from "./assistant-chats";
 import type { Access } from "./assistant-access";
@@ -66,7 +68,7 @@ export async function request(
     : undefined;
   const started = performance.now();
   if (trace) quality?.requests.push(trace);
-  const response = await fetch(path + "/assistant", {
+  const response = await diagnosticWrite(path + "/assistant", {
     method: "POST",
     signal,
     cache: "no-store",
@@ -200,13 +202,14 @@ export function failure(error: unknown) {
 
 async function attachmentImage(path: string, attachment: Choice, page: number, signal: AbortSignal) {
   const task = loadPdfDocument(async (signal) => {
-    const res = await fetch(
+    const { response, body } = await diagnosticRead(
       path + "/attachments/" + encodeURIComponent(attachment.id) + "/file?revision=" + attachment.revision,
       { signal, redirect: "error", cache: "no-store" },
+      readBody,
     );
-    if (!res.ok || res.headers.get("X-Attachment-Revision") !== String(attachment.revision))
+    if (!response.ok || !body || response.headers.get("X-Attachment-Revision") !== String(attachment.revision))
       throw Error("denied");
-    return res.arrayBuffer();
+    return body.buffer;
   });
   signal.addEventListener("abort", () => void task.destroy(), { once: true });
   try {

@@ -1,3 +1,4 @@
+import { diagnosticWrite } from "../diagnostics/diagnostics";
 import { assistantResetTime } from "./assistant-reset";
 import { dictationSeconds, questionLimit } from "../../shared/score-assistant";
 import { useEffect, useRef, useState } from "react";
@@ -154,7 +155,7 @@ export function Dictation({ path, version, question, edit, busy }: Props) {
       const pcm = await encode(take);
       signal.throwIfAborted();
       failure = "transcriptionError";
-      const response = await fetch(path + "/assistant/dictate", {
+      const response = await diagnosticWrite(path + "/assistant/dictate", {
         method: "POST",
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
         body: pcm,

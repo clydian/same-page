@@ -155,6 +155,13 @@ it('has credentialed exact-origin CORS, rejects missing/untrusted mutation origi
   expect(response.headers.get('access-control-allow-credentials')).toBe('true');
   expect((await call('backup', '/connection/begin', {}, { origin: 'https://evil.same-page.test' })).status).toBe(403);
   expect((await worker.fetch(new Request(`${origins.direct}/api/_entry/backup/connection/begin`, { method: 'POST' }), bindings, ctx())).status).toBe(403);
+  const preflight = (path: string) => worker.fetch(new Request(`${origins.direct}/api/_entry/backup${path}`, { method: 'OPTIONS', headers: {
+    origin: origins.direct, 'access-control-request-method': 'POST', 'access-control-request-headers': 'Content-Type, X-Same-Page-Session, X-Score-Version',
+  } }), bindings, ctx());
+  const dictation = await preflight('/choirs/id/scores/id/assistant/dictate');
+  expect(dictation.status).toBe(204);
+  expect(dictation.headers.get('access-control-allow-headers')).toContain('x-score-version');
+  expect((await preflight('/choirs/id/scores/id/assistant')).status).toBe(403);
   const range = new Request(`${origins.direct}/api/_entry/backup/choirs/id/file`, { headers: { range: 'bytes=0-127', origin: origins.direct, 'x-same-page-session': 'none' } });
   const streamed = await connectionBoundary(range, bindings, ctx(), async adapted => {
     expect(adapted.url).toBe(`${origins.backup}/api/choirs/id/file`);
