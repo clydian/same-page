@@ -38,7 +38,7 @@ it("rejects pre-removal responses even after another tab restores membership", a
   await waitFor(() => expect(length).toBe(0));
   await a.commit(initial.epoch, content, false, signal);
   await waitFor(() => expect(length).toBe(1));
-  await a.revoke();
+  await a.revoke(initial.epoch);
   await waitFor(() => expect(length).toBe(0));
   watch.unsubscribe();
   expect((await b.read()).data).toBeNull();

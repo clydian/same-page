@@ -7,7 +7,8 @@ import {
   createLocalWorkspace,
   withLocalWorkspaceTransaction,
 } from "../platform/local-workspace";
-import { announcementKeys, revokeAnnouncements } from "./keys";
+import { announcementKeys, membershipEpoch } from "../platform/membership-epoch";
+import { rememberDriveAccessRevoked } from "../score-library/local-drive-directory";
 
 type Snapshot = Bulletin & { history?: boolean };
 export function announcementStore(user: string, drive: string) {
@@ -17,7 +18,7 @@ export function announcementStore(user: string, drive: string) {
   let session: ReturnType<typeof captureLocalWorkspaceSession> | undefined;
   const scope = () =>
     (session ??= captureLocalWorkspaceSession(createLocalWorkspace(owner, drive, "announcements")));
-  const generation = async () => (await system.get(epoch))?.value;
+  const generation = () => membershipEpoch(owner, drive);
   const authorized = async () => {
     const directory = await driveDirectories.get(JSON.stringify([owner, drive]));
     return directory?.membership && !directory.accessRevoked && !directory.choir.isPreviewEntry;
@@ -42,8 +43,8 @@ export function announcementStore(user: string, drive: string) {
       );
     },
     read,
-    revoke: async () =>
-      withLocalWorkspaceTransaction(await scope(), "rw", [], () => revokeAnnouncements(owner, drive)),
+    revoke: async (expected: string) =>
+      rememberDriveAccessRevoked(await scope(), undefined, expected),
     commit: async (expected: string | undefined, fresh: Bulletin, history: boolean, signal: AbortSignal) =>
       withLocalWorkspaceTransaction(await scope(), "rw", [driveDirectories], async () => {
         if (expected !== (await generation()) || !(await authorized())) return false;

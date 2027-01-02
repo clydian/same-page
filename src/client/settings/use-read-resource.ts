@@ -1,3 +1,4 @@
+import { watchDriveRevocation } from "../platform/membership-epoch";
 import { navigationSessionSnapshot, onNavigationSessionChange, type DriveReadIdentity } from "./navigation-events";
 import { useNetworkStatus } from "../platform/use-network-status";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
@@ -11,6 +12,11 @@ export function useReadResource<T>(key: DriveReadIdentity, load: (signal: AbortS
   const readable = enabled && !session.paused;
   const resource = getReadResource<T>(key);
   const state = useSyncExternalStore(resource.subscribe, resource.getSnapshot);
+  useEffect(() => {
+    if (!key.owner || !key.driveId || !enabled) return;
+    const owner = key.owner.startsWith("user:") ? key.owner : `user:${key.owner}`;
+    return watchDriveRevocation(owner, key.driveId, resource.clear);
+  }, [key.owner, key.driveId, enabled, resource]);
   const loader = useRef(load);
   useEffect(() => { loader.current = load; }, [load]);
   const restoreLoader = useRef(restore);

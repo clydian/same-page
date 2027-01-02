@@ -13,14 +13,19 @@ export function materialFilePath(choirId: string, id: string) {
 }
 
 export class MaterialRequestError extends Error {
-  constructor(readonly status: number, readonly code?: string) { super("material_request_failed"); }
+  constructor(readonly status: number, readonly code?: string, readonly membershipRevoked = false) { super("material_request_failed"); }
   get confirmedDenial() { return confirmedDriveDenial(this.status, this.code); }
+}
+
+function materialError(response: Response, code?: string) {
+  return new MaterialRequestError(response.status, code,
+    response.status === 403 && code === "forbidden" && response.headers.get("X-Same-Page-Membership") === "revoked");
 }
 
 async function requireMaterialResponse(response: Response) {
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { error?: string } | null;
-    throw new MaterialRequestError(response.status, body?.error);
+    throw materialError(response, body?.error);
   }
   return response;
 }
@@ -47,7 +52,7 @@ export async function loadMaterials(choirId: string, folderId: string | undefine
   const response = await diagnosticFetch(path, { credentials: "include", signal, headers: materialOwnerHeader(owner) });
   if (!response.ok) {
     const error = await driveReadError(response);
-    if (isSettingsReadDenied(error)) throw new MaterialRequestError(error.status, error.code);
+    if (isSettingsReadDenied(error)) throw materialError(response, error.code);
     throw error;
   }
   return materialDirectorySchema.parse(await response.json());

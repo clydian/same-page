@@ -87,8 +87,10 @@ export function revalidateReadResources(affects: (identity: DriveReadIdentity) =
   for (const { identity, resource } of resources.values()) if (affects(identity)) resource.revalidate();
 }
 onDriveChange(impact => invalidateReadResources(impact.affects, impact.dropAuthority));
-export function revokeDriveReadResources(driveId: string) {
-  for (const { identity, resource } of resources.values()) if (identity.driveId === driveId) resource.clear();
+export function revokeDriveReadResources(driveId: string, ownerKey?: string) {
+  for (const { identity, resource } of resources.values()) {
+    if (identity.driveId === driveId && (!ownerKey || identity.owner === ownerKey || `user:${identity.owner}` === ownerKey)) resource.clear();
+  }
 }
 export function readResource<T>(key: DriveReadIdentity): T | null { return getReadResource<T>(key).getSnapshot().data; }
 export function failedRead<T>(previous: ReadState<T>, error: unknown): ReadState<T> {
