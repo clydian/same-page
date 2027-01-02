@@ -12,6 +12,9 @@ import {
   Tag,
   Users,
 } from "lucide-react";
+import { flushSync } from "react-dom";
+import { useExitLayer } from "../navigation/navigation-context";
+import { useUnsavedChangesGuard } from "../settings/use-unsaved-changes";
 import { useState, type FormEvent } from "react";
 import { fromAbsolute, parseDateTime } from "@internationalized/date";
 import { presets, type DriveEvent, type Schedule, type Details, type Occurrence } from "../../shared/events";
@@ -44,6 +47,19 @@ export function Editor({
   const { locale } = useAppLocale();
   // Background reads must never advance an open form's optimistic lock.
   const [event] = useState(latest);
+  const [dirty, setDirty] = useState(false);
+  const { confirmation, confirm } = useUnsavedChangesGuard({
+    dirty,
+    discard: event ? () => close() : () => flushSync(() => setDirty(false)),
+    saveState: { blocked: disabled, pending: saving, message: null },
+  });
+  function back() {
+    if (event && dirty) return confirm();
+    close();
+    return true;
+  }
+  // Existing events edit in place. New events leave via the guarded route.
+  useExitLayer(!!event, "editing", destination => destination || back());
   const localZone = deviceZone();
   const zone = event?.zone ?? localZone;
   const current = event ? laterRevisions(event, data.events) : [];
@@ -133,13 +149,17 @@ export function Editor({
       )
     ) {
       // Back remains available while saving. A late receipt must not navigate away again.
-      if (element.isConnected) close(event?.id ?? series + "-0");
+      if (element.isConnected) {
+        if (!event) flushSync(() => setDirty(false));
+        close(event?.id ?? series + "-0");
+      }
     } else if (event && slots[0].starts <= Date.now()) setError(true);
   }
   return (
-    <form className="ev-editor" onSubmit={(e) => void submit(e)}>
+    <form className="ev-editor" onChange={() => setDirty(true)} onSubmit={(e) => void submit(e)}>
+      {confirmation}
       <header className="task-header">
-        <button className="icon-button" type="button" aria-label={t.back} onClick={() => close()}>
+        <button className="icon-button" type="button" aria-label={t.back} onClick={() => void back()}>
           <ArrowLeft size={22} aria-hidden="true" />
         </button>
         <div className="task-header-heading">

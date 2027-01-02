@@ -1,3 +1,6 @@
+import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
+import { NavigationProvider } from "../navigation/navigation";
+import { useAppNavigation } from "../navigation/navigation-context";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { DriveEvent } from "../../shared/events";
@@ -69,4 +72,43 @@ it("creates an uncategorized event without collecting replies or attendance by d
   expect(screen.getByLabelText("分类")).toHaveValue("");
   fireEvent.click(screen.getByRole("button", { name: "保存" }));
   expect(save.mock.calls[0][0].details).toMatchObject({ category: "", rsvp: false, attendance: false });
+});
+
+it("keeps an offline event draft until the user explicitly discards it", async () => {
+  const save = vi.fn(), close = vi.fn();
+  const event: DriveEvent = {
+    id: "event", series: "series", revision: 1, title: "合排", place: "", note: "", category: "",
+    starts: Date.now() + 3600000, ends: Date.now() + 7200000, zone: "UTC",
+    rsvp: false, attendance: false, resources: [], invite: null, people: [], cancelled: 0, completed: 0,
+  };
+  render(<Editor event={event} disabled save={save} close={close}
+    data={{ events: [event], members: [], resources: [], actor: "owner", take: true, edit: true }} />);
+  const title = screen.getByLabelText("活动名称");
+  fireEvent.change(title, { target: { value: "春季合排" } });
+  const back = screen.getByRole("button", { name: "返回" });
+  fireEvent.click(back);
+  fireEvent.click(screen.getByRole("button", { name: "继续编辑" }));
+  expect(title).toHaveValue("春季合排");
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(back);
+  fireEvent.click(screen.getByRole("button", { name: "放弃修改" }));
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("asks only once when leaving a new event through the header and router", async () => {
+  function NewEvent() {
+    const navigation = useAppNavigation();
+    return <Editor disabled save={vi.fn()} close={() => navigation.back("/events")}
+      data={{ events: [], members: [], resources: [], actor: "owner", take: true, edit: true }} />;
+  }
+  const router = createMemoryRouter([{ element: <NavigationProvider><Outlet /></NavigationProvider>, children: [
+    { path: "/events", element: <h1>日程</h1> },
+    { path: "/events/new", element: <NewEvent /> },
+  ] }], { initialEntries: ["/events", "/events/new"] });
+  render(<RouterProvider router={router} />);
+  fireEvent.change(screen.getByLabelText("活动名称"), { target: { value: "合排" } });
+  fireEvent.click(screen.getByRole("button", { name: "返回" }));
+  fireEvent.click(await screen.findByRole("button", { name: "放弃修改" }));
+  expect(await screen.findByRole("heading", { name: "日程" })).toBeInTheDocument();
 });
