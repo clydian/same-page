@@ -89,6 +89,7 @@
   "noScores": "Esta partitura ainda não tem uma versão reproduzível.",
   "askForPlayableScore": "Peça a um membro com permissão de envio para anexar um arquivo MusicXML ou MXL.",
   "uploadPlayableScore": "Anexar um arquivo MusicXML ou MXL",
+  "splitRatio": "Proporção da comparação",
   "compareRatio": "Ajustar a divisão da comparação (clique duas vezes para redefinir)",
   "ok": "Entendi",
   "on": "Sim",

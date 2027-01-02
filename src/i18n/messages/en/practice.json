@@ -89,6 +89,7 @@
   "noScores": "This score has no playable version yet.",
   "askForPlayableScore": "Ask a member with upload permission to attach a MusicXML or MXL file.",
   "uploadPlayableScore": "Upload a MusicXML or MXL attachment",
+  "splitRatio": "Comparison split",
   "compareRatio": "Adjust the comparison split (double-click to reset)",
   "ok": "Got it",
   "on": "On",

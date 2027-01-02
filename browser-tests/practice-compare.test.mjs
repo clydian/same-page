@@ -102,14 +102,15 @@ test(`comparison keeps independent PDF and XML viewports (chromium)`, { timeout:
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
   // Pointer dragging, keyboard, reset, separate orientation preferences.
-  const splitRange = page.getByRole('slider', { name: /调整对照比例/ });
+  const splitRange = page.getByRole('slider', { name: '对照比例', exact: true });
   await separator.tap();
-  const track = await splitRange.boundingBox();
-  await page.touchscreen.tap(track.x + track.width * .25, track.y + track.height / 2);
-  await expect.poll(async () => Number(await separator.getAttribute('aria-valuenow'))).toBeLessThan(45);
-  await page.keyboard.press('Escape');
-  await separator.dblclick();
   await expect(splitRange).toBeHidden();
+  await page.getByRole('button', { name: '练习设置', exact: true }).tap();
+  const track = await splitRange.boundingBox();
+  await splitRange.tap({ position: { x: track.width * .25, y: track.height / 2 } });
+  await page.getByRole('button', { name: '关闭练习设置', exact: true }).tap();
+  await expect.poll(async () => Number(await separator.getAttribute('aria-valuenow'))).toBeLessThan(45);
+  await separator.dblclick();
   await expect(separator).toHaveAttribute('aria-valuenow', '50');
   // The ratio updates before the animation frame that moves the handle.
   await expect.poll(async () => { const a = await pdf.boundingBox(), b = await xml.boundingBox(); return Math.abs(a.height-b.height); }).toBeLessThan(2);

@@ -89,6 +89,7 @@
   "noScores": "この楽譜にはまだ再生できる版がありません。",
   "askForPlayableScore": "アップロード権限のあるメンバーに MusicXML または MXL ファイルの添付を依頼してください。",
   "uploadPlayableScore": "MusicXML または MXL ファイルを添付",
+  "splitRatio": "比較表示の比率",
   "compareRatio": "比較表示の幅を調整（ダブルクリックで均等に戻す）",
   "ok": "閉じる",
   "on": "オン",

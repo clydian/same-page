@@ -1,5 +1,6 @@
-import { usePositionHandle } from "../components/use-position-handle";
-import { Grid2X2, Maximize2, Minus, X } from "lucide-react";
+import { Button, MenuItem, Modal, ModalOverlay, Popover } from "react-aria-components";
+import { Dialog, Menu } from "../navigation/overlays";
+import { ArrowUpToLine, ArrowDownToLine, MousePointer2, Grid2X2, Maximize2, Minus, X } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { ReaderToolButton } from "./reader-tool-button";
 import { useMessages } from "../../i18n";
@@ -70,7 +71,11 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
   const { Panel } = tools[tool];
   const bounds = useInputVisibility("overlay");
   const panel = useRef<HTMLElement>(null);
-  const grab = useRef<{ pointer: number; x: number; y: number } | null>(null);
+  const grip = useRef<HTMLButtonElement>(null);
+  const moved = useRef(false);
+  const [menu, setMenu] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const grab = useRef<{ pointer: number; startX: number; startY: number; x: number; y: number } | null>(null);
   // The same fraction of the available travel survives rotation and keyboard resize.
   const [{ x, y }, move] = useState({ x: .5, y: 1 });
   const vertical = tool === "piano";
@@ -78,15 +83,27 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
   const [minimized, setMinimized] = useState(false);
   useExitLayer(!hidden, "overlay", () => { onClose(); return true; });
 
-  const handle = usePositionHandle(!hidden);
   const moveLabel = t(vertical ? "moveToolVertically" : "moveTool");
+
+  function place(clientX: number, clientY: number, offsetX: number, offsetY: number) {
+    if (!panel.current?.parentElement) return;
+    const rect = panel.current.parentElement.getBoundingClientRect();
+    const size = panel.current.getBoundingClientRect();
+    move({
+      x: vertical || rect.width <= size.width ? x : clamp((clientX - rect.left - offsetX) / (rect.width - size.width)),
+      y: rect.height <= size.height ? y : clamp((clientY - rect.top - offsetY) / (rect.height - size.height)),
+    });
+  }
+
   return <div ref={bounds} className="reader-tool-bounds" hidden={hidden}>
     <section ref={panel} className="reader-tool-panel" role="dialog" aria-label={label} data-tool={tool} data-minimized={minimized || undefined}
       style={{ left: `${x * 100}%`, top: `${y * 100}%`, transform: `translate(${-x * 100}%, ${-y * 100}%)` }}
       onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) onClose(); }}>
       <header data-no-native-selection>
         <strong>{label}</strong>
-        <button type="button" className="reader-tool-grip" aria-label={moveLabel} {...handle.trigger}
+        <button ref={grip} type="button" className="reader-tool-grip" aria-label={moveLabel}
+          aria-haspopup="menu" aria-expanded={menu}
+          onClick={event => { if (!event.detail || !moved.current) setMenu(true); }}
           onKeyDown={event => {
             const nextY = { ArrowUp: y - .1, ArrowDown: y + .1, Home: 1, End: 0 }[event.key];
             const nextX = vertical ? undefined : { ArrowLeft: x - .1, ArrowRight: x + .1 }[event.key];
@@ -97,18 +114,17 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
           onPointerDown={event => {
             if (!event.isPrimary || event.button !== 0 || !panel.current) return;
             const rect = panel.current.getBoundingClientRect();
-            grab.current = { pointer: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
-            handle.begin(event);
+            moved.current = false;
+            grab.current = { pointer: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX - rect.left, y: event.clientY - rect.top };
+            event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onLostPointerCapture={event => { if (grab.current?.pointer === event.pointerId) grab.current = null; }}
           onPointerMove={event => {
-            if (grab.current?.pointer !== event.pointerId || !panel.current?.parentElement || !handle.dragging(event)) return;
-            const rect = panel.current.parentElement.getBoundingClientRect();
-            const size = panel.current.getBoundingClientRect();
-            move({
-              x: vertical || rect.width <= size.width ? x : clamp((event.clientX - rect.left - grab.current.x) / (rect.width - size.width)),
-              y: rect.height <= size.height ? y : clamp((event.clientY - rect.top - grab.current.y) / (rect.height - size.height)),
-            });
+            const start = grab.current;
+            if (start?.pointer !== event.pointerId) return;
+            if (!moved.current && Math.hypot(event.clientX - start.startX, event.clientY - start.startY) < 4) return;
+            moved.current = true;
+            place(event.clientX, event.clientY, start.x, start.y);
           }} />
         {canMinimize && <ReaderToolButton placement="top" aria-label={t(minimized ? "expandTool" : "minimizeTool", { tool: label })}
           aria-expanded={!minimized} onPress={() => setMinimized(value => !value)}>
@@ -118,13 +134,30 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
       </header>
       <Suspense fallback={<div className="reader-tool-loading" role="status">{t("preparing")}</div>}><Panel hidden={hidden} minimized={minimized} /></Suspense>
     </section>
-    {!hidden && <div {...handle.popover} aria-label={moveLabel}>
-      {!vertical && <label className="reader-tool-horizontal">{t("moveToolHorizontally")}
-        <input type="range" value={Math.round(x * 100)} onChange={event => move({ x: event.target.valueAsNumber / 100, y })} />
-      </label>}
-      <label>{t("moveToolVertically")}
-        <input type="range" value={Math.round((1 - y) * 100)} onChange={event => move({ x, y: 1 - event.target.valueAsNumber / 100 })} />
-      </label>
-    </div>}
+    <Popover className="annotation-dock-menu" triggerRef={grip} isOpen={!hidden && menu} onOpenChange={setMenu} placement="top" offset={6}>
+      <Menu aria-label={moveLabel} onAction={id => {
+        setMenu(false);
+        if (id === "place") setPlacing(true);
+        else move({ x, y: id === "top" ? 0 : 1 });
+      }}>
+        {y > 0 && <MenuItem id="top"><ArrowUpToLine size={18} />{t("toolTop")}</MenuItem>}
+        {y < 1 && <MenuItem id="bottom"><ArrowDownToLine size={18} />{t("toolBottom")}</MenuItem>}
+        <MenuItem id="place"><MousePointer2 size={18} />{t("toolPlace")}</MenuItem>
+      </Menu>
+    </Popover>
+    {placing && !hidden && <ModalOverlay isOpen className="reader-tool-placement" onOpenChange={setPlacing}
+      onClick={event => {
+        event.stopPropagation();
+        if (event.target !== event.currentTarget || !panel.current) return;
+        place(event.clientX, event.clientY, panel.current.offsetWidth / 2, panel.current.offsetHeight / 2);
+        setPlacing(false);
+      }}>
+      <Modal className="reader-placement-prompt">
+        <Dialog aria-label={moveLabel}>
+          <span>{t("toolPlace")}</span>
+          <Button autoFocus onPress={() => setPlacing(false)}>{t("cancel")}</Button>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>}
   </div>;
 }

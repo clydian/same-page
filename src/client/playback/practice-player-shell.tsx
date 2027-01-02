@@ -49,6 +49,7 @@ export function PracticePlayerShell(props: Props) {
   const speedTrigger = useRef<HTMLButtonElement>(null);
   const panelTrigger = panel === 'settings' ? settingsTrigger : panel === 'speed' ? speedTrigger : positionTrigger;
   const popover = useRef<HTMLElement>(null);
+  const [splitSettings, setSplitSettings] = useState<HTMLDivElement | null>(null);
   const panelScroll = useRef<HTMLDivElement>(null);
   const [popoverBoundary, setPopoverBoundary] = useState<HTMLDivElement | null>(null);
   usePracticePopoverHeight(popover, panelTrigger, panel !== null, popoverBoundary);
@@ -100,7 +101,7 @@ export function PracticePlayerShell(props: Props) {
     <Tooltip className="practice-tooltip" placement="top">{label}</Tooltip>
   </TooltipTrigger>;
   return <>
-    {!props.embedded && isXml && source && <PracticeSplit active={view === 'compare'} ownerKey={source.ownerKey} />}
+    {!props.embedded && isXml && source && <PracticeSplit settings={splitSettings} active={view === 'compare'} ownerKey={source.ownerKey} />}
     {isXml && <header className="practice-header" aria-label={t("practiceReading")} data-no-native-selection data-floating={!props.embedded || undefined} ref={header}>
       <div id="practice-view-controls" className="practice-header-tools" hidden={toolsCollapsed}>
       {props.embedded ? <strong>{props.embeddedTitle ?? t("candidatePreview")}</strong> : <MenuTrigger>
@@ -159,6 +160,7 @@ export function PracticePlayerShell(props: Props) {
       <Dialog className="practice-panel" data-no-native-selection aria-label={panel === 'settings' ? t("settings") : panel === 'speed' ? t("adjustSpeed") : isXml ? t("findMeasure") : t("findTime")}>
         <header><div><strong>{panel === 'settings' ? t("settings") : panel === 'speed' ? t("adjustSpeed") : isXml ? t("findMeasure") : t("findTime")}</strong></div><Button className="practice-icon" aria-label={panel === 'settings' ? t("closeSettings") : panel === 'speed' ? t("closeSpeed") : t("closeLocator")} onPress={() => setPanel(null)}><X size={18} aria-hidden="true" /></Button></header>
         <div ref={panelScroll} className="practice-panel-content">
+          {panel === 'settings' && view === 'compare' && <div ref={setSplitSettings} />}
           {panel === 'settings' ? props.children : panel === 'speed' ? <PracticeSpeed speed={props.speed ?? 1} tempo={props.tempo} ready={props.ready} setSpeed={value => props.setSpeed?.(value)} /> : <PositionLocator timeline={props.timeline} isXml={isXml} close={() => setPanel(null)} />}
         </div>
       </Dialog>

@@ -1,4 +1,4 @@
-import { usePositionHandle } from "../components/use-position-handle";
+import { createPortal } from "react-dom";
 import { useMessages } from "../../i18n";
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useElementSize } from '../reader/use-element-size';
@@ -14,7 +14,7 @@ function readRatio(ownerKey: string, direction: Direction) {
 }
 
 // One measured frame supplies both PDF and XML bounds without remounting the player.
-export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey: string }) {
+export function PracticeSplit({ active, ownerKey, settings }: { active: boolean; ownerKey: string; settings: HTMLDivElement | null }) {
   const t = useMessages("practice");
   const frame = useRef<HTMLDivElement>(null);
   const size = useElementSize(frame);
@@ -23,7 +23,6 @@ export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey:
   const extent = Math.max(1, (direction === 'columns' ? size.width : size.height) - GAP);
   const minimum = Math.min(0.4, (direction === 'columns' ? 240 : 160) / extent);
   const ratio = Math.max(minimum, Math.min(1 - minimum, ratios[direction]));
-  const handle = usePositionHandle(active);
   const values = t("splitValues", { pdf: Math.round(ratio * 100), reflow: 100 - Math.round(ratio * 100) });
   const change = (value: number) => {
     const next = Math.max(minimum, Math.min(1 - minimum, value));
@@ -45,7 +44,6 @@ export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey:
   return <div className="practice-split-frame" ref={frame} aria-hidden={!active || undefined}>
     {active && <div
       className="practice-split-handle"
-      {...handle.trigger}
       role="separator"
       tabIndex={0}
       aria-label={t("compareRatio")}
@@ -54,13 +52,8 @@ export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey:
       aria-valuemax={Math.round((1 - minimum) * 100)}
       aria-valuenow={Math.round(ratio * 100)}
       aria-valuetext={values}
-      onDoubleClick={() => { handle.close(); change(0.5); }}
+      onDoubleClick={() => change(0.5)}
       onKeyDown={event => {
-        if (event.key === ' ') {
-          event.preventDefault(); event.stopPropagation();
-          event.currentTarget.click();
-          return;
-        }
         const decrease = direction === 'columns' ? 'ArrowLeft' : 'ArrowUp';
         const increase = direction === 'columns' ? 'ArrowRight' : 'ArrowDown';
         if (![decrease, increase, 'Home', 'End', 'Enter'].includes(event.key)) return;
@@ -71,21 +64,21 @@ export function PracticeSplit({ active, ownerKey }: { active: boolean; ownerKey:
         if (!event.isPrimary || event.button !== 0) return;
         event.preventDefault();
         event.currentTarget.focus({ preventScroll: true });
-        handle.begin(event);
+        event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={event => {
-        if (!handle.dragging(event)) return;
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
         const bounds = frame.current?.getBoundingClientRect();
         if (bounds) change(((direction === 'columns' ? event.clientX - bounds.left : event.clientY - bounds.top) - GAP / 2) / extent);
       }}
       onPointerUp={event => { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); }}
     ><span /></div>}
-    {active && <div {...handle.popover} aria-label={t("compareRatio")}>
-      <label>{values}
-        <input type="range" min={Math.round(minimum * 100)} max={Math.round((1 - minimum) * 100)}
-          aria-label={t("compareRatio")} aria-valuetext={values} value={Math.round(ratio * 100)}
-          onChange={event => change(event.target.valueAsNumber / 100)} />
-      </label>
-    </div>}
+    {active && settings && createPortal(
+      <label className="practice-field">
+        <span>{t("splitRatio")} · {values}</span>
+        <input type="range" aria-label={t("splitRatio")} aria-valuetext={values}
+          min={Math.round(minimum * 100)} max={Math.round((1 - minimum) * 100)}
+          value={Math.round(ratio * 100)} onChange={event => change(event.target.valueAsNumber / 100)} />
+      </label>, settings)}
   </div>;
 }

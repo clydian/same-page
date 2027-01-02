@@ -89,6 +89,7 @@
   "noScores": "이 악보에는 아직 재생할 수 있는 버전이 없습니다.",
   "askForPlayableScore": "업로드 권한이 있는 멤버에게 MusicXML 또는 MXL 파일을 첨부해 달라고 요청하세요.",
   "uploadPlayableScore": "MusicXML 또는 MXL 파일 첨부",
+  "splitRatio": "비교 비율",
   "compareRatio": "비교 영역 크기 조절(두 번 클릭해 초기화)",
   "ok": "확인",
   "on": "켬",

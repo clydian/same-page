@@ -89,6 +89,7 @@
   "noScores": "Cette partition n’a pas encore de version jouable.",
   "askForPlayableScore": "Demandez à un membre autorisé à importer des fichiers de joindre un fichier MusicXML ou MXL.",
   "uploadPlayableScore": "Joindre un fichier MusicXML ou MXL",
+  "splitRatio": "Répartition",
   "compareRatio": "Ajuster la répartition de la comparaison (double-clic pour réinitialiser)",
   "ok": "Compris",
   "on": "Activé",
