@@ -36,7 +36,7 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
   const [overrides, setOverrides] = useState<Record<string, string[]>>({});
   const [progress, setProgress] = useState<number>();
   const [error, setError] = useState<string>();
-  const [result, setResult] = useState<string>();
+  const [result, setResult] = useState<{ url: string; file: File; shareable: boolean }>();
   const [preview, setPreview] = useState(false);
   const observation = useRef<{ unsubscribe(): void } | null>(null);
   const output = useRef<string | null>(null);
@@ -95,8 +95,12 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
       }));
       const { blob, check } = await mergeFolderPdfs({ choirId, online, sources, selections, userId, signal: controller.signal, onProgress: setProgress });
       controller.signal.throwIfAborted();
-      output.current = URL.createObjectURL(blob);
-      setResult(output.current);
+      const file = new File([blob], scorePdfFileName(name), { type: blob.type });
+      output.current = URL.createObjectURL(file);
+      let shareable = false;
+      try { shareable = typeof navigator.share === "function" && navigator.canShare?.({ files: [file] }) === true; }
+      catch { /* Download is always available. */ }
+      setResult({ url: output.current, file, shareable });
       observation.current = liveQuery(check).subscribe({
         error: () => {
           resetResult();
@@ -105,6 +109,7 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
       });
     } catch (failure) {
       if (controller.signal.aborted) return;
+      controller.abort(); // Stop any outstanding read-ahead.
       if (failure instanceof FolderPdfError) {
         setError(t(failure.missing ? "materials.exportFileMissing" : "materials.exportFileFailed", { name: failure.fileName }));
       } else setError(failure instanceof ExportError ? reader(failure.messageId) : t("materials.exportFailed"));
@@ -115,9 +120,20 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
     }
   }
 
+  async function share(file: File) {
+    setError(undefined);
+    try { await navigator.share({ files: [file] }); }
+    catch (failure) {
+      if (output.current === result?.url && !(failure instanceof Error && failure.name === "AbortError")) {
+        setError(reader("exportShareFailed"));
+      }
+    }
+  }
+
+  const download = result && <a href={result.url} download={result.file.name} className="primary-link">{reader("downloadPdf")}</a>;
   return <LibraryTaskDialog title={t("materials.export")} size="tall" onClose={onClose} busy={busy}>
     <div className="export-dialog folder-export">
-      {result && preview ? <AttachmentPdfPreview url={result} /> : <div className="folder-export-settings">
+      <div className="folder-export-settings">
         <div className="folder-export-contents">
           <strong>{name}</strong>
           {setlist && <p>{t("materials.exportAll", { count: sources.length })}</p>}
@@ -170,16 +186,33 @@ export default function FolderExportDialog({ setlist, choirId, online, name, ent
         </div>}
         {unavailable && <p role="alert">{t("materials.exportFileFailed", { name: unavailable.name })}</p>}
         {error && <p role="alert">{error}</p>}
-        {busy && <LoadingStatus>{t("materials.progress", { done: progress ?? 0, count: sources.length })}</LoadingStatus>}
-      </div>}
+      </div>
       <div className="material-actions folder-export-actions">
-        {busy ? <Button className="secondary-button" onPress={() => exporting.current?.abort()}>{t("cancel")}</Button>
+        {busy ? <>
+          <div className="folder-export-progress" role="status">
+            {progress === sources.length ? <LoadingStatus>{t("libraryExportPreparing")}</LoadingStatus> : <>
+              {t("materials.progress", { done: progress, count: sources.length })}
+              <progress aria-hidden="true" max={sources.length} value={progress} />
+            </>}
+          </div>
+          <Button className="secondary-button" onPress={() => exporting.current?.abort()}>{t("cancel")}</Button>
+        </>
           : result ? <>
-            <Button className="secondary-button" onPress={() => setPreview(value => !value)}>{t(preview ? "materials.closePreview" : "materials.openPdf")}</Button>
-            <a href={result} download={scorePdfFileName(name)} className="primary-link">{reader("downloadPdf")}</a>
+            <Button className="secondary-button" onPress={() => setPreview(true)}>{t("materials.openPdf")}</Button>
+            {result.shareable && <Button className="secondary-button" onPress={() => void share(result.file)}>{reader("share")}</Button>}
+            {download}
           </> : <Button className="primary-button" isDisabled={Boolean(unavailable) || includeNotes && !layers}
             onPress={() => void generate()}>{t("materials.generate")}</Button>}
       </div>
+      {result && preview && <LibraryTaskDialog title={result.file.name} size="tall" onClose={() => setPreview(false)}>
+        <div className="export-dialog folder-export">
+          <AttachmentPdfPreview url={result.url} />
+          <div className="material-actions folder-export-actions">
+            <Button className="secondary-button" onPress={() => setPreview(false)}>{t("materials.closePreview")}</Button>
+            {download}
+          </div>
+        </div>
+      </LibraryTaskDialog>}
     </div>
   </LibraryTaskDialog>;
 }

@@ -73,7 +73,7 @@ export async function mergeFolderPdfs({
   const authenticated = online ? userId : null;
   // Hold the local Blobs, not every decoded PDF. A later directory refresh or
   // replacement cannot evict a source while another file downloads.
-  const files = [];
+  const files: Array<() => Promise<ArrayBuffer | null>> = [];
   for (const { entry, score, name } of sources) {
     signal.throwIfAborted();
     try {
@@ -99,14 +99,31 @@ export async function mergeFolderPdfs({
     }
   }
   const merged = await PDFDocument.create();
+  // Read one file ahead. Keep PDF decoding and page insertion ordered and
+  // bound the amount of unprocessed input even for very long setlists.
+  async function read(index: number) {
+    try {
+      await checkAccess();
+      return { bytes: await files[index]() };
+    } catch (error) {
+      // The preceding item might fail before this promise is consumed.
+      return { error };
+    }
+  }
+  let pending = sources.length ? read(0) : undefined;
   for (const [index, { entry, score, name }] of sources.entries()) {
     signal.throwIfAborted();
     try {
-      await checkAccess();
-      let bytes = await files[index]();
+      const current = pending!;
+      if (index + 1 < sources.length) pending = read(index + 1);
+      const input = await current;
+      signal.throwIfAborted();
+      if ("error" in input) throw input.error;
+      let bytes = input.bytes;
       if (!bytes) throw new FolderPdfError(name, true);
       const notes = captured.get(entry.id);
-      if (notes && score) bytes = await annotate(bytes, score.currentVersion.id, notes, signal);
+      // PDF.js transfers its buffer. Concurrent references may share a download.
+      if (notes && score) bytes = await annotate(bytes.slice(0), score.currentVersion.id, notes, signal);
       signal.throwIfAborted();
       const pdf = await PDFDocument.load(bytes);
       if (!pdf.getPageCount()) throw new Error("folder_export_empty");
