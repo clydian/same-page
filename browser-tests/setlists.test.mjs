@@ -155,6 +155,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   const deepLink = page.url();
   // Temporary review capture for this PR, using only the isolated synthetic fixture.
   const shot = async (name, view = page) => {
+    if (name !== "06-self" && !["08-batch", "09-root", "10-after"].includes(name)) return;
     const jpeg = await view.screenshot({ type: "jpeg", quality: 85, animations: "disabled" });
     for (const line of jpeg.toString("base64").match(/.{1,4000}/g)) console.log("MATERIAL_VIEW", name, line);
   };
@@ -203,7 +204,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
     if (name === "排练") await expect(dialog.getByRole("button", { name, exact: true })).toBeDisabled();
     if (name === "排练") {
       await expect(dialog.getByRole("button", { name: destination, exact: true })).toBeVisible();
-      await shot("06-self");
+      await shot("06-self", dialog);
     }
     await dialog.getByRole("button", { name: destination, exact: true }).click();
     if (name === "联排") {
@@ -238,11 +239,12 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await context.setOffline(false);
   await page.setViewportSize({ width: 1280, height: 800 });
   const second = crypto.randomUUID();
-  assert.equal((await context.request.post(api, { headers, data: {
-    id: second, name: "集合时间", kind: "text", parentId: folderB, text: "上午",
-  } })).status(), 201);
+  const pdf = createSampleScorePdf("Meeting");
+  const fileUrl = api + "/file/" + second;
+  assert.equal((await context.request.put(fileUrl + "?name=" + encodeURIComponent("集合时间.pdf") + "&folder=" + folderB,
+    { headers, data: pdf })).status(), 201);
   await page.goto(drive + "/materials/" + folderB);
-  await expect(button("集合时间 的操作")).toBeVisible();
+  await expect(button("集合时间.pdf 的操作")).toBeVisible();
   await button("文件夹操作").click();
   await menu("选择").click();
   for (const name of ["集合时间", "排练须知"]) await page.getByRole("checkbox", { name }).check();
@@ -263,6 +265,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   assert.deepEqual((await root()).map(row => row.id).sort(), [note, second, folderB].sort());
   await page.goto(drive + "/materials");
   await expect(button("排练须知 的操作")).toBeVisible();
+  assert.deepEqual(await (await context.request.get(fileUrl)).body(), Buffer.from(pdf));
   await shot("10-after");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(deepLink);
