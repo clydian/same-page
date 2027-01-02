@@ -502,6 +502,7 @@
   "dockLeft": "左に固定",
   "dockRight": "右に固定",
   "moveTool": "ツールを移動",
+  "moveToolHorizontally": "ツールを左右に移動",
   "moveToolVertically": "ツールを上下に移動",
   "tools": "ツール",
   "trashedOfflineCopyRetained": "楽譜はごみ箱に移動されました。オフラインコピーと未同期の書き込みは端末に残っています。楽譜を復元すると同期できます。",

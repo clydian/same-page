@@ -502,6 +502,7 @@
   "dockLeft": "固定到左侧",
   "dockRight": "固定到右侧",
   "moveTool": "移动工具",
+  "moveToolHorizontally": "左右移动工具",
   "moveToolVertically": "上下移动工具",
   "tools": "工具",
   "trashedOfflineCopyRetained": "乐谱已移入回收站。本机离线副本和未同步笔记仍保留，恢复后可继续同步。",

@@ -502,6 +502,7 @@
   "dockLeft": "Fixar à esquerda",
   "dockRight": "Fixar à direita",
   "moveTool": "Mover a ferramenta",
+  "moveToolHorizontally": "Mover a ferramenta para a esquerda ou direita",
   "moveToolVertically": "Mover a ferramenta para cima ou para baixo",
   "tools": "Ferramentas",
   "trashedOfflineCopyRetained": "A partitura foi movida para a lixeira. A cópia offline local e as notas não sincronizadas ainda são retidas e podem ser sincronizadas após a recuperação.",

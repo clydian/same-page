@@ -12,7 +12,7 @@
 }
 
 .reader-tool-rail button,
-.reader-tool-panel :is(header, .reader-piano-shift) > button:not(.primary-button) {
+.reader-tool-panel :is(header, .reader-piano-shift) > button:not(.primary-button, .reader-tool-grip) {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -27,7 +27,7 @@
 }
 
 .reader-tool-rail button:is([data-hovered], [data-pressed], [aria-expanded="true"], [aria-pressed="true"]),
-.reader-tool-panel :is(header, .reader-piano-shift) > button:not(.primary-button):is(:hover, :active) { background: var(--reader-selected); }
+.reader-tool-panel :is(header, .reader-piano-shift) > button:not(.primary-button, .reader-tool-grip):is(:hover, :active) { background: var(--reader-selected); }
 .reader-tool-panel button:disabled { opacity: .4; }
 
 .reader-tool-bounds {
@@ -38,6 +38,11 @@
   right: max(4px, var(--safe-right));
   height: calc(min(100%, var(--input-viewport-height, 100%)) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom)));
   pointer-events: none;
+}
+
+.reader-tool-bounds:has(> .reader-tool-panel) { container-type: inline-size; }
+@container (width <= 336px) {
+  .reader-tool-panel:not([data-minimized]) + .position-controls .reader-tool-horizontal { display: none; }
 }
 
 .reader-tool-panel {
@@ -72,6 +77,11 @@
   white-space: nowrap;
 }
 
+.reader-tool-panel .reader-tool-grip {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
 .reader-tool-grip {
   position: absolute;
   top: 0;

@@ -1,3 +1,4 @@
+import { usePositionHandle } from "../components/use-position-handle";
 import { Grid2X2, Maximize2, Minus, X } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { ReaderToolButton } from "./reader-tool-button";
@@ -77,15 +78,15 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
   const [minimized, setMinimized] = useState(false);
   useExitLayer(!hidden, "overlay", () => { onClose(); return true; });
 
+  const handle = usePositionHandle(!hidden);
+  const moveLabel = t(vertical ? "moveToolVertically" : "moveTool");
   return <div ref={bounds} className="reader-tool-bounds" hidden={hidden}>
     <section ref={panel} className="reader-tool-panel" role="dialog" aria-label={label} data-tool={tool} data-minimized={minimized || undefined}
       style={{ left: `${x * 100}%`, top: `${y * 100}%`, transform: `translate(${-x * 100}%, ${-y * 100}%)` }}
       onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) onClose(); }}>
       <header data-no-native-selection>
         <strong>{label}</strong>
-        <div className="reader-tool-grip" role="slider" tabIndex={0} aria-label={t(vertical ? "moveToolVertically" : "moveTool")}
-          aria-orientation="vertical" aria-valuenow={Math.round((1 - y) * 100)}
-          aria-valuetext={vertical ? undefined : `↔ ${Math.round(x * 100)}%, ↕ ${Math.round((1 - y) * 100)}%`}
+        <button type="button" className="reader-tool-grip" aria-label={moveLabel} {...handle.trigger}
           onKeyDown={event => {
             const nextY = { ArrowUp: y - .1, ArrowDown: y + .1, Home: 1, End: 0 }[event.key];
             const nextX = vertical ? undefined : { ArrowLeft: x - .1, ArrowRight: x + .1 }[event.key];
@@ -97,11 +98,11 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
             if (!event.isPrimary || event.button !== 0 || !panel.current) return;
             const rect = panel.current.getBoundingClientRect();
             grab.current = { pointer: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
-            event.currentTarget.setPointerCapture(event.pointerId);
+            handle.begin(event);
           }}
           onLostPointerCapture={event => { if (grab.current?.pointer === event.pointerId) grab.current = null; }}
           onPointerMove={event => {
-            if (grab.current?.pointer !== event.pointerId || !panel.current?.parentElement) return;
+            if (grab.current?.pointer !== event.pointerId || !panel.current?.parentElement || !handle.dragging(event)) return;
             const rect = panel.current.parentElement.getBoundingClientRect();
             const size = panel.current.getBoundingClientRect();
             move({
@@ -117,5 +118,13 @@ function ReaderToolPanel({ tool, hidden, onClose }: { tool: ReaderTool; hidden: 
       </header>
       <Suspense fallback={<div className="reader-tool-loading" role="status">{t("preparing")}</div>}><Panel hidden={hidden} minimized={minimized} /></Suspense>
     </section>
+    {!hidden && <div {...handle.popover} aria-label={moveLabel}>
+      {!vertical && <label className="reader-tool-horizontal">{t("moveToolHorizontally")}
+        <input type="range" value={Math.round(x * 100)} onChange={event => move({ x: event.target.valueAsNumber / 100, y })} />
+      </label>}
+      <label>{t("moveToolVertically")}
+        <input type="range" value={Math.round((1 - y) * 100)} onChange={event => move({ x, y: 1 - event.target.valueAsNumber / 100 })} />
+      </label>
+    </div>}
   </div>;
 }

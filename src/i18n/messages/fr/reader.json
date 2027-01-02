@@ -502,6 +502,7 @@
   "dockLeft": "Ancrer à gauche",
   "dockRight": "Ancrer à droite",
   "moveTool": "Déplacer l’outil",
+  "moveToolHorizontally": "Déplacer l’outil vers la gauche ou la droite",
   "moveToolVertically": "Déplacer l’outil vers le haut ou le bas",
   "tools": "Outils",
   "trashedOfflineCopyRetained": "La partition a été déplacée vers la corbeille. La copie locale hors ligne et les notes non synchronisées sont toujours conservées et peuvent être synchronisées après la récupération.",

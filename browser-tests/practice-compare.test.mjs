@@ -103,9 +103,19 @@ test(`comparison keeps independent PDF and XML viewports (chromium)`, { timeout:
   await expect(separator).toHaveAttribute('aria-orientation', 'horizontal');
   // Pointer dragging, keyboard, reset, separate orientation preferences.
   await expect.poll(async () => { const a = await pdf.boundingBox(), b = await xml.boundingBox(); return Math.abs(a.height-b.height); }).toBeLessThan(2);
+  const splitRange = page.getByRole('slider', { name: /调整对照比例/ });
+  await separator.tap();
+  const track = await splitRange.boundingBox();
+  await page.touchscreen.tap(track.x + track.width * .25, track.y + track.height / 2);
+  await expect.poll(async () => Number(await separator.getAttribute('aria-valuenow'))).toBeLessThan(45);
+  await page.keyboard.press('Escape');
+  await separator.dblclick();
+  await expect(splitRange).toBeHidden();
+  await expect(separator).toHaveAttribute('aria-valuenow', '50');
   const handle = await separator.boundingBox();
   await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
   await page.mouse.down(); await page.mouse.move(195, handle.y + 80, { steps: 10 }); await page.mouse.up();
+  await expect(splitRange).toBeHidden();
   await expect.poll(async () => Number(await separator.getAttribute('aria-valuenow'))).toBeGreaterThan(55);
   await separator.press('Enter'); await expect(separator).toHaveAttribute('aria-valuenow', '50');
   await separator.press('ArrowDown'); await expect(separator).toHaveAttribute('aria-valuenow', '55');
