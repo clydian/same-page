@@ -3,6 +3,7 @@ import type { AnnotationLayerSummary } from "../../shared/annotations";
 import type { MaterialEntry } from "../../shared/drive-materials";
 import type { ScoreSummary } from "../../shared/scores";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, type LocalWorkspace } from "../platform/local-workspace";
+import { untilAborted } from "../platform/abortable";
 import { captureExportNotes, prepareExportLayers, stillReadable } from "../reader/export-score";
 import { ExportError } from "../reader/export-error";
 import { buildAnnotatedPdf } from "../reader/export-pdf";
@@ -61,6 +62,39 @@ async function annotate(bytes: ArrayBuffer, versionId: string, notes: CapturedNo
   }
 }
 
+// Loading a dedicated worker can fail on older clients or an incomplete
+// offline install. Fall back before sending a single page, never midway.
+async function startPageWorker(signal: AbortSignal) {
+  let worker: Worker;
+  try {
+    worker = new Worker(new URL("./merge-pages.worker.ts", import.meta.url), { type: "module" });
+  } catch { return; }
+
+  function receive() {
+    return new Promise<true | Blob>((resolve, reject) => {
+      worker.onerror = worker.onmessageerror = reject;
+      worker.onmessage = ({ data }) => data ? resolve(data) : reject(new Error("folder_merge_failed"));
+    });
+  }
+  try {
+    await untilAborted(receive(), AbortSignal.any([signal, AbortSignal.timeout(5000)]));
+  } catch {
+    worker.terminate();
+    signal.throwIfAborted();
+    return;
+  }
+  return {
+    async send(bytes: ArrayBuffer | null) {
+      signal.throwIfAborted();
+      const reply = receive();
+      // Clone rather than transferring a buffer owned by another download lease.
+      worker.postMessage(bytes);
+      return untilAborted(reply, signal);
+    },
+    close: () => worker.terminate(),
+  };
+}
+
 export async function mergeFolderPdfs({
   choirId, sources, selections, userId, online, signal, onProgress,
 }: {
@@ -103,7 +137,6 @@ export async function mergeFolderPdfs({
   for (let start = 0; start < sources.length; start += batchSize) {
     files.push(...await Promise.all(sources.slice(start, start + batchSize).map(capture)));
   }
-  const merged = await PDFDocument.create();
   // Hold only a small window of unread inputs. Repeated scores may reuse the
   // original bytes, never the annotated result (each occurrence has its own layers).
   const lastUse = new Map<string, number>();
@@ -122,38 +155,57 @@ export async function mergeFolderPdfs({
     }
   }
   const pending = files.slice(0, windowSize).map((_, index) => read(index));
-  for (const [index, { entry, score, name }] of sources.entries()) {
-    signal.throwIfAborted();
-    try {
-      const input = await pending.shift()!;
-      if (index + windowSize < files.length) pending.push(read(index + windowSize));
-      if (score && lastUse.get(score.currentVersion.id) === index) repeats.delete(score.currentVersion.id);
+  // Keep small jobs and canvas-based note rendering on the existing path.
+  const size = sources.reduce((sum, { score, entry }) => sum + (score?.currentVersion.sizeBytes ?? entry.sizeBytes), 0);
+  const worker = !captured.size && size >= 16 * 1024 * 1024 ? await startPageWorker(signal) : undefined;
+  let blob: Blob;
+  try {
+    const merged = worker ?? await PDFDocument.create();
+    for (const [index, { entry, score, name }] of sources.entries()) {
       signal.throwIfAborted();
-      if ("error" in input) throw input.error;
-      const bytes = input.bytes;
-      if (!bytes) throw new FolderPdfError(name, true);
-      const notes = captured.get(entry.id);
-      // PDF.js transfers its buffer. Concurrent references may share a download.
-      const pdf = notes && score
-        ? await annotate(bytes.slice(0), score.currentVersion.id, notes, signal)
-        : await PDFDocument.load(bytes);
+      try {
+        const input = await pending.shift()!;
+        if (index + windowSize < files.length) pending.push(read(index + windowSize));
+        if (score && lastUse.get(score.currentVersion.id) === index) repeats.delete(score.currentVersion.id);
+        signal.throwIfAborted();
+        if ("error" in input) throw input.error;
+        const bytes = input.bytes;
+        if (!bytes) throw new FolderPdfError(name, true);
+        if ("send" in merged) {
+          await merged.send(bytes);
+        } else {
+          const notes = captured.get(entry.id);
+          // PDF.js transfers its buffer. Concurrent references may share a download.
+          const pdf = notes && score
+            ? await annotate(bytes.slice(0), score.currentVersion.id, notes, signal)
+            : await PDFDocument.load(bytes);
+          signal.throwIfAborted();
+          if (!pdf.getPageCount()) throw new Error("folder_export_empty");
+          for (const page of await merged.copyPages(pdf, pdf.getPageIndices())) merged.addPage(page);
+        }
+      } catch (error) {
+        signal.throwIfAborted();
+        if (error instanceof FolderPdfError) throw error;
+        throw new FolderPdfError(name, error instanceof ExportError && error.messageId === "exportOfflinePdfMissing");
+      }
       signal.throwIfAborted();
-      if (!pdf.getPageCount()) throw new Error("folder_export_empty");
-      for (const page of await merged.copyPages(pdf, pdf.getPageIndices())) merged.addPage(page);
-    } catch (error) {
-      signal.throwIfAborted();
-      if (error instanceof FolderPdfError) throw error;
-      throw new FolderPdfError(name, error instanceof ExportError && error.messageId === "exportOfflinePdfMissing");
+      onProgress(index + 1);
     }
-    signal.throwIfAborted();
-    onProgress(index + 1);
+    if ("send" in merged) {
+      const result = await merged.send(null);
+      if (!(result instanceof Blob)) throw new Error("folder_merge_failed");
+      blob = result;
+    } else {
+      blob = new Blob([new Uint8Array(await merged.save())], { type: "application/pdf" });
+    }
+  } finally {
+    worker?.close();
   }
-  const bytes = await merged.save();
   async function verify(refresh: boolean) {
     for (const notes of captured.values()) await notes.verify(refresh);
     await checkAccess();
     signal.throwIfAborted();
   }
   await verify(true);
-  return { blob: new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), check: async () => verify(false) };
+  return { blob, check: async () => verify(false) };
 }
