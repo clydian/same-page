@@ -113,8 +113,6 @@ export function renameMaterialAncestor(directory: MaterialDirectory, folder: Mat
   return { ...directory, ancestors };
 }
 
-// Capture cleanup and ownership before issuing a write. Only patch the matching
-// cached row, so neither a late receipt nor a partial list replaces newer data.
 export function relocateDirectory(directory: MaterialDirectory, entries: MaterialEntry[], path: MaterialDirectory["ancestors"]) {
   const ids = new Set(entries.map(entry => entry.id));
   const parentId = directory.ancestors.at(-1)?.id ?? null;
@@ -147,6 +145,8 @@ export async function captureMaterialMove(userId: string, choirId: string, signa
   });
 }
 
+// Capture cleanup and ownership before issuing a write. Only patch the matching
+// cached row, so neither a late receipt nor a partial list replaces newer data.
 export async function captureMaterialReceipt(userId: string, choirId: string, signal: AbortSignal) {
   const cache = await captureAccess(userId, choirId, signal);
   return (receipt: MaterialEntry | MaterialEntry[], created: boolean) => cache.save(async () => {

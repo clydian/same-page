@@ -150,6 +150,95 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await saveAll();
   await button("完成").click({ timeout: 30000 });
 
+  // Move the saved list, then its parent. The original deep link must retain
+  // both occurrences and the new path, including after an offline reload.
+  const deepLink = page.url();
+  const shot = name => page.screenshot({ path: "artifacts/verification/move/" + name + ".png" });
+  await shot("01-saved");
+  const folderA = crypto.randomUUID(), folderB = crypto.randomUUID();
+  for (const [id, name] of [[folderA, "排练"], [folderB, "演出"]]) {
+    assert.equal((await context.request.post(api, { headers, data: { id, name, kind: "folder", parentId: null } })).status(), 201);
+  }
+  const note = crypto.randomUUID();
+  assert.equal((await context.request.post(api, { headers, data: {
+    id: note, name: "排练须知", kind: "text", parentId: null, text: "周六排练",
+  } })).status(), 201);
+  await page.goto(drive + "/materials");
+  const root = async () => (await (await context.request.get(api)).json()).items;
+  const item = (await root()).find(row => row.id === folderA);
+  const move = { parentId: null, items: [item], path: [folderB] };
+  assert.equal((await viewer.request.post(api + "/move", {
+    headers: { "x-same-page-owner-user-id": member.id }, data: move,
+  })).status(), 403);
+  assert.equal((await context.request.post(api + "/move", {
+    headers, data: { ...move, items: [item, { id: parentId, updatedAt: 0 }] },
+  })).status(), 409);
+  await expect(button("排练 的操作")).toBeVisible();
+  await shot("02-before");
+  await page.setViewportSize({ width: 820, height: 1024 });
+  await button("排练须知 的操作").click();
+  await menu("移动").click();
+  await page.getByRole("dialog").getByRole("button", { name: "演出", exact: true }).click();
+  await expect(button("移动到这里（1）")).toBeEnabled();
+  await shot("03-text");
+  await button("移动到这里（1）").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [name, destination] of [["联排", "排练"], ["排练", "演出"]]) {
+    await button(name + " 的操作").click();
+    await menu("移动").click();
+    const dialog = page.getByRole("dialog");
+    const confirm = dialog.getByRole("button", { name: "移动到这里（1）" });
+    await expect(confirm).toBeDisabled();
+    if (name === "排练") await expect(dialog.getByRole("button", { name, exact: true })).toBeDisabled();
+    if (name === "排练") await shot("06-self");
+    await dialog.getByRole("button", { name: destination, exact: true }).click();
+    if (name === "联排") {
+      await expect(confirm).toBeEnabled();
+      await shot("04-setlist");
+      await page.route(api + "/move", route => route.abort(), { times: 1 });
+      await confirm.click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+      await shot("05-failure");
+    }
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(names).not.toContainText([name]);
+  }
+  const target = (await (await context.request.get(api + "?folder=" + folderA)).json()).items.find(row => row.id === parentId);
+  assert.deepEqual((await (await context.request.get(api + "?folder=" + parentId)).json()).ancestors.map(row => row.id),
+    [folderB, folderA, parentId]);
+  await context.setOffline(true);
+  await page.goto(deepLink);
+  await expect(page.locator(".material-breadcrumbs")).toHaveText("资料演出排练联排");
+  await expect(names).toHaveText([b, a, b]);
+  await shot("07-offline");
+  await context.setOffline(false);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const second = crypto.randomUUID();
+  assert.equal((await context.request.post(api, { headers, data: {
+    id: second, name: "集合时间", kind: "text", parentId: folderB, text: "上午",
+  } })).status(), 201);
+  await page.goto(drive + "/materials/" + folderB);
+  await expect(button("集合时间 的操作")).toBeVisible();
+  await button("文件夹操作").click();
+  await menu("选择").click();
+  for (const name of ["集合时间", "排练须知"]) await page.getByRole("checkbox", { name }).check();
+  await shot("08-batch");
+  await button("移动").click();
+  await page.getByRole("dialog").getByRole("button", { name: "资料", exact: true }).click();
+  await expect(button("移动到这里（2）")).toBeEnabled();
+  await shot("09-root");
+  await button("移动到这里（2）").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.deepEqual((await root()).map(row => row.id).sort(), [note, second, folderB].sort());
+  await page.goto(drive + "/materials");
+  await expect(button("排练须知 的操作")).toBeVisible();
+  await shot("10-after");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(deepLink);
+  await expect(button("添加乐谱")).toBeVisible();
+
   // Replace B outside the open page. Both references and their order survive.
   // A failed update must be reported once and leave the old PDF readable.
   const versions = `${fixture.origin}/api/choirs/${fixture.choirId}/scores/${first.scoreId}/versions`;
@@ -175,7 +264,6 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await expect(page.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
 
   await context.setOffline(false);
-  const target = (await (await context.request.get(api)).json()).items.find(item => item.id === parentId);
   const remove = previous => context.request.delete(api + "/" + parentId + "?setlist=1", {
     headers, data: { previous, updatedAt: target.updatedAt },
   });

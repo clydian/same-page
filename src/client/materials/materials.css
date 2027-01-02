@@ -367,3 +367,4 @@
 .material-move-folder:is([data-hovered], [data-focus-visible]) { background: var(--brand-soft); }
 .material-breadcrumbs:has(button) { max-height: 25dvh; overflow: auto; }
 .material-breadcrumbs [aria-current] { color: var(--ink); font-weight: 650; }
+.material-move-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

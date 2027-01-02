@@ -14,7 +14,8 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
 }) {
   const t = useMessages("library");
   const [target, setTarget] = useState(source);
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"load" | "move">();
+  const busy = !!pendingAction;
   const [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -32,7 +33,7 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
     const active = captureNavigationIdentity();
     const timeout = window.setTimeout(() => controller.abort(), 10000);
     const signal = controller.signal;
-    setBusy(true);
+    setPendingAction(write ? "move" : "load");
     setError("");
     try {
       if (!write) {
@@ -62,12 +63,13 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
     } finally {
       window.clearTimeout(timeout);
       pending.current = null;
-      setBusy(false);
+      setPendingAction(undefined);
     }
   }
 
-  return <LibraryTaskDialog title={t("materials.move")} size="tall" onClose={onClose}>
+  return <LibraryTaskDialog title={t("materials.move")} size="tall" busy={pendingAction === "move"} onClose={onClose}>
     <div className="material-form material-score-picker">
+      {entries.length === 1 && <strong className="material-move-name">{entries[0].name}</strong>}
       <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
         {[{ id: undefined, name: t("materials.title") }, ...path].map((folder, index) =>
           index === path.length ? <span key={folder.id ?? "root"} aria-current="page" aria-live="polite">{folder.name}</span> :
@@ -84,9 +86,9 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
       {error && <p role="alert">{error}</p>}
       {!same && full && <p>{t("materials.scoreLimit", { count: MAX_MATERIAL_ITEMS - target.items.length })}</p>}
       <div className="material-actions">
-        <Button className="secondary-button" isDisabled={busy} onPress={onClose}>{t("cancel")}</Button>
+        <Button className="secondary-button" isDisabled={pendingAction === "move"} onPress={onClose}>{t("cancel")}</Button>
         <Button className="primary-button" isDisabled={!allowed || busy || same || full} onPress={() => void run(true)}>
-          {busy ? t("materials.loading") : t("materials.moveHere", { count: entries.length })}
+          {busy ? t(pendingAction === "move" ? "saving" : "materials.loading") : t("materials.moveHere", { count: entries.length })}
         </Button>
       </div>
     </div>
