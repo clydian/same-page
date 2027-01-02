@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { applyOrder } from "./material-order";
+import { announcementKeys } from "../platform/membership-epoch";
+import { rememberDriveAccessRevoked } from "../score-library/local-drive-directory";
 import { materialDirectorySchema, type MaterialDirectory, type MaterialEntry } from "../../shared/drive-materials";
 import { networkFailure } from "../../shared/read-transport";
 import { readAvailableOfflineSession } from "../auth/offline-session";
@@ -26,7 +28,7 @@ async function captureAccess(userId: string, choirId: string, signal: AbortSigna
   const current = captureNavigationIdentity();
   const workspace = await captureLocalWorkspaceSession(createLocalWorkspace(owner, choirId, id ? materialStorageId(id) : "materials"));
   const fence = materialFenceKey(owner, choirId);
-  const fenceKeys = [fence, ...(id ? offlineFileFenceKeys(workspace) : [])];
+  const fenceKeys = [fence, announcementKeys(owner, choirId).epoch, ...(id ? offlineFileFenceKeys(workspace) : [])];
   const fences = async () => (await localDatabase.system.bulkGet(fenceKeys)).map(row => row?.value);
   const started = await withLocalWorkspaceTransaction(workspace, "r", [], fences);
   const verify = async (checkNavigation = true) => {
@@ -35,6 +37,7 @@ async function captureAccess(userId: string, choirId: string, signal: AbortSigna
   };
   return {
     owner,
+    revoke: () => rememberDriveAccessRevoked(workspace, undefined, started[1] ?? ""),
     save: (apply: () => Promise<void>) => withLocalWorkspaceTransaction(workspace, "rw", [], async () => {
       await verify();
       await apply();
@@ -216,7 +219,8 @@ async function readWithMaterialCache<T>(
     return fresh;
   } catch (error) {
     if (cache && error instanceof MaterialRequestError && error.confirmedDenial) {
-      if (error.status === 401 || error.status === 403) await cache.invalidate().catch(() => {});
+      if (error.membershipRevoked) await cache.revoke().catch(() => {});
+      else if (error.status === 401 || error.status === 403) await cache.invalidate().catch(() => {});
       else if (error.status === 404 && target.id) {
         await cache.invalidate({ id: target.id, parentId: target.kind === "file" ? target.parentId : undefined }).catch(() => {});
       }

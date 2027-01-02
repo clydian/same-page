@@ -57,10 +57,10 @@ export function useAnnouncements(user: string, drive: string, writable: boolean,
         if (!response.ok) {
           const error = ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
           signal.throwIfAborted();
-          if (error === "announcement_access_revoked") {
+          if (response.status === 403 && error === "announcement_access_revoked") {
             setData(null);
             setIssue("revoked");
-            await store.revoke();
+            await store.revoke(before.epoch);
           } else if (error === "login") {
             setIssue("login");
           } else if (error === "forbidden" || error === "conflict") {
