@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "드라이브 초대 코드를 보고 회전합니다. 교체하면 이전 초대 코드, 초대 링크 및 QR 코드가 즉시 무효화됩니다.",
   "permissionMatrixRemoveOrdinaryMembersRestore": "보유기간 동안 일반 회원을 탈퇴하고 회원 자격을 회복합니다. 복원해도 이전 권한이나 메모 공유는 복원되지 않습니다.",
   "permissionMatrixAddingRenamingSortingDeactivating": "공유 레이어 추가, 이름 바꾸기, 정렬, 비활성화, 삭제 및 복원은 드라이브의 모든 점수에 영향을 미칩니다. 메모를 편집하거나 다른 사람에게 권한을 부여하는 것은 포함되지 않습니다.",
+  "permissionAnnouncements": "공지 관리",
+  "permissionAnnouncementsHint": "전체 회원을 위한 공지를 게시, 수정, 삭제합니다",
   "permissionContent": "콘텐츠 관리",
   "permissionRehearsal": "리허설",
   "permissionNotes": "공유 메모",

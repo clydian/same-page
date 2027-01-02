@@ -24,7 +24,6 @@ export function useEventAccess() {
     choirId,
     userId,
     eventId,
-    isOwner: access.result.permissions.capabilities.isOwner,
     online,
     // A schedule refresh alone cannot restore a session or a cached membership.
     recoverAccess: authenticatedUserId === userId ? library.refresh : identity.session.refetch,

@@ -70,7 +70,7 @@ test(`loop bounds unify score taps, transport, and transparent range preview (we
  assert.ok(!commands.some(c=>c.cmd==='alphaSynth.setPlaybackRange' && c.value===null),'score taps retain the active engine loop');
  assert.deepEqual(commands.filter(c=>c.cmd==='alphaSynth.setTickPosition').slice(-3).map(c=>c.value),[15360,7680,15360]);
  await progress.press('Home');await expect(progress).toHaveValue('2');await progress.press('End');await expect(progress).toHaveValue('4');
- await bar.getByRole('button',{name:'定位小节',exact:true}).click();const locator=page.getByRole('slider',{name:'目标小节',exact:true});
+ await bar.getByRole('button',{name:/定位小节$/}).click();const locator=page.getByRole('slider',{name:'目标小节',exact:true});
  await expect(locator).toHaveAttribute('min','2');await expect(locator).toHaveAttribute('max','4');await locator.fill('3');await page.getByRole('button',{name:'跳转',exact:true}).click();await expect(progress).toHaveValue('3');
  await bar.getByRole('button',{name:'播放',exact:true}).click();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();
  await open();await setLoopRange(page,2,5);await close();await expect(bar.getByRole('button',{name:'暂停',exact:true})).toBeVisible();

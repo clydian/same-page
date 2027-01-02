@@ -11,18 +11,20 @@ export function legacyPermissionJson(set: PermissionSet) {
   return JSON.stringify(legacyPermissions(set));
 }
 
-export interface RehearsalRights {
+export interface ExtendedRights {
+  manage_announcements: number; grant_announcements: number;
   manage_events: number | null; grant_events: number | null;
   manage_attendance: number | null; grant_attendance: number | null;
   manage_exercises: number; arrange_setlists: number;
   grant_exercises: number; grant_setlists: number;
 }
-export function withRehearsal(set: PermissionSet, exercises: number | boolean, setlists: number | boolean, events?: unknown, attendance?: unknown): PermissionSet {
+export function withExtendedOperations(set: PermissionSet, exercises: number | boolean, setlists: number | boolean, events?: unknown, attendance?: unknown, announcements?: unknown): PermissionSet {
   const operations = [...set.operations];
   if (exercises) operations.push("manageExercises");
   if (setlists) operations.push("arrangeSetlists");
   if (events) operations.push("manageEvents");
   if (attendance) operations.push("manageAttendance");
+  if (announcements) operations.push("manageAnnouncements");
   return { ...set, operations };
 }
 
@@ -33,7 +35,7 @@ export interface PermissionMember {
 export function memberCapabilities(member: Pick<PermissionMember, "isOwner" | "permissions" | "managementScope">) {
   return effectiveCapabilities(member.isOwner, permissionSetSchema.parse(JSON.parse(member.permissions)), permissionSetSchema.parse(JSON.parse(member.managementScope)));
 }
-type ActiveMember = PermissionMember & Pick<RehearsalRights, "manage_exercises" | "arrange_setlists">;
+type ActiveMember = PermissionMember & Pick<ExtendedRights, "manage_exercises" | "arrange_setlists">;
 export async function readPermissionMember(
   db: D1Database,
   principal: Principal | null,

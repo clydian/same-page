@@ -1,13 +1,12 @@
 import { useMessages } from "../../i18n";
 import { useDriveInvitation } from "../drives/use-drive-invitation";
-import { JoinDrivePanel } from "../drives/join-drive-dialog";
 import { FeedbackMessage } from "../components/feedback-message";
 import { useFeedbackMessage } from "../components/use-feedback-message";
 import { createDriveHref, loginHref } from "../auth/login-return";
 import { useApplicationIdentity } from "../auth/application-identity";
 import { StartupEntry } from "../auth/startup-entry";
 import type { ApplicationIdentity } from "../auth/application-identity";
-import { useEffect, useRef, useState } from "react";
+import { lazy, useEffect, useRef, useState } from "react";
 import { Button } from "react-aria-components";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -26,6 +25,7 @@ import {
   rememberDriveSummary,
 } from "../score-library/drive-library-cache";
 
+const JoinDrivePanel = lazy(() => import("../drives/join-drive-dialog").then(module => ({ default: module.JoinDrivePanel })));
 
 export function HomePage() {
   const identity = useApplicationIdentity();

@@ -38,6 +38,9 @@ it('requires one intact current XML from the matching directory, even if another
   const other = { ...source.attachment, id: 'other' };
   const versions = [other, source.attachment];
   const workspace = createLocalWorkspace('user:one' as never, 'drive', 'score');
+  const key = 'saved-pdf';
+  await localDatabase.offlineScores.put({ ...workspace, key, versionId: 'v', fileName: 'a.pdf', sha256: 'hash', pageCount: 1, blob: new Blob(['x']), active: 1, verifiedAt: 1 });
+  await localDatabase.offlineSnapshots.put({ ...workspace, key, annotationSnapshot: { verifiedAt: 1, cursor: 0, layers: [], annotations: [] } });
   const save = await captureAttachmentDirectoryWrite(workspace);
   await save(source.score, versions, signal());
   expect(await findOfflineVersion(source, versions)).toBeUndefined();

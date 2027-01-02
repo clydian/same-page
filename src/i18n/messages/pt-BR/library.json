@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "Visualize e gire códigos de convite de disco em nuvem. A rotação invalidará imediatamente códigos de convite antigos, links de convite e códigos QR.",
   "permissionMatrixRemoveOrdinaryMembersRestore": "Remover membros comuns e restaurar a associação durante o período de retenção. A restauração não restaura permissões antigas ou compartilhamento de notas.",
   "permissionMatrixAddingRenamingSortingDeactivating": "Adicionar, renomear, classificar, desativar, excluir e restaurar camadas compartilhadas afeta todas as pontuações no disco da nuvem. Não inclui editar notas ou dar permissão a terceiros.",
+  "permissionAnnouncements": "Gerenciar avisos",
+  "permissionAnnouncementsHint": "Publicar, editar e excluir avisos para todos os membros",
   "permissionContent": "Conteúdo",
   "permissionRehearsal": "Ensaio",
   "permissionNotes": "Notas compartilhadas",

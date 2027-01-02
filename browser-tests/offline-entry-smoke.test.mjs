@@ -224,12 +224,32 @@ for (const [engineName, engine] of [["chromium", chromium], ["webkit", webkit]])
         try {
           const owner = fixture.accounts[0];
           assert.equal((await admin.post("/api/auth/sign-in/email", { data: { email: owner.email, password: owner.password } })).status(), 200);
+          if (engineName === "chromium") {
+            assert.equal((await admin.post(`/api/choirs/${fixture.choirId}/materials`, {
+              headers: { "X-Same-Page-Owner-User-Id": owner.id },
+              data: { id: crypto.randomUUID(), kind: "text", parentId: null, name: "集合地点", text: "仅成员可见的排练地址" },
+            })).status(), 201);
+            await offline.getByRole("link", { name: "资料", exact: true }).click();
+            await offline.getByText("集合地点", { exact: true }).click();
+            await expect(offline.getByText("仅成员可见的排练地址")).toBeVisible();
+            await offline.getByRole("button", { name: "关闭", exact: true }).click();
+          }
           const memberships = await (await admin.get(`/api/choirs/${fixture.choirId}/memberships`)).json();
           const target = memberships.memberships.find(member => member.id !== memberships.actorId);
           assert.ok(target);
           assert.equal((await admin.post(`/api/choirs/${fixture.choirId}/memberships/${target.id}`, { data: { action: "remove", expectedRevision: target.revision } })).status(), 204);
         } finally { await admin.dispose(); }
-        await offline.reload();
+        if (engineName === "chromium") {
+          // Home still has a warm bootstrap. Its membership denial must close
+          // the offline materials path without a second online directory read.
+          await offline.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "首页" }).click();
+          await offline.getByRole("heading", { name: "本机保留的乐谱", exact: true }).waitFor();
+          await context.setOffline(true);
+          await offline.goto(drive + "/materials");
+          await expect(offline.getByText("请联网查看资料。")).toBeVisible();
+          await expect(offline.getByText("集合地点")).toHaveCount(0);
+          await offline.getByRole("link", { name: "乐谱", exact: true }).click();
+        } else await offline.reload();
         await offline.getByRole("heading", { name: "本机保留的乐谱", exact: true }).waitFor();
         await offline.getByText("已无法访问此云盘，以下为本机保留内容", { exact: true }).waitFor();
         await offline.getByRole("link", { name: new RegExp(fixture.fileName.replace(/\.pdf$/i, "")) }).waitFor();

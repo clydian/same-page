@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "クラウド ディスクの招待コードを表示およびローテーションします。ローテーションにより、古い招待コード、招待リンク、QR コードは直ちに無効になります。",
   "permissionMatrixRemoveOrdinaryMembersRestore": "一般会員を削除し、保存期間内に会員資格を復元します。復元しても、古い権限やメモの共有は復元されません。",
   "permissionMatrixAddingRenamingSortingDeactivating": "共有レイヤーの追加、名前変更、並べ替え、非アクティブ化、削除、復元は、クラウド ディスク内のすべてのスコアに影響します。メモの編集や他の人への許可の付与は含まれません。",
+  "permissionAnnouncements": "お知らせの管理",
+  "permissionAnnouncementsHint": "全メンバー向けのお知らせを公開、編集、削除できます",
   "permissionContent": "コンテンツ管理",
   "permissionRehearsal": "リハーサル",
   "permissionNotes": "共有メモ",

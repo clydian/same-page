@@ -48,8 +48,11 @@ function pianoFrame(width: number, height: number) {
   const turned = height > width;
   return {
     autoWidth: length >= 820 ? 15 : length >= 650 ? 12 : 8,
-    // React Aria renders these panels outside the transformed surface.
-    panel: { placement: turned ? 'left bottom' : 'bottom end', 'data-turned': turned || undefined, offset: 6 },
+    // Keep the portal's previous coordinates from widening the page during rotation.
+    panel: {
+      style: { position: 'fixed' }, offset: 6,
+      placement: turned ? 'left bottom' : 'bottom end', 'data-turned': turned || undefined,
+    },
   } as const;
 }
 

@@ -30,7 +30,7 @@ for (const name of (process.env.PRACTICE_TEST_ENGINES?.split(',') ?? ['chromium'
     await expect(page.getByRole('button', { name: '播放', exact: true })).toBeEnabled();
     if (cycle === 2) {
       for (const view of ['原始 PDF', '对照', '重排谱面']) {
-        await page.getByRole('button', { name: '显示谱面', exact: true }).click();
+        await page.getByRole('button', { name: /显示谱面$/ }).click();
         await page.locator('.practice-view-option').filter({ hasText: view }).click();
         if (view !== '重排谱面') await expect(page.locator('.reader-shell').getByLabel('页面位置')).toHaveText('4 / 8');
       }

@@ -72,7 +72,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
 
   await player.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);
   await expect(player.getByLabel('播放进度',{exact:true})).toHaveValue('0');
-  await expect(page.getByRole('button',{name:'显示谱面',exact:true})).toHaveText('重排谱面');
+  await expect(page.getByRole('button',{name:/显示谱面$/}).locator('.practice-view-label')).toHaveText('重排谱面');
   await selectPracticeView(page, '重排谱面');
   await expect(notation).toBeVisible({timeout:20000});
   await expect.poll(() => page.locator(".practice-notation .at-surface svg").allTextContents().then(text => text.join(""))).toMatch(/SOLO or Div\..*gently/);
@@ -166,7 +166,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
   await page.getByRole('button',{name:'分声部练习.mxl',exact:true}).click();
   await expect(player.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
   await player.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);
-  await expect(page.getByRole('button',{name:'显示谱面',exact:true})).toHaveText('重排谱面');
+  await expect(page.getByRole('button',{name:/显示谱面$/}).locator('.practice-view-label')).toHaveText('重排谱面');
   await player.getByRole('button',{name:'练习设置',exact:true}).click();
   await settings.getByRole('button',{name:'声部混音',exact:true}).click();
   await expect(settings.getByRole('switch',{name:'声部关注',exact:true})).not.toBeChecked();

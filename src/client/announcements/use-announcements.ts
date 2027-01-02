@@ -3,7 +3,7 @@ import type { Bulletin } from "../../shared/announcements";
 import { diagnosticFetch } from "../diagnostics/diagnostics";
 import { announcementStore } from "./cache";
 
-type Problem = "failed" | "login" | "revoked" | "conflict";
+type Problem = "failed" | "login" | "revoked" | "forbidden" | "conflict";
 export function useAnnouncements(user: string, drive: string, writable: boolean, all: boolean) {
   const store = useMemo(() => announcementStore(user, drive), [user, drive]);
   const [data, setData] = useState<Bulletin | null>(null);
@@ -57,13 +57,15 @@ export function useAnnouncements(user: string, drive: string, writable: boolean,
         if (!response.ok) {
           const error = ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
           signal.throwIfAborted();
-          if (error === "announcement_access_revoked") {
+          if (response.status === 403 && error === "announcement_access_revoked") {
             setData(null);
             setIssue("revoked");
-            await store.revoke();
+            await store.revoke(before.epoch);
           } else if (error === "login") {
             setIssue("login");
-          } else if (error === "forbidden" || error === "conflict") {
+          } else if (error === "forbidden") {
+            setIssue("forbidden");
+          } else if (error === "conflict") {
             setIssue("conflict");
             return "conflict" as const;
           } else setIssue("failed");

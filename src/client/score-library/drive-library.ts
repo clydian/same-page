@@ -2,6 +2,7 @@ import { getCurrentLocale, getMessages } from "../../i18n";
 import { NAVIGATION_FRESH_MS, notifyDriveAccessRevoked, onDriveChange } from "../settings/navigation-events";
 import { revokeDriveReadResources, type ReadState } from "../settings/read-resource";
 import { localDatabase } from "../platform/local-database";
+import { membershipEpoch, watchDriveRevocation } from "../platform/membership-epoch";
 import { liveQuery } from "dexie";
 import { readRetainedScores } from "../offline/retained-scores";
 import { captureLocalWorkspaceSession, createLocalWorkspace, currentLocalOwnerKey, experienceOwnerKey, authenticatedLocalOwnerKey, LocalWorkspaceOwnerChangedError, type LocalWorkspace } from "../platform/local-workspace";
@@ -47,6 +48,7 @@ const refreshFailed = "driveLibraryScoreListCannotUpdated";
 // One lifetime owns local/remote directory ordering, persistence, authority and view.
 // The React adapter only supplies browser events and committed-list scrolling.
 export class DriveLibrary {
+  private stopMembershipWatch?: () => void;
   private retainedSubscription: { unsubscribe(): void } | null = null;
   private authenticated = false;
   private confirmedAt = -Infinity;
@@ -107,6 +109,18 @@ export class DriveLibrary {
     this.lifetimeController = new AbortController();
     this.ownerSignal = AbortSignal.any([captureDriveLibraryOwner(this.ownerKey), this.lifetimeController.signal]);
     this.workspace = this.captureWorkspace();
+    if (this.ownerKey.startsWith("user:")) {
+      const signal = this.ownerSignal;
+      this.stopMembershipWatch = watchDriveRevocation(this.ownerKey, this.choirId, () => {
+        const access = this.snapshot.access;
+        if (signal.aborted || access.kind !== "opened" || access.retained) return;
+        this.localController?.abort();
+        this.withdrawMembership();
+        void this.workspace.then(scope => {
+          if (!signal.aborted) this.watchRetained(scope, signal);
+        });
+      });
+    }
     this.stopObserving = onDriveChange(impact => {
       if (!impact.directory || impact.driveId !== this.choirId) return;
       this.confirmedAt = -Infinity;
@@ -142,6 +156,7 @@ export class DriveLibrary {
 
   stop = () => {
     this.active = false;
+    this.stopMembershipWatch?.();
     this.stopObserving?.(); this.stopObserving = null;
     this.retainedSubscription?.unsubscribe();
     this.retainedSubscription = null;
@@ -372,6 +387,7 @@ export class DriveLibrary {
     const ownerSignal = this.ownerSignal;
     const workspace = this.workspace;
     const authenticated = this.authenticated;
+    const epoch = authenticated ? membershipEpoch(this.ownerKey, this.choirId).catch(() => undefined) : undefined;
     const signal = AbortSignal.any([controller.signal, ownerSignal]);
     const pending = { controller, done: Promise.resolve(), allowAdmission, requirePersistence };
     this.request = pending;
@@ -389,29 +405,31 @@ export class DriveLibrary {
           await this.failed(signal, access?.kind === "failed" && access.authenticationRequired);
           return;
         }
+        const expectedEpoch = await epoch;
         if (access.kind === "opened" && !access.local) {
           const captured = await workspace;
           if (!captured && requirePersistence) throw new Error("local_directory_unavailable");
           if (captured) {
-            const persisted = rememberLocalDriveDirectory(captured, access.choir, access.result.scores, signal, access.isMember && !access.choir.isPreviewEntry, access.result.permissions.capabilities, access.result.storage, requestedAt);
-            if (requirePersistence) await persisted;
-            else await persisted.catch(() => undefined);
+            const persisted = rememberLocalDriveDirectory(captured, access.choir, access.result.scores, signal, access.isMember && !access.choir.isPreviewEntry, access.result.permissions.capabilities, access.result.storage, requestedAt, expectedEpoch);
+            const accepted = requirePersistence ? await persisted : await persisted.catch(() => undefined);
+            if (accepted === false) return;
           }
         }
+        // A denial from before removal must not revoke a later re-admission.
+        if ((access.kind === "denied" || access.kind === "not-found") && expectedEpoch !== undefined &&
+            expectedEpoch !== await membershipEpoch(this.ownerKey, this.choirId).catch(() => expectedEpoch)) return;
         if (this.request !== pending || signal.aborted) return;
         if (access.kind === "opened") {
           if (!access.local) { this.confirmedAt = Date.now(); rememberDriveLibrary(this.ownerKey, this.choirId, access, this.confirmedAt); }
-        } else {
+        } else if (access.kind === "join-required") {
           invalidateDriveLibrary(this.ownerKey, this.choirId);
         }
         this.publish({ reading: { request: "pending", authority: access.kind === "denied" || access.kind === "not-found" ? "revoked" : access.kind === "opened" && !access.local ? "confirmed" : "unconfirmed" } });
         this.localController?.abort();
         if (access.kind === "denied" || access.kind === "not-found") {
-          notifyDriveAccessRevoked(this.choirId);
-          revokeDriveReadResources(this.choirId);
-          this.publish({ access: this.retainedAccess([]), refreshMessage: null });
+          this.withdrawMembership();
           const captured = await workspace;
-          if (captured) await rememberDriveAccessRevoked(captured, signal).catch(() => undefined);
+          if (captured) await rememberDriveAccessRevoked(captured, signal, expectedEpoch).catch(() => undefined);
           const scores = captured ? await readRetainedScores(captured).catch(() => []) : [];
           if (signal.aborted) return;
           const retained = this.retainedAccess(scores);
@@ -437,6 +455,14 @@ export class DriveLibrary {
     return { kind: "opened", local: true, retained: true, isMember: false,
       choir: { id: this.choirId, name: t("driveLibraryMusicScoresRetainedDevice"), guestAdmissionMode: "invite" },
       result: { scores, permissions: { capabilities: noCapabilities() }, storage: { usedBytes: 0, limitBytes: 1 } } };
+  }
+
+  private withdrawMembership() {
+    this.confirmedAt = -Infinity;
+    invalidateDriveLibrary(this.ownerKey, this.choirId);
+    notifyDriveAccessRevoked(this.choirId);
+    revokeDriveReadResources(this.choirId, this.ownerKey);
+    this.publish({ access: this.retainedAccess([]), reading: { request: this.snapshot.reading.request, authority: "revoked" }, refreshMessage: null });
   }
 
   private watchRetained(captured: LocalWorkspace | null, ownerSignal: AbortSignal) {

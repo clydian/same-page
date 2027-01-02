@@ -7,6 +7,8 @@ import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey, createLoca
 import { findVerifiedOfflineScore, sha256Hex } from "../offline/offline-score-verification";
 import { revokeOfflinePreparationIdentity } from "../offline/offline-score";
 import { clearReaderDocumentCache } from "../reader/reader-document-cache";
+import { sharedDriveLibrary } from "./shared-drive-library";
+import { useOfflineListing } from "./use-offline-listing";
 import { PreparedScoreLink } from "./prepared-score-link";
 import { OfflineScoreControl } from "./offline-score-control";
 
@@ -70,14 +72,18 @@ beforeEach(async () => {
 });
 afterEach(() => { revokeOfflinePreparationIdentity("user"); clearReaderDocumentCache(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 function Location() { return <div data-testid="location">{useLocation().pathname}</div>; }
-function library() {
-  return <MemoryRouter initialEntries={["/choirs/drive"]}>
-    <PreparedScoreLink score={score} sessionId="session" userId="user" choirId="drive" scoreId="score" local={false} label="排练" description="PDF" onOpen={() => {}}>
+function Rows() {
+  const library = sharedDriveLibrary("user:user", "drive", "session");
+  const offline = useOfflineListing(library, "user", "drive", false, false)(score);
+  return <>
+    <PreparedScoreLink offline={offline} score={score} sessionId="session" userId="user" choirId="drive" scoreId="score" local={false} label="排练" description="PDF" onOpen={() => {}}>
       排练
     </PreparedScoreLink>
-    <OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />
-    <Location />
-  </MemoryRouter>;
+    <OfflineScoreControl offline={offline} score={score} authenticatedUserId="user" authenticatedSessionId="session" />
+  </>;
+}
+function library() {
+  return <MemoryRouter initialEntries={["/choirs/drive"]}><Rows /><Location /></MemoryRouter>;
 }
 function view() { return render(library()); }
 async function save() {
@@ -114,6 +120,10 @@ it("rejoins the download on return without restoring reader navigation", async (
   expect(screen.getByRole("progressbar", { name: "下载乐谱" })).toHaveAttribute("value", "50");
   await act(async () => finish());
   await waitFor(async () => expect((await findVerifiedOfflineScore(workspace))?.versionId).toBe("v1"));
+  await screen.findByRole("button", { name: /离线副本：.*可离线使用/ });
+  page.rerender(<MemoryRouter><Location /></MemoryRouter>);
+  page.rerender(library());
+  expect(screen.getByRole("button", { name: /离线副本：.*可离线使用/ })).toBeEnabled();
   expect(requests).toBe(1);
   stays();
 });

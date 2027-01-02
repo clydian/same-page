@@ -424,6 +424,16 @@ it("keeps rehearsal delegation bounded and preserves unseen grants on legacy sav
   expect((await update(owner.cookie, targetId, 3, [])).status).toBe(204);
   expect(await read("?rehearsal=1")).toMatchObject({ capabilities: { operations: { operations: [] } } });
   expect(await read(events)).toMatchObject({ capabilities: { operations: { operations: ["manageEvents"] } } });
+
+  const announcements = "?announcements=1";
+  expect(await read(announcements)).toMatchObject({ capabilities: { operations: { operations: [] } } });
+  expect((await update(trustee.cookie, targetId, 4, ["manageAnnouncements"], [], announcements)).status).toBe(403);
+  expect((await update(owner.cookie, trusteeId, 2, [], ["manageAnnouncements"], announcements)).status).toBe(204);
+  expect((await update(trustee.cookie, targetId, 4, ["manageAnnouncements"], [], announcements)).status).toBe(204);
+  expect((await update(owner.cookie, targetId, 5, ["manageEvents"], [], events)).status).toBe(204);
+  expect(await read(events)).toMatchObject({ capabilities: { operations: { operations: ["manageEvents"] } } });
+  expect(await read(announcements)).toMatchObject({ capabilities: { operations: { operations: ["manageAnnouncements"] } } });
+  expect((await update(owner.cookie, targetId, 6, ["manageAnnouncements"], [], events)).status).toBe(400);
 });
 
 it("rejects future revisions before authorizing a permission update", async () => {

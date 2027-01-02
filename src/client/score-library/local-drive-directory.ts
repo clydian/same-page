@@ -1,4 +1,4 @@
-import { revokeAnnouncements } from "../announcements/keys";
+import { driveDefaultsKey, membershipEpoch, revokeAnnouncements } from "../platform/membership-epoch";
 import { eventCacheKeys } from "../events/cache-keys";
 import { clearDriveUsage, syncDriveInfo } from "../drives/drive-usage-summary";
 import { publishedQuestionFiles } from "../platform/published-question-files";
@@ -11,10 +11,11 @@ import { localDatabase } from "../platform/local-database";
 import { withLocalWorkspaceTransaction, type LocalWorkspace } from "../platform/local-workspace";
 import { applyScoreFileChange, type ScoreFileChange } from "./score-file-change";
 
-export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, choir: ChoirSummary, scores: ScoreSummary[], signal: AbortSignal, membership = false, capabilities: DriveCapabilities = noCapabilities(), storage?: { usedBytes: number; limitBytes: number }, requestedAt = Date.now()) {
+export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, choir: ChoirSummary, scores: ScoreSummary[], signal: AbortSignal, membership = false, capabilities: DriveCapabilities = noCapabilities(), storage?: { usedBytes: number; limitBytes: number }, requestedAt = Date.now(), expectedEpoch?: string) {
   // Capture the workspace epoch before fetching. Even A → B → A cannot commit an old directory.
-  await withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.driveDirectories], async () => {
+  return withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.driveDirectories], async () => {
     signal.throwIfAborted();
+    if (expectedEpoch !== undefined && expectedEpoch !== await membershipEpoch(workspace.ownerKey, choir.id)) return false;
     if (!membership) {
       await localDatabase.system.bulkDelete(eventCacheKeys(workspace.ownerKey, choir.id));
       await revokeAnnouncements(workspace.ownerKey, choir.id);
@@ -24,6 +25,7 @@ export async function rememberLocalDriveDirectory(workspace: LocalWorkspace, cho
     const directory = { key: JSON.stringify([workspace.ownerKey, choir.id]), ownerKey: workspace.ownerKey, choirId: choir.id, choir, scores, membership, capabilities, storage };
     await localDatabase.driveDirectories.put(directory);
     await syncDriveInfo(workspace, directory, requestedAt);
+    return true;
   });
 }
 
@@ -64,12 +66,14 @@ export async function recordLocalDriveScoreChange(workspace: LocalWorkspace, cha
   });
 }
 
-export async function rememberDriveAccessRevoked(workspace: LocalWorkspace, signal: AbortSignal) {
+export async function rememberDriveAccessRevoked(workspace: LocalWorkspace, signal?: AbortSignal, expectedEpoch?: string) {
   await withLocalWorkspaceTransaction(workspace, "rw", [localDatabase.driveDirectories], async () => {
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     const key = JSON.stringify([workspace.ownerKey, workspace.choirId]);
     const directory = await localDatabase.driveDirectories.get(key);
-    await localDatabase.system.bulkDelete(eventCacheKeys(workspace.ownerKey, workspace.choirId));
+    if (expectedEpoch !== undefined && expectedEpoch !== await membershipEpoch(workspace.ownerKey, workspace.choirId)) return;
+    await localDatabase.system.bulkDelete([...eventCacheKeys(workspace.ownerKey, workspace.choirId),
+      driveDefaultsKey(workspace.ownerKey, workspace.choirId)]);
     await revokeAnnouncements(workspace.ownerKey, workspace.choirId);
     await clearDriveUsage(workspace);
     await clearAttachmentDirectories(workspace);

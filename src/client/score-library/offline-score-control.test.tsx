@@ -14,7 +14,6 @@ import { activateAuthenticatedLocalOwner, authenticatedLocalOwnerKey, createLoca
 import { localDatabase, type OfflineScoreRecord } from "../platform/local-database";
 
 vi.mock("../reader/pdf-document", () => ({ loadPdfDocument: vi.fn() }));
-vi.mock("dexie-react-hooks", () => ({ useLiveQuery: () => "user:user" }));
 vi.mock("../offline/use-offline-score", async (original) => ({
   ...await original<typeof import("../offline/use-offline-score")>(), useOfflineScore: vi.fn(),
 }));
@@ -27,6 +26,7 @@ vi.mock("../platform/local-workspace", async (original) => {
 const bytes = new TextEncoder().encode("%PDF-1.7 fixture");
 const downloadPdf = vi.fn<() => Promise<Response>>();
 const workspace = createLocalWorkspace(authenticatedLocalOwnerKey("user"), "drive", "score");
+const missing = { owner: workspace.ownerKey, record: null, invalid: false };
 const score = { id: "score", choirId: "drive", fileName: "Long rehearsal score.pdf", updatedAt: 1,
   currentVersion: { id: "v2", versionNumber: 2, sizeBytes: bytes.byteLength, sha256: "hash", etag: "etag", pageCount: 1, createdAt: 1 } };
 function verified(versionId = "v2"): OfflineScoreRecord {
@@ -56,7 +56,7 @@ afterEach(() => { clearReaderDocumentCache(); vi.unstubAllGlobals(); });
 it("downloads once and does not claim offline availability before verified data arrives", async () => {
   let finish!: () => void;
   downloadPdf.mockImplementation(() => new Promise<Response>((resolve) => { finish = () => resolve(new Response(bytes)); }));
-  const view = render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+  const view = render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
   fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
   expect(downloadPdf).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "保存供离线使用" }));
@@ -69,13 +69,13 @@ it("downloads once and does not claim offline availability before verified data 
   await act(async () => finish());
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/^尚未保存供离线使用$/));
   state(verified());
-  view.rerender(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+  view.rerender(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
   expect(screen.getByRole("status")).toHaveTextContent(/^可离线使用$/);
 });
 
 it("opens ready details on tap without downloading again", async () => {
   state(verified());
-  render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+  render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
   fireEvent.click(screen.getByRole("button", { name: /离线副本：.*可离线使用/ }));
   const dialog = await screen.findByRole("dialog", { name: "离线副本" });
   expect(within(dialog).getByText("保存在这台设备上，供断网时打开。")).toBeInTheDocument();
@@ -86,7 +86,7 @@ it("opens ready details on tap without downloading again", async () => {
 
 it.each(["stale", "invalid"])("makes a %s copy downloadable without a ready mark", async (kind) => {
   state(kind === "stale" ? verified("v1") : null, kind === "invalid");
-  render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+  render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
   expect(screen.queryByRole("button", { name: /：可离线使用$/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
   expect(downloadPdf).not.toHaveBeenCalled();
@@ -97,7 +97,7 @@ it.each(["stale", "invalid"])("makes a %s copy downloadable without a ready mark
 it("exposes download failure and allows retry inside the details", async () => {
   downloadPdf.mockRejectedValueOnce(new Error("network"));
   const onOnlineOpen = vi.fn();
-  render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" onOnlineOpen={onOnlineOpen} />);
+  render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" onOnlineOpen={onOnlineOpen} />);
   fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
   expect(downloadPdf).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "保存供离线使用" }));
@@ -107,25 +107,20 @@ it("exposes download failure and allows retry inside the details", async () => {
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "重试保存" }));
   await waitFor(() => expect(downloadPdf).toHaveBeenCalledTimes(2));
 });
-it("keeps availability unknown when download fails before inspection completes", async () => {
-  vi.mocked(useOfflineScore).mockReturnValue(undefined);
-  downloadPdf.mockRejectedValueOnce(new Error("network"));
+it("reserves the control without advertising a download before the directory arrives", () => {
   const view = render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
-  fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
-  expect(downloadPdf).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "保存供离线使用" }));
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("尚未确认本机副本"));
-  expect(screen.getByRole("status")).not.toHaveTextContent("尚不可离线使用");
-  state(verified("v1"));
-  view.rerender(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
-  expect(screen.getByRole("status")).toHaveTextContent("旧版 PDF 仍可离线使用");
+  const button = screen.getByRole("button", { name: /离线副本：/ });
+  expect(button).toBeDisabled();
+  expect(button.querySelector("svg")).toBeNull();
+  view.rerender(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+  expect(button).toBeEnabled();
+  expect(button.querySelector("svg")).not.toBeNull();
 });
-
 
 it("list download continues through navigation and the reader shares its preparation", async () => {
   let finish!: () => void;
   downloadPdf.mockImplementation(() => new Promise<Response>(resolve => { finish = () => resolve(new Response(bytes)); }));
-  const view = render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+  const view = render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
   fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
   expect(downloadPdf).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "保存供离线使用" }));
@@ -148,7 +143,7 @@ it("clicking download in the list retains an automatic reader task after the rea
   try {
     reader.open();
     await vi.waitFor(() => expect(downloadPdf).toHaveBeenCalledOnce());
-    render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
+    render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" />);
     await waitFor(() => expect(screen.getByRole("button", { name: /离线副本：/ })).toHaveAccessibleName(/正在准备/));
     fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
     fireEvent.click(screen.getByRole("button", { name: "继续保存（切换页面不中断）" }));
@@ -161,13 +156,13 @@ it("clicking download in the list retains an automatic reader task after the rea
 
 it("a newly confirmed session of the same user can retry from the mounted list", async () => {
   downloadPdf.mockRejectedValueOnce(new Error("network"));
-  const view = render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="old" />);
+  const view = render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="old" />);
   fireEvent.click(screen.getByRole("button", { name: /离线副本：/ }));
   expect(downloadPdf).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "保存供离线使用" }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("准备未完成"));
   revokeOfflinePreparationIdentity("user");
-  view.rerender(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="new" />);
+  view.rerender(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="new" />);
   fireEvent.click(screen.getByRole("button", { name: /^(保存供离线使用|重试保存)$/ }));
   await vi.waitFor(async () => expect((await findVerifiedOfflineScore(workspace))?.versionId).toBe("v2"));
   expect(downloadPdf).toHaveBeenCalledTimes(2);
@@ -194,7 +189,7 @@ it("reconfirms a same-user reader session without losing the display or acceptin
 it.each(["permission", "network"])("keeps permission restrictions independent of the browser network hint: %s", async reason => {
   if (reason === "network") { Object.defineProperty(navigator, "onLine", { value: false, configurable: true }); }
   vi.mocked(useOfflineScore).mockReturnValue({ scopeKey: workspace.scopeKey, record: null, invalid: false });
-  render(<OfflineScoreControl score={score} authenticatedUserId="user" authenticatedSessionId="session" disabled={reason === "permission"} />);
+  render(<OfflineScoreControl offline={missing} score={score} authenticatedUserId="user" authenticatedSessionId="session" disabled={reason === "permission"} />);
   const button = await screen.findByRole("button", { name: /离线副本/ });
   await waitFor(() => expect(button).toBeEnabled());
   fireEvent.click(button);

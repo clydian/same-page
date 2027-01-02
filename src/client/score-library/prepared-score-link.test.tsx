@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router-dom";
+import { authenticatedLocalOwnerKey } from "../platform/local-workspace";
 import { PreparedScoreLink } from "./prepared-score-link";
 import { cancelScoreOpenings } from "./score-openings";
 
@@ -12,12 +13,11 @@ vi.mock("../offline/offline-score-verification", async importOriginal => ({
 const load = vi.hoisted(() => vi.fn());
 const offline = vi.hoisted(() => ({ ready: false }));
 vi.mock("../reader/reader-document-cache", () => ({ acquireReaderDocument: load }));
-vi.mock("../offline/use-offline-score", () => ({ useOfflineScore: (workspace: { scopeKey: string } | null) => offline.ready && workspace ? { scopeKey: workspace.scopeKey, record: { versionId: "v1" }, invalid: false } : undefined }));
-vi.mock("dexie-react-hooks", () => ({ useLiveQuery: () => null }));
 const score = { id: "score", choirId: "drive", fileName: "排练.pdf", updatedAt: 1, currentVersion: { id: "v1", versionNumber: 1, sizeBytes: 100, sha256: "a".repeat(64), etag: "v1", pageCount: 1, createdAt: 1 } };
 function Route() { return <div aria-label="当前位置">{useLocation().pathname}</div>; }
 function row(id = "score", sessionId = "session", versionId = "v1") {
-  return <PreparedScoreLink score={{ ...score, id, currentVersion: { ...score.currentVersion, id: versionId } }} sessionId={sessionId} userId="user" choirId="drive" scoreId={id} local={false} label={id} description="排练谱" onOpen={() => {}}>{id}</PreparedScoreLink>;
+  const copy = offline.ready ? { owner: authenticatedLocalOwnerKey("user"), record: { versionId: "v1" }, invalid: false } : undefined;
+  return <PreparedScoreLink offline={copy} score={{ ...score, id, currentVersion: { ...score.currentVersion, id: versionId } }} sessionId={sessionId} userId="user" choirId="drive" scoreId={id} local={false} label={id} description="排练谱" onOpen={() => {}}>{id}</PreparedScoreLink>;
 }
 function pending() {
   let resolve!: (value: object) => void;

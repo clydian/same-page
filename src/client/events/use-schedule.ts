@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DriveEvent, Mark, MarkChange, Participant, RecentSchedule, Schedule } from "../../shared/events";
 import { displaySchedule } from "./agenda";
+import { membershipEpoch } from "../platform/membership-epoch";
+import { rememberDriveAccessRevoked } from "../score-library/local-drive-directory";
 import { eventCacheKeys } from "./cache-keys";
 import { localDatabase } from "../platform/local-database";
 import {
@@ -19,6 +21,8 @@ function storage(user: string, drive: string) {
   // inside the first awaited operation and retain its session fence for all writes.
   let session: ReturnType<typeof captureLocalWorkspaceSession> | undefined;
   const scope = () => session ??= captureLocalWorkspaceSession(createLocalWorkspace(owner, drive, "events"));
+  let generation: Promise<string> | undefined;
+  const epoch = () => generation ??= membershipEpoch(owner, drive);
   const run = async <T>(apply: () => Promise<T>) => withLocalWorkspaceTransaction(await scope(), "rw", [], apply);
   const [key, recentKey] = eventCacheKeys(owner, drive);
   const prefix = JSON.stringify(["event-mark", owner, drive]).slice(0, -1) + ",";
@@ -27,6 +31,8 @@ function storage(user: string, drive: string) {
   const card = async () => JSON.parse((await db.get(recentKey))?.value ?? "null") as RecentSchedule | null;
   const pending = async () => (await db.where("key").startsWith(prefix).toArray()).map((r) => JSON.parse(r.value) as Pending);
   return {
+    epoch,
+    revoke: async () => rememberDriveAccessRevoked(await scope(), undefined, await epoch()),
     readFull: () => run(full),
     read: (home: boolean) =>
       run(async () => {
@@ -38,6 +44,7 @@ function storage(user: string, drive: string) {
       }),
     cache: async (data: Schedule | RecentSchedule | null, signal: AbortSignal) =>
       withLocalWorkspaceTransaction(await scope(), "rw", [localDatabase.driveDirectories], async () => {
+        if (await epoch() !== await membershipEpoch(owner, drive)) throw new Error("membership_changed");
         const directory = await localDatabase.driveDirectories.get(JSON.stringify([owner, drive]));
         signal.throwIfAborted();
         if (!data || !directory?.membership || directory.accessRevoked) {
@@ -91,6 +98,8 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
   const url = "/api/choirs/" + encodeURIComponent(drive) + "/events";
   const request = useCallback(
     async (body?: unknown, signal?: AbortSignal, summary = false) => {
+      if (!body) await store.epoch();
+      signal?.throwIfAborted();
       const res = await diagnosticFetch(summary ? url + "?recent=1" : url, {
         method: body ? "POST" : "GET",
         body: body ? JSON.stringify(body) : undefined,
@@ -99,20 +108,16 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
       });
       if (!res.ok) {
         const error = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(
-          error?.error === "event_access_revoked"
-            ? "revoked"
-            : error?.error === "login"
-              ? "login"
-              : res.status === 409
-                ? "conflict"
-                : "failed",
-        );
+        if (res.status === 403 && error?.error === "event_access_revoked") {
+          await store.revoke().catch(() => {});
+          throw new Error("revoked");
+        }
+        throw new Error(error?.error === "login" ? "login" : res.status === 409 ? "conflict" : "failed");
       }
       if (body && res.status !== 204) throw new Error("failed");
       return res;
     },
-    [url, user],
+    [url, user, store],
   );
   useEffect(() => {
     let alive = true;
@@ -178,7 +183,8 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
     }
     const controller = new AbortController();
     const { signal } = controller;
-    const cache = (snapshot: Schedule | RecentSchedule) => store.cache(snapshot, signal).catch(() => {
+    const cache = (snapshot: Schedule | RecentSchedule) => store.cache(snapshot, signal).catch((error) => {
+      if (error instanceof Error && error.message === "membership_changed") throw new Error("revoked");
       if (!signal.aborted) setIssue("storage");
     });
     const read = async () => {
@@ -266,7 +272,7 @@ export function useSchedule(user: string, drive: string, writable: boolean, home
           setData(null);
           setRecent(null);
           setIssue(code);
-          await store.cache(null, signal).catch(() => {});
+          if (code === "login") await store.cache(null, signal).catch(() => {});
         } else {
           setIssue("failed");
           timer = window.setTimeout(refresh, 12000);

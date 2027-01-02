@@ -25,7 +25,7 @@ test(`attachment launcher, single bar, focus, follow and preparation reuse (chro
  const bar=page.getByTestId('musicxml-player');await expect(bar.getByRole('button',{name:'播放',exact:true})).toBeEnabled({timeout:60000});
  await bar.getByRole('button',{name:'展开练习控制',exact:true}).click(); await expandPracticeTools(page);
  const coldReadyMs=Date.now()-coldStart;
- await expect(page.getByRole('button',{name:'显示谱面',exact:true})).toHaveText('重排谱面');await expect(page.locator('.practice-notation')).toBeVisible();
+ await expect(page.getByRole('button',{name:/显示谱面$/}).locator('.practice-view-label')).toHaveText('重排谱面');await expect(page.locator('.practice-notation')).toBeVisible();
  await expect(page.locator('.practice-notation')).not.toContainText('practice.xml');
  await expect(page.getByRole('banner',{name:'练习看谱'})).toBeVisible();
  await expect(bar).not.toContainText('practice.xml');

@@ -1,3 +1,4 @@
+import { onNavigationReset } from "../settings/navigation-events";
 import { GUEST_NOTE_LAYER_ID } from "../annotations/guest-notes";
 import { diagnosticScope, diagnosticErrorType } from "../diagnostics/diagnostics";
 import { diagnoseLocalOperation } from "../diagnostics/local-operation";
@@ -100,6 +101,22 @@ export function hasCompleteOfflineLayers(layers: AnnotationLayerSummary[], owner
     && (ownerKey.startsWith("user:") ? ownPersonal.length >= 1 : ownPersonal.every(layer => layer.id === GUEST_NOTE_LAYER_ID));
 }
 
+// A failed integrity check overrides the directory hint even after returning
+// from the reader. Only remember failures of that exact activation, never bytes
+// or successful checks. A replacement has a new verifiedAt.
+const rejected = new Map<string, number>();
+const rejectionListeners = new Set<() => void>();
+let revision = 0;
+export const offlineRejectionRevision = () => revision;
+export function subscribeOfflineRejections(listener: () => void) {
+  rejectionListeners.add(listener);
+  return () => { rejectionListeners.delete(listener); };
+}
+onNavigationReset(() => rejected.clear());
+export function rejectedOfflineCopy(file: Pick<OfflineScoreRecord, "key" | "verifiedAt">) {
+  return rejected.get(file.key) === file.verifiedAt;
+}
+
 type OfflineInspection = { record: OfflineScoreRecord | null; invalid: boolean };
 const inspections = new Map<string, Promise<OfflineInspection & { bytes: ArrayBuffer | null }>>();
 // A committed mutation invalidates sharing, including writes from another tab.
@@ -114,7 +131,14 @@ export async function inspectOfflineScore(workspace: LocalWorkspace, report = di
     task = (async () => {
       const record = await diagnoseLocalOperation("offline-read", () => findActiveOfflineScore(workspace.ownerKey, workspace.choirId, workspace.scoreId), { report });
       const bytes = record ? await verifyOfflineScoreWithDiagnostics(record, report) : null;
-      return { bytes, record: bytes ? record ?? null : null, invalid: Boolean(record && !bytes) };
+      const invalid = Boolean(record && !bytes);
+      if (record && rejectedOfflineCopy(record) !== invalid) {
+        if (bytes) rejected.delete(record.key);
+        else rejected.set(record.key, record.verifiedAt);
+        revision++;
+        for (const listener of rejectionListeners) listener();
+      }
+      return { bytes, record: bytes ? record ?? null : null, invalid };
     })();
     inspections.set(identity, task);
     const current = task;

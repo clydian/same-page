@@ -27,9 +27,16 @@ function materialRow({ isSetlist, ...row }: Record<string, unknown>) {
 
 async function member(context: Context<AppEnvironment>, choirId: string, operation?: Operation) {
   const principal = await resolveContextPrincipal(context);
-  const result = operation ? await requireOperation(context.env.DB, principal, choirId, operation)
-    : await readPermissionMember(context.env.DB, principal, choirId);
   const owner = context.req.header("X-Same-Page-Owner-User-Id");
+  const result = operation ? await requireOperation(context.env.DB, principal, choirId, operation)
+    : await readPermissionMember(context.env.DB, principal, choirId).catch(error => {
+      // Preserve the legacy forbidden response. Only an authenticated,
+      // owner-matched membership lookup can withdraw access drive-wide.
+      if (error instanceof AuthorizationError && principal?.kind === "user" && owner === principal.userId) {
+        context.header("X-Same-Page-Membership", "revoked");
+      }
+      throw error;
+    });
   if (result.status !== "active" || ((operation || owner !== undefined) && owner !== result.userId)) throw new AuthorizationError();
   return result;
 }
