@@ -461,7 +461,9 @@ export class ConnectionController {
     const signal = init.signal ?? new AbortController().signal;
     const generation = this.generation;
     // Reuse the upload preflight. It may activate the entry it verifies.
-    const { route } = await this.writeEndpoint(path, signal, true);
+    // A state-advancing poll needs one attempt, but can reuse a verified
+    // session. Real mutations still require a fresh status check.
+    const { route } = await this.writeEndpoint(path, signal, init.method?.toUpperCase() !== "GET");
     this.expireMode();
     if (generation !== this.generation || this.snapshot.active !== route) throw abortError();
     return this.request(path, init, undefined, route);
