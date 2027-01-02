@@ -53,7 +53,6 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await memberPage.getByRole("button", { name: "文件夹操作" }).click();
   await expect(memberPage.getByRole("menuitem", { name: "合并导出 PDF" })).toBeVisible();
   await expect(memberPage.getByRole("menuitem", { name: /选择|调整顺序/ })).toHaveCount(0);
-  await memberPage.close();
   const denied = await viewer.request.put(api + "/order", {
     headers: { "x-same-page-owner-user-id": member.id },
     data: { parentId, previous: baseline, order: [...baseline].reverse() },
@@ -121,10 +120,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await existing.check();
   await button("添加 1 份").click();
   await expect(names).toHaveText([b, a, b]);
-  const saveAll = async () => {
-    await button("文件夹操作").click();
-    await menu("保存全部乐谱供离线使用").click();
-    await button("保存").click();
+  const saveAll = async (device = page) => {
+    await device.getByRole("button", { name: "文件夹操作", exact: true }).click();
+    await device.getByRole("menuitem", { name: "保存全部乐谱供离线使用", exact: true }).click();
+    await device.getByRole("button", { name: "保存", exact: true }).click();
   };
   // B appears twice. Hold its PDF while A finishes, then cancel the batch.
   const [first] = await listing();
@@ -149,6 +148,80 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await expect(copies.last()).toHaveAttribute("data-state", "missing");
   await saveAll();
   await button("完成").click({ timeout: 30000 });
+
+  // Move the saved list, then its parent. The original deep link must retain
+  // both occurrences and the new path, including after an offline reload.
+  const deepLink = page.url();
+  const folderA = crypto.randomUUID(), folderB = crypto.randomUUID();
+  for (const [id, name] of [[folderA, "排练"], [folderB, "演出"]]) {
+    assert.equal((await context.request.post(api, { headers, data: { id, name, kind: "folder", parentId: null } })).status(), 201);
+  }
+  const memberNames = memberPage.locator(".material-list .file-row__name");
+  await memberPage.goto(drive + "/materials");
+  await expect(memberNames).toHaveCount(3);
+  await page.goto(drive + "/materials");
+  const root = async () => (await (await context.request.get(api)).json()).items;
+  const item = (await root()).find(row => row.id === folderA);
+  const move = { parentId: null, items: [item], path: [folderB] };
+  assert.equal((await viewer.request.post(api + "/move", {
+    headers: { "x-same-page-owner-user-id": member.id }, data: move,
+  })).status(), 403);
+  assert.equal((await context.request.post(api + "/move", {
+    headers, data: { ...move, items: [item, { id: parentId, updatedAt: 0 }] },
+  })).status(), 409);
+  await expect(button("排练 的操作")).toBeVisible();
+  for (const [name, destination] of [["联排", "排练"], ["排练", "演出"]]) {
+    await button(name + " 的操作").click();
+    await menu("移动").click();
+    const dialog = page.getByRole("dialog");
+    const confirm = dialog.getByRole("button", { name: "移动到这里（1）" });
+    await expect(confirm).toBeDisabled();
+    if (name === "排练") await expect(dialog.getByRole("button", { name, exact: true })).toBeDisabled();
+    await dialog.getByRole("button", { name: destination, exact: true }).click();
+    if (name === "联排") {
+      await page.route(api + "/move", route => route.abort(), { times: 1 });
+      await confirm.click();
+      await expect(dialog.getByRole("alert")).toBeVisible();
+    }
+    await confirm.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(button(name + " 的操作")).toHaveCount(0);
+  }
+  const target = (await (await context.request.get(api + "?folder=" + folderA)).json()).items.find(row => row.id === parentId);
+  assert.deepEqual((await (await context.request.get(api + "?folder=" + parentId)).json()).ancestors.map(row => row.id),
+    [folderB, folderA, parentId]);
+  // Omitting the selected parent from a forged path cannot bypass cycle detection.
+  assert.equal((await context.request.post(api + "/move", {
+    headers, data: { parentId: null, items: [(await root()).find(row => row.id === folderB)], path: [folderA] },
+  })).status(), 409);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(names).toHaveText(["演出"]);
+  await page.goto(deepLink);
+  await expect(page.locator(".material-breadcrumbs")).toHaveText("资料演出排练联排");
+  await expect(names).toHaveText([b, a, b]);
+  await expect(page.locator(".material-list").getByRole("link", { name: b, exact: true })).toHaveCount(2);
+  await context.setOffline(false);
+  await page.reload();
+  await expect(button("添加乐谱")).toBeVisible();
+
+  // On a second device, refresh the deep link before its stale parent.
+  // Saving the new path must survive both the old listing and its refresh.
+  await memberPage.goto(deepLink);
+  await expect(memberPage.locator(".material-breadcrumbs")).toHaveText("资料演出排练联排");
+  await saveAll(memberPage);
+  await memberPage.getByRole("button", { name: "完成", exact: true }).click();
+  await viewer.setOffline(true);
+  await memberPage.goto(drive + "/materials");
+  await expect(memberNames).toHaveText(["演出"]);
+  await viewer.setOffline(false);
+  await Promise.all([memberPage.waitForResponse(api), memberPage.reload()]);
+  await expect(memberNames).toHaveText(["演出"]);
+  await viewer.setOffline(true);
+  await memberPage.goto(deepLink);
+  await expect(memberNames).toHaveText([b, a, b]);
+  await expect(memberPage.locator(".material-list a")).toHaveCount(3);
+  await memberPage.close();
 
   // Replace B outside the open page. Both references and their order survive.
   // A failed update must be reported once and leave the old PDF readable.
@@ -175,7 +248,6 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await expect(page.locator("canvas[data-pdf-canvas-active]").first()).toBeVisible();
 
   await context.setOffline(false);
-  const target = (await (await context.request.get(api)).json()).items.find(item => item.id === parentId);
   const remove = previous => context.request.delete(api + "/" + parentId + "?setlist=1", {
     headers, data: { previous, updatedAt: target.updatedAt },
   });

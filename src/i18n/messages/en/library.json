@@ -704,6 +704,8 @@
   "scoreCancelOpeningNamed": "Cancel opening {name}",
   "scoreCloseOpenFeedback": "Dismiss score opening notice",
   "materials": {
+    "move": "Move",
+    "moveHere": "Move here ({count})",
     "sorting": "Sort materials",
     "sortFormat": "Format",
     "sortManual": "Manual order",

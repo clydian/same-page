@@ -704,6 +704,8 @@
   "scoreCancelOpeningNamed": "{name} を開くのをキャンセル",
   "scoreCloseOpenFeedback": "楽譜を開く通知を閉じる",
   "materials": {
+    "move": "移動",
+    "moveHere": "ここに移動（{count}）",
     "sorting": "資料の並べ替え",
     "sortFormat": "形式",
     "sortManual": "手動の順序",

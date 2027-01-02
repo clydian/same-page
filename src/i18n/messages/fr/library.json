@@ -704,6 +704,8 @@
   "scoreCancelOpeningNamed": "Annuler l’ouverture de {name}",
   "scoreCloseOpenFeedback": "Fermer le message d’ouverture",
   "materials": {
+    "move": "Déplacer",
+    "moveHere": "Déplacer ici ({count})",
     "sorting": "Trier les ressources",
     "sortFormat": "Format",
     "sortManual": "Ordre manuel",

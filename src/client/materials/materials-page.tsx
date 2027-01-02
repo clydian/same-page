@@ -27,7 +27,7 @@ import { MaterialEditor, MaterialScorePicker, type MaterialKind, type MaterialWr
 import { MaterialFileDialog } from "./material-file-dialog";
 import { materialCategory } from "./material-file-format";
 import { materialFilePath, MaterialRequestError, materialsPath, requestMaterial } from "./materials-api";
-import { appendScoreReceipts, applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, renameMaterialAncestor } from "./materials-cache";
+import { appendScoreReceipts, applyMaterialReceipt, captureMaterialReceipt, forgetRemovedMaterial, readMaterialDirectory, reconcileMaterialPath, relocateDirectory, renameMaterialAncestor } from "./materials-cache";
 import { sortMaterials, type MaterialsSortPreference } from "./materials-view-state";
 import { MaterialOrderControls } from "./material-order-controls";
 import { useMaterialOrder } from "./use-material-order";
@@ -35,6 +35,7 @@ import { SetlistOfflineDialog, DeleteSetlistDialog } from "./setlist-dialogs";
 import { DeleteFolderDialog } from "./folder-removal";
 import "./materials.css";
 
+const MoveDialog = lazy(() => import("./move-dialog"));
 const FolderExportDialog = lazy(() => import("./folder-export-dialog"));
 const kindOptions = [
   { kind: "file", Icon: Upload },
@@ -44,8 +45,13 @@ const kindOptions = [
   { kind: "link", Icon: Link2 },
   { kind: "score", Icon: FileStack },
 ] as const;
-type Task = { action: "removeScores"; ids: string[] } | { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
+type Task = { action: "move"; entries: MaterialEntry[]; batch?: boolean } | { action: "select"; ids: string[] } | { action: "choose" | "export" | "offline" } | { action: "add"; kind: MaterialKind; isSetlist?: boolean } |
   { action: "edit" | "remove" | "view"; entry: MaterialEntry };
+
+function reconcilePath(directories: Map<string | undefined, MaterialDirectory>, result: MaterialDirectory) {
+  if (!result.ancestors.length) return;
+  for (const [id, saved] of directories) directories.set(id, reconcileMaterialPath(saved, result.ancestors));
+}
 
 export function MaterialsView({ rootActions, reconnect, choirId, folderId, userId, sessionId, directories, search, sort, reordering,
   onReorderingChange, onManualOrderSaved, writable, capabilities, canArrangeSetlists, scores, scoreActions, onFolderOpen, onDirectoryChange }: {
@@ -124,9 +130,10 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
     reading.current = controller;
     const active = captureNavigationIdentity();
     let published = false;
-    const showDirectory = (result: MaterialDirectory) => {
+    const showDirectory = (result: MaterialDirectory, fresh = false) => {
       if (controller.signal.aborted || (writable && !active())) return;
       published = true;
+      if (fresh) reconcilePath(directories, result);
       directories.set(folderId, result);
       setDirectory(result);
       setPreview(undefined);
@@ -146,7 +153,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
         setPreview(saved);
         if (!saved) setTask(current => current?.action === "view" ? null : current);
       } } : undefined,
-      onFresh: showDirectory,
+      onFresh: result => showDirectory(result, true),
     }).then(result => {
       if (published || controller.signal.aborted || (writable && !active())) return;
       if (result && "pathsOnly" in result) {
@@ -176,7 +183,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
   }, [choirId, folderId, attempt, directories, userId, sessionId, writable]);
   useEffect(() => () => operation.current?.abort(), []);
   useEffect(() => {
-    if (!writable) return;
+    if (!writable || task?.action === "move") return;
     const refresh = () => {
       if (!operation.current && !document.hidden) setAttempt(value => value + 1);
     };
@@ -186,7 +193,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [writable]);
+  }, [writable, task?.action]);
   useEffect(() => {
     if (!restoreFolderFocus.current) return;
     // Wait for the menu overlay to release focus before focusing its replacement.
@@ -198,6 +205,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
   }, [reordering]);
 
   function show(next: Task | null) {
+    if (next?.action === "move") reading.current?.abort();
     setIssue(null);
     setTask(next);
   }
@@ -231,6 +239,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
     try {
       const fresh = await readMaterialDirectory(userId, choirId, folderId, true, signal, { requireFresh: true });
       if (!fresh || signal.aborted || !active()) return;
+      reconcilePath(directories, fresh);
       directories.set(folderId, fresh);
       setDirectory(fresh);
       setLoadIssue(null);
@@ -421,9 +430,13 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
   const shownItems = order.items ?? (setlist || (reordering && canReorder)
     ? filteredItems : sortMaterials(filteredItems, sort, item => displayName(item, scoresById)));
   const removable = shownItems.filter(item => item.kind === "score");
-  const canSelect = directory && canDelete && removable.length > 0;
-  const selectScores = () => show({ action: "removeScores", ids: [] });
-  const selecting = task?.action === "removeScores" ? task.ids : null;
+  const canMove = (item: MaterialEntry) => !setlist && canRename(item);
+  const selectable = shownItems.filter(item => canMove(item) || (item.kind === "score" && canDelete));
+  const canSelect = directory && selectable.length > 0;
+  const selectItems = () => show({ action: "select", ids: [] });
+  const selecting = task?.action === "select" ? task.ids : null;
+  const selected = items.filter(item => selecting?.includes(item.id));
+  const moveSelection = selected.length > 0 && selected.length === selecting?.length && selected.every(canMove);
   const removeLabel = t(setlist ? "materials.removeMusic" : "materials.removeReferences");
   const backgroundFailure = displayed && (loadIssue === 0 || (loadIssue !== null && loadIssue >= 500));
   const available = loadIssue !== 401 && loadIssue !== 403 && loadIssue !== 404;
@@ -459,7 +472,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
             </Button>
             <Popover className="file-menu-popover material-folder-menu" placement="bottom end">
               <Menu aria-label={t("materials.folderActions")} onAction={action => {
-                if (action === "select") selectScores();
+                if (action === "select") selectItems();
                 if (action === "order") {
                   if (setlist) order.start(items);
                   else changeReordering(true);
@@ -467,7 +480,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
                 if (action === "offline") show({ action: "offline" });
                 if (action === "export") show({ action: "export" });
               }}>
-                {canSelect && <MenuItem id="select"><ListChecks size={17} aria-hidden="true" />{t(setlist ? "materials.select" : "materials.selectScore")}</MenuItem>}
+                {canSelect && <MenuItem id="select"><ListChecks size={17} aria-hidden="true" />{t("materials.select")}</MenuItem>}
                 {canReorder && <MenuItem id="order"><ListOrdered size={17} aria-hidden="true" />{t("materials.order")}</MenuItem>}
                 {setlist && writable && items.length > 0 && <MenuItem id="offline"><Download size={17} aria-hidden="true" />{t("materials.saveAll")}</MenuItem>}
                 {pdfs.length > 0 && <MenuItem id="export"><FileStack size={17} aria-hidden="true" />{t("materials.export")}</MenuItem>}
@@ -476,7 +489,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
           </MenuTrigger>)}
       </div>}
       {!folderId && rootActions && canSelect && createPortal(
-        <Button className="file-menu-button" aria-label={t("materials.selectScore")} isDisabled={busy} onPress={selectScores}>
+        <Button className="file-menu-button" aria-label={t("materials.select")} isDisabled={busy} onPress={selectItems}>
           <ListChecks size={20} aria-hidden="true" />
         </Button>, rootActions)}
       {!displayed && loadIssue === null && <LoadingStatus page>{t("materials.loading")}</LoadingStatus>}
@@ -519,10 +532,12 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
           const hasActions = directory && !ordering && item.kind !== "score" && (writable && item.kind === "file" || canRename(item) || canDelete);
           const row = <>
             <FileRowMenu label={t("materials.actions", { name })} disabled={busy} onAction={action => {
+              if (action === "move") show({ action, entries: [item] });
               if (action === "edit" || action === "remove") show({ action, entry: item });
             }} items={hasActions && <>
               {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}><Download aria-hidden="true" />{t("attachmentListDownload")}</MenuItem>}
               {canRename(item) && item.kind !== "score" && <MenuItem id="edit"><Pencil aria-hidden="true" />{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
+              {canMove(item) && <MenuItem id="move"><Folder aria-hidden="true" />{t("materials.move")}</MenuItem>}
               {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{reader("delete")}</MenuItem>}
             </>}>
               {openMenu => actions ? <>{actions.link}{actions.controls}</>
@@ -549,13 +564,26 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
     {!reordering && (upload || arrange) && available && directory && <FloatingAddButton className="upload-fab"
       label={t(setlist ? "materials.addMusic" : "materials.new")} disabled={busy}
       onPress={() => show(setlist ? { action: "add", kind: "score" } : upload ? { action: "choose" } : { action: "add", kind: "folder", isSetlist: true })} />}
-    {selecting && <LibraryTaskDialog size="tall" title={removeLabel} busy={busy} onClose={() => show(null)}>
+    {task?.action === "move" && directory && <Suspense fallback={<LibraryTaskLoading title={t("materials.move")} onClose={() => show(null)} />}>
+      <MoveDialog userId={userId} choirId={choirId} source={directory} entries={task.entries}
+        allowed={available && task.entries.every(canMove)}
+        onClose={() => show(task.batch ? { action: "select", ids: task.entries.map(entry => entry.id) } : null)}
+        onMoved={target => {
+          reading.current?.abort();
+          for (const [id, saved] of directories) directories.set(id, relocateDirectory(saved, task.entries, target.ancestors));
+          directories.set(target.ancestors.at(-1)?.id, relocateDirectory(target, task.entries, target.ancestors));
+          setDirectory(relocateDirectory(directory, task.entries, target.ancestors));
+          show(null);
+          retryDirectory();
+        }} />
+    </Suspense>}
+    {selecting && <LibraryTaskDialog size="tall" title={setlist ? removeLabel : t("materials.select")} busy={busy} onClose={() => show(null)}>
       <div className="material-form material-score-picker">
-        <p>{t("materials.referenceHint")}</p>
+        {removable.length > 0 && <p>{t("materials.referenceHint")}</p>}
         <div className="material-score-list">
-          {removable.map(item => <label key={item.id}>
-            <input type="checkbox" checked={selecting.includes(item.id)} disabled={busy || !canDelete}
-              onChange={event => show({ action: "removeScores", ids: event.target.checked
+          {selectable.map(item => <label key={item.id}>
+            <input type="checkbox" checked={selecting.includes(item.id)} disabled={busy}
+              onChange={event => show({ action: "select", ids: event.target.checked
                 ? [...selecting, item.id] : selecting.filter(id => id !== item.id) })} />
             <span>{setlist && `${items.indexOf(item) + 1}. `}{displayName(item, scoresById)}</span>
           </label>)}
@@ -563,12 +591,14 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
         {message && <p role="alert">{errors?.status === 403 ? t("apiCurrentlyThereNoOperation") : message}</p>}
         <div className="material-actions">
           <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
-          <Button className="primary-button" isDisabled={busy || !directory || !available || !canDelete || !selecting.length ||
+          {!setlist && selectable.some(canMove) && <Button className="primary-button" isDisabled={busy || !directory || !available || !moveSelection}
+            onPress={() => show({ action: "move", entries: selected, batch: true })}>{t("materials.move")}</Button>}
+          {canDelete && removable.length > 0 && selected.every(item => item.kind === "score") && <Button className={setlist ? "primary-button" : "secondary-button"} isDisabled={busy || !directory || !available || !canDelete || !selecting.length ||
             selecting.some(id => !removable.some(item => item.id === id))}
             onPress={() => void mutate({ suffix: "/remove-scores", method: "POST", removedIds: selecting,
               body: JSON.stringify({ parentId: folderId ?? null, ids: selecting }) })}>
             {t("materials.removeSelected", { count: selecting.length })}
-          </Button>
+          </Button>}
         </div>
       </div>
     </LibraryTaskDialog>}
