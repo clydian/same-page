@@ -5,7 +5,6 @@ import { useEventAccess } from "./access";
 import { eventDate, eventTimes, nearest, useNow } from "./agenda";
 import { useLabels } from "./labels";
 import { useSchedule } from "./use-schedule";
-import "../drive-entry/home.css";
 
 export default function Recent() {
   const access = useEventAccess();

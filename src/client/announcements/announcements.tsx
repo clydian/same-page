@@ -1,4 +1,4 @@
-import { ChevronRight, Megaphone, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { useState } from "react";
 import { useAppLocale, useMessages } from "../../i18n";
 import type { Announcement } from "../../shared/announcements";
@@ -8,7 +8,6 @@ import { useLabels } from "../events/labels";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 import { useAnnouncements } from "./use-announcements";
 import { useAnnouncementLabels } from "./labels";
-import "../drive-entry/home.css";
 
 export default function Announcements() {
   const access = useEventAccess();
@@ -105,12 +104,8 @@ function Board({
     </button>
   );
   return (
-    <section className="home-panel drive-home-announcement">
+    <>
       <div className="home-heading">
-        <h2>
-          <Megaphone size={19} aria-hidden="true" />
-          {t("driveHomeAnnouncements")}
-        </h2>
         {more && (
           <button
             onClick={() => {
@@ -260,6 +255,6 @@ function Board({
           {!items.length && <p>{t("driveHomeNoAnnouncements")}</p>}
         </LibraryTaskDialog>
       ) : null}
-    </section>
+    </>
   );
 }
