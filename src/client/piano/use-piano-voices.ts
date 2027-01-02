@@ -40,8 +40,6 @@ export function usePianoVoices(exclusiveRef?: RefObject<(() => void) | null>) {
     const options = { signal: controller.signal };
     window.addEventListener('blur', silence, options);
     window.addEventListener('pagehide', silence, options);
-    const portrait = matchMedia('(orientation: portrait)');
-    portrait.addEventListener('change', () => { if (portrait.matches) silence(); }, options);
     document.addEventListener('visibilitychange', () => { if (document.hidden) silence(); }, options);
     return () => {
       if (exclusiveRef?.current === silence) exclusiveRef.current = null;
@@ -100,6 +98,11 @@ export function usePianoVoices(exclusiveRef?: RefObject<(() => void) | null>) {
     end(input);
   }
 
+  function cancelHiddenKey(row: PianoRow, keys: readonly { midi: number }[]) {
+    const note = held.current.get('keyboard');
+    if (note?.row === row && !keys.some(key => key.midi === note.midi)) end('keyboard', true);
+  }
+
   function reset(row?: PianoRow) {
     if (row) {
       for (const [input, note] of held.current) if (note.row === row) end(input, true);
@@ -117,5 +120,5 @@ export function usePianoVoices(exclusiveRef?: RefObject<(() => void) | null>) {
     setProgram(next);
   }
 
-  return { pressed, audioError, loading, program, selectProgram, press, release, cancel: (input: Input) => end(input, true), reset };
+  return { pressed, audioError, loading, program, selectProgram, press, release, cancel: (input: Input) => end(input, true), cancelHiddenKey, reset };
 }
