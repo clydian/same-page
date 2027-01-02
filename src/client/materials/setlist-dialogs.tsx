@@ -35,7 +35,7 @@ export function DeleteSetlistDialog({ userId, choirId, entry, busy, writable, er
     {(error || previous === null) && <p role="alert">{error || t("materials.loadFailed")}</p>}
     <div className="material-actions">
       <Button className="secondary-button" isDisabled={busy} onPress={onClose}>{t("cancel")}</Button>
-      <Button className="primary-button" isDisabled={!writable || busy || !previous} onPress={() => void onSave({
+      <Button className="primary-button destructive-button" isDisabled={!writable || busy || !previous} onPress={() => void onSave({
         method: "DELETE", suffix: `/${entry.id}?setlist=1`, body: JSON.stringify({ previous, updatedAt: entry.updatedAt }),
       })}>{reader("delete")}</Button>
     </div>

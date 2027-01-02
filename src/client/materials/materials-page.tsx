@@ -1,5 +1,5 @@
 import {
-  ArrowDown, ArrowUp, ChevronRight, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, ListMusic, ListChecks, MoreHorizontal, Pencil, Trash2, Upload,
+  ArrowDown, ArrowUp, ChevronRight, CircleMinus, Download, File, FileAudio, FileStack, FileText, Folder, FolderPlus, Image, Link2, ListOrdered, ListMusic, ListChecks, MoreHorizontal, Pencil, Trash2, Upload,
 } from "lucide-react";
 import { lazy, Suspense, type ReactNode, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { Button, MenuItem, MenuTrigger, Popover } from "react-aria-components";
@@ -545,7 +545,9 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
               {item.kind === "file" && <MenuItem id="download" href={materialFilePath(choirId, item.id)} download={item.name}><Download aria-hidden="true" />{t("attachmentListDownload")}</MenuItem>}
               {canRename(item) && item.kind !== "score" && <MenuItem id="edit"><Pencil aria-hidden="true" />{t(item.kind === "text" || item.kind === "link" ? "materials.edit" : "rename")}</MenuItem>}
               {canMove(item) && <MenuItem id="move"><Folder aria-hidden="true" />{t("materials.move")}</MenuItem>}
-              {canDelete && <MenuItem id="remove"><Trash2 aria-hidden="true" />{item.kind === "score" ? removeLabel : reader("delete")}</MenuItem>}
+              {canDelete && <MenuItem id="remove">{item.kind === "score"
+                ? <><CircleMinus aria-hidden="true" />{removeLabel}</>
+                : <><Trash2 aria-hidden="true" />{reader("delete")}</>}</MenuItem>}
             </>}>
               {openMenu => actions ? <>{actions.link}{actions.controls}</>
                 : item.kind === "folder" ? <FileOpenLink className="file-row__open" onClick={onFolderOpen} to={materialsPath(choirId, item.id)} onLongPress={openMenu}>{content}</FileOpenLink>
@@ -656,7 +658,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
       {message && <p role="alert">{message}</p>}
       <div className="material-actions">
         <Button className="secondary-button" isDisabled={busy} onPress={() => show(null)}>{t("cancel")}</Button>
-        <Button className="primary-button" isDisabled={busy || !canDelete || !available || !directory}
+        <Button className={task.entry.kind === "score" ? "primary-button" : "primary-button destructive-button"} isDisabled={busy || !canDelete || !available || !directory}
           onPress={() => task.entry.kind === "score" ? void removeReferences([task.entry.id]) : void mutate({ suffix: `/${task.entry.id}`, method: "DELETE" })}>
           {task.entry.kind === "score" ? removeLabel : reader("delete")}
         </Button>
