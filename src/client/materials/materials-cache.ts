@@ -132,15 +132,21 @@ export async function captureMaterialMove(userId: string, choirId: string, signa
     const path = target.ancestors;
     const key = materialDirectoryKey(cache.owner, choirId, path.at(-1)?.id);
     const paths: MaterialDirectory["ancestors"][] = [];
+    let destination = target;
     for (const row of await materialDirectories(cache.owner, choirId).toArray()) {
       const saved = parseDirectory(row.value);
-      if (!saved || row.key === key) continue;
+      if (!saved) continue;
+      // Preserve other local receipts and offline path hints written during selection.
+      if (row.key === key) {
+        destination = { ...saved, ancestors: path };
+        continue;
+      }
       const next = relocateDirectory(saved, entries, path);
       if (next === saved) continue;
       await localDatabase.system.put({ key: row.key, value: JSON.stringify(next) });
       if (next.ancestors !== saved.ancestors) paths.push(next.ancestors);
     }
-    await localDatabase.system.put({ key, value: JSON.stringify(relocateDirectory(target, entries, path)) });
+    await localDatabase.system.put({ key, value: JSON.stringify(relocateDirectory(destination, entries, path)) });
     for (const ancestors of paths) await rememberSetlistPath(cache.owner, choirId, ancestors);
   });
 }
