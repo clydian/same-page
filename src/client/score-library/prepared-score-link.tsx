@@ -4,15 +4,12 @@ import { useFeedbackMessage } from "../components/use-feedback-message";
 import { readerHref } from "../reader/reader-entry";
 import { holdUpdate } from "../updates/update-safety";
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
 import { useNavigate } from "react-router-dom";
 import type { ScoreSummary } from "../../shared/scores";
-import { guestOwnerSystemKey, localDatabase } from "../platform/local-database";
 import { captureOfflineFileFence } from "../offline/preparation-tasks";
-import { authenticatedLocalOwnerKey, createLocalWorkspace, experienceOwnerKey, resolveLocalWorkspace, type LocalWorkspaceOwnerKey } from "../platform/local-workspace";
+import { authenticatedLocalOwnerKey, createLocalWorkspace, experienceOwnerKey, resolveLocalWorkspace } from "../platform/local-workspace";
 import { untilAborted } from "../platform/abortable";
 import { findVerifiedOfflineScore } from "../offline/offline-score-verification";
-import { useOfflineScore } from "../offline/use-offline-score";
 import { acquireReaderDocument } from "../reader/reader-document-cache";
 import { loadPdfDocument, type PdfDocumentSource, type PdfLoadProgress } from "../reader/pdf-document";
 import { acquireScorePdf } from "../offline/score-pdf-download";
@@ -48,10 +45,10 @@ type Props = Omit<ComponentProps<typeof ScoreLink>, "onOpen" | "children"> & { c
 export function PreparedScoreLink({ score, sessionId, children, ...props }: Props) {
   const t = useMessages("library");
   const navigate = useNavigate();
-  const guestOwner = useLiveQuery(async () => (await localDatabase.system.get(guestOwnerSystemKey(score.choirId)))?.value ?? null, [score.choirId]);
-  const owner = props.userId ? authenticatedLocalOwnerKey(props.userId) : guestOwner as LocalWorkspaceOwnerKey | null;
-  const workspace = owner ? createLocalWorkspace(props.experience ? experienceOwnerKey(owner) : owner, score.choirId, score.id) : null;
-  const offline = useOfflineScore(workspace);
+  const { offline } = props;
+  const owner = props.userId ? authenticatedLocalOwnerKey(props.userId) : null;
+  const localOwner = offline?.owner ?? (owner && props.experience ? experienceOwnerKey(owner) : owner);
+  const workspace = localOwner ? createLocalWorkspace(localOwner, score.choirId, score.id) : null;
   // Resolving a first guest owner is not a new selection. User, session and
   // immutable target changes always withdraw the pending navigation.
   const target = JSON.stringify([props.userId, sessionId, score.choirId, score.id, score.currentVersion.id, props.experience]);
@@ -75,7 +72,7 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
       if (request && selection?.request === request) selection = null;
     };
   }, [scoreKey, target]);
-  const saved = offline?.scopeKey === workspace?.scopeKey && !offline?.invalid ? offline?.record : null;
+  const saved = offline?.record && !offline.invalid;
   const open = async () => {
     const scrollY = window.scrollY;
     const enterReader = () => {
@@ -147,9 +144,9 @@ export function PreparedScoreLink({ score, sessionId, children, ...props }: Prop
       lease = targetWorkspace ? acquireReaderDocument({ ...targetWorkspace, source, sourceKind: "cloud", versionId: score.currentVersion.id, onProgress }) : null;
       task = lease ? null : loadPdfDocument(source, score.currentVersion.id, onProgress);
       const cloud = lease ? lease.promise : task!.promise.then(result => result.document);
-      // A tap can beat the row's live query. Join its verification without
-      // delaying a first download.
-      const local = targetWorkspace && offline?.scopeKey !== targetWorkspace.scopeKey
+      // A tap can beat the directory read. Race strict local verification
+      // against the download without delaying a first open.
+      const local = targetWorkspace && !offline
         ? untilAborted(findVerifiedOfflineScore(targetWorkspace), AbortSignal.any([abort.signal, AbortSignal.timeout(15_000)]))
           .then(record => {
             if (!record) throw new Error("offline_version_unavailable");

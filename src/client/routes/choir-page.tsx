@@ -70,6 +70,7 @@ import { MaterialsSortControl, ScoreSortControl } from "../score-library/library
 import { UploadFab } from "../score-library/upload-fab";
 import type { LibrarySortDirection } from "../score-library/library-view-state";
 import { PullToRefresh } from "../score-library/pull-to-refresh";
+import { useOfflineListing } from "../score-library/use-offline-listing";
 import { OfflineScoreControl } from "../score-library/offline-score-control";
 import { MaterialsView } from "../materials/materials-page";
 import { readMaterialsSort, rememberMaterialsSort, type MaterialsSort, type MaterialsSortPreference } from "../materials/materials-view-state";
@@ -202,6 +203,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     ? access.result.scores.filter(score => referenceIds.has(score.id)) : visibleScores;
   const attachmentsEnabled = online && access.kind === "opened" && !access.local && !access.retained && (!materials || writable);
   const scoresWithAttachments = rowScores.filter(score => score.attachmentCount !== 0);
+  const offlineFor = useOfflineListing(library, userId, choirId, opened?.choir?.isPreviewEntry === true, !!opened && !opened.local && !session.isPending);
   const attachmentOwner = opened && !opened.retained ? cacheOwner : undefined;
   const attachments = useLibraryAttachmentPresentation(choirId, scoresWithAttachments, expandedScoreIds, attachmentsEnabled,
     `${cacheOwner}:${presentationSessionId ?? "guest"}:${attachmentGeneration}:${opened?.retained ? "revoked" : "accessible"}`, attachmentOwner);
@@ -411,7 +413,8 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
     const openPlayback = (trigger: HTMLButtonElement | null) =>
       setPlaybackSelection({ scoreId: score.id, sessionId: presentationSessionId, trigger });
     const name = scoreDisplayName(score.fileName);
-    const openProps = {
+    const offline = offlineFor(score);
+    const openProps = { offline,
       score, sessionId: identity.authenticatedSessionId, onUnavailable: explainDownload,
       experience: choir.isPreviewEntry === true, label: name, userId, choirId, scoreId: score.id, local: localFilesOnly,
       onOpen: (scrollY?: number, local?: boolean) => beforeScoreOpen(score, scrollY, local),
@@ -430,7 +433,7 @@ function ChoirLibrary({ choirId, identity, cacheOwner }: { choirId: string; iden
         onClick={event => openPlayback(event.currentTarget)}>
         <ScorePlaybackIcon {...entry} />
       </button>
-      <div className="file-row__offline"><OfflineScoreControl experience={choir.isPreviewEntry === true} score={score} authenticatedUserId={userId ?? null} authenticatedSessionId={identity.authenticatedSessionId} disabled={session.isPending || localFilesOnly} onUnavailable={explainDownload} onOnlineOpen={() => {
+      <div className="file-row__offline"><OfflineScoreControl offline={offline} score={score} authenticatedUserId={userId ?? null} authenticatedSessionId={identity.authenticatedSessionId} disabled={session.isPending || localFilesOnly} onUnavailable={explainDownload} onOnlineOpen={() => {
         beforeScoreOpen(score);
         void navigate(readerHref({ choirId, scoreId: score.id, experience: choir.isPreviewEntry === true }));
       }} /></div>
