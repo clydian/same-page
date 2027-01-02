@@ -22,7 +22,7 @@ export function OfflineScoreControl({ score, authenticatedUserId, authenticatedS
   const detailsId = useId();
   const workspace = listing ? createLocalWorkspace(listing.owner, score.choirId, score.id) : null;
   const [inspectionAttempt, setInspectionAttempt] = useState(0);
-  // Recheck just the selected copy when its details are requested.
+  // Only inspect a selected copy. Saving already validates its own readback.
   const checked = useOfflineScore(inspectionAttempt ? workspace : null, inspectionAttempt);
   const offline = checked && checked.scopeKey === workspace?.scopeKey ? checked : listing;
   const { state: attempt, prepare } = useOfflinePreparation(workspace, score, authenticatedUserId, authenticatedSessionId);
@@ -57,7 +57,7 @@ export function OfflineScoreControl({ score, authenticatedUserId, authenticatedS
         isDisabled={!workspace}
         onPress={() => {
           if (explainMissing) return explainMissing();
-          setInspectionAttempt(value => value + 1);
+          setInspectionAttempt(value => record || invalid || readFailed ? value + 1 : 0);
           setDetailsOpen(true);
         }}
       >
@@ -72,7 +72,7 @@ export function OfflineScoreControl({ score, authenticatedUserId, authenticatedS
         {state === "ready" && <p>{t("offlineScoreControl2")}</p>}
         <div className="offline-score-actions">
           {readFailed && <Button className="secondary-button" onPress={() => setInspectionAttempt(value => value + 1)}>{t("offlineScoreControlRetryVerification")}</Button>}
-          {!readFailed && needsDownload && <Button className="secondary-button" isDisabled={disabled || !workspace || explicitDownload} onPress={() => void prepare()}>{downloading ? explicitDownload ? t("libraryExportPreparing") : t("offlineScoreControlContinueSavingNoInterruption") : actionLabel}</Button>}
+          {!readFailed && needsDownload && <Button className="secondary-button" isDisabled={disabled || !workspace || explicitDownload} onPress={() => { setInspectionAttempt(0); void prepare(); }}>{downloading ? explicitDownload ? t("libraryExportPreparing") : t("offlineScoreControlContinueSavingNoInterruption") : actionLabel}</Button>}
           {failed && !disabled && onOnlineOpen && <Button className="secondary-button" onPress={onOnlineOpen}>{t("offlineScoreControlOpenOnline")}</Button>}
           <Button className="text-button" onPress={() => setDetailsOpen(false)}>{t("close")}</Button>
         </div>
