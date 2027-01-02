@@ -278,7 +278,7 @@ export async function moveAnnotation(workspace: LocalWorkspace, target: { id: st
       if (!response.ok) throw new Error("annotation_move_failed");
       const { results } = await parseDiagnosticResponse(response, annotationPushResponseSchema);
       const result = results.length === 1 && results[0].opId === operation.opId ? results[0] : null;
-      if (result?.status !== "accepted" || !result.object) throw new Error("annotation_move_not_accepted");
+      if (result?.status !== "accepted" || result.object?.id !== operation.annotationId) throw new Error("annotation_move_not_accepted");
       const checkpoint = await localDatabase.annotationSyncCursors.get(locked.scopeKey);
       await applyPulledAnnotations(locked, checkpoint?.cursor ?? 0, [result.object], checkpoint?.layerIds);
       return result.object;
@@ -327,17 +327,24 @@ async function drainAnnotationOutbox(
     if (!response.ok) throw new AnnotationPushError(response.status);
     const body = await parseDiagnosticResponse(response, annotationPushResponseSchema);
     await assertLocalWorkspaceActive(workspace);
-    if (body.results.length !== batch.length || new Set(body.results.map(result => result.opId)).size !== batch.length || body.results.some(result => !batch.some(op => op.opId === result.opId))) {
+    const submitted = new Map(batch.map(op => [op.opId, op.annotationId]));
+    if (body.results.length !== batch.length ||
+        new Set(body.results.map(result => result.opId)).size !== batch.length ||
+        body.results.some(result => !submitted.has(result.opId))) {
       throw new Error("annotation_push_incomplete_response");
     }
-    if (body.results.some((result) => result.status === "conflict")) {
+    // A replay can return a newer version or hide a now-private note, never substitute another ID.
+    const verified = body.results.filter(result => !result.object || result.object.id === submitted.get(result.opId));
+    if (verified.some((result) => result.status === "conflict")) {
       recordFailure({ operation: "sync", category: "conflict", stage: "push" });
     }
-    if (body.results.some((result) => result.status === "op_id_reused")) {
+    if (verified.some((result) => result.status === "op_id_reused")) {
       recordFailure({ operation: "sync", category: "validation", stage: "push" });
     }
     options.signal?.throwIfAborted();
-    await applyPushResults(workspace, batch, body.results);
+    // Commit valid siblings before stopping the drain. Retry only outstanding operations next time.
+    await applyPushResults(workspace, batch, verified);
+    if (verified.length !== batch.length) throw new Error("annotation_push_incomplete_response");
     pushed += batch.length;
   }
   return pushed;
