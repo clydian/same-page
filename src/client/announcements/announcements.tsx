@@ -1,8 +1,9 @@
-import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useAppLocale, useMessages } from "../../i18n";
 import type { Announcement } from "../../shared/announcements";
 import { bodyLimit, titleLimit } from "../../shared/announcements";
+import { FloatingAddButton } from "../components/floating-add-button";
 import { useEventAccess } from "../events/access";
 import { useLabels } from "../events/labels";
 import { LibraryTaskDialog } from "../score-library/library-task-dialog";
@@ -74,7 +75,6 @@ function Content({
   const manage = data?.manage && writable && issue !== "login" && issue !== "forbidden";
   const items = data?.items ?? [];
   const current = items.find((item) => item.id === selected);
-  const more = data?.more || items.length > 2;
   const retry = (
     <button
       type="button"
@@ -135,7 +135,6 @@ function Content({
     setDraft(undefined);
     setDeleting(undefined);
     select(undefined);
-    setAll(false);
   };
   const row = (item: Announcement) => (
     <button key={item.id} className="home-row" onClick={() => select(item.id)}>
@@ -147,27 +146,15 @@ function Content({
   return (
     <>
       <div className="home-heading">
-        {more && (
-          <button
-            onClick={() => {
-              setAll(true);
-              void request(undefined, true);
-            }}
-          >
-            {labels.all}
-            <ChevronRight size={17} aria-hidden="true" />
-          </button>
-        )}
-        {manage && (
-          <button
-            className="home-add"
-            title={labels.create}
-            aria-label={labels.create}
-            onClick={() => setDraft({ id: crypto.randomUUID(), title: "", body: "" })}
-          >
-            <Plus aria-hidden="true" size={20} />
-          </button>
-        )}
+        <button
+          onClick={() => {
+            setAll(true);
+            void request(undefined, true);
+          }}
+        >
+          {labels.all}
+          <ChevronRight size={17} aria-hidden="true" />
+        </button>
       </div>
       {data ? (
         items.length ? (
@@ -324,7 +311,7 @@ function Content({
       ) : all ? (
         <LibraryTaskDialog title={labels.all} onClose={close} size="tall">
           {items.map(row)}
-          {data?.more &&
+          {(!data || data.more) &&
             (issue || !writable ? (
               <p>
                 {problem} {retry}
@@ -332,7 +319,14 @@ function Content({
             ) : (
               <progress aria-label={labels.all} />
             ))}
-          {!items.length && <p>{t("driveHomeNoAnnouncements")}</p>}
+          {data && !items.length && <p>{t("driveHomeNoAnnouncements")}</p>}
+          {manage && (
+            <FloatingAddButton
+              className="notice-add"
+              label={labels.create}
+              onPress={() => setDraft({ id: crypto.randomUUID(), title: "", body: "" })}
+            />
+          )}
         </LibraryTaskDialog>
       ) : null}
     </>

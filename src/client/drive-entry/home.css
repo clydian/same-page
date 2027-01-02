@@ -12,7 +12,9 @@
   font: inherit; border: 0; padding: 0; background: transparent; color: var(--brand); cursor: pointer; text-decoration: none;
 }
 .home-heading :is(a,button) { font-size: .875rem; min-height: 44px; gap: .125rem; }
-.home-heading .home-add { width: 44px; justify-content: center; margin-inline: -.5rem -.75rem; }
+.library-task-dialog:has(.notice-add) { position: relative; }
+.library-task-dialog__body:has(.notice-add) { margin-bottom: calc(4.5rem + var(--safe-bottom)); }
+.floating-add-button.notice-add { position: absolute; }
 .home-panel > p { flex-basis: 100%; margin: 0 0 .9375rem 1.75rem; }
 .home-row {
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .3125rem .75rem;
