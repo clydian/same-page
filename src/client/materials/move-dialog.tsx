@@ -25,6 +25,8 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
   const selected = new Set(entries.map(entry => entry.id));
   const folders = target.items.filter(item => item.kind === "folder" && !item.isSetlist);
   const full = target.items.length + entries.length > MAX_MATERIAL_ITEMS;
+  const scores = entries.flatMap(entry => entry.scoreId ? [entry.scoreId] : []);
+  const duplicate = new Set(scores).size !== scores.length || target.items.some(item => item.scoreId && scores.includes(item.scoreId));
   const same = here === entries[0].parentId;
 
   async function run(write: boolean, id?: string) {
@@ -60,9 +62,9 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
         const { ids } = await response.json();
         if (!Array.isArray(ids) || ids.length !== selected.size || !entries.every(item => ids.includes(item.id))) throw new Error();
       } catch (reason) {
-        // A lost receipt may surface as a conflict on retry. Never infer
-        // success from absence at the source, or send a second write here.
-        if (!(reason instanceof MaterialRequestError) || reason.status !== 409) throw reason;
+        // A lost receipt can hide a committed move. Check the destination
+        // before offering a retry, never infer success from source absence.
+        if (reason instanceof MaterialRequestError && reason.status < 500 && reason.status !== 409) throw reason;
         const latest = await loadMaterials(choirId, here ?? undefined, signal, userId);
         if (!entries.every(entry => latest.items.some(row => row.id === entry.id && row.updatedAt === entry.updatedAt))) throw reason;
         confirmed = latest;
@@ -98,9 +100,10 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
         </Button>)}
       </div>
       {error && <p role="alert">{error}</p>}
+      {!same && duplicate && <p>{t("materials.duplicateScore")}</p>}
       {!same && full && <p>{t("materials.scoreLimit", { count: MAX_MATERIAL_ITEMS - target.items.length })}</p>}
       <div className="material-actions">
-        <Button className="primary-button" isDisabled={!allowed || busy || same || full} onPress={() => void run(true)}>
+        <Button className="primary-button" isDisabled={!allowed || busy || same || full || duplicate} onPress={() => void run(true)}>
           {busy ? t(pendingAction === "move" ? "saving" : "materials.loading") : t("materials.moveHere", { count: entries.length })}
         </Button>
       </div>

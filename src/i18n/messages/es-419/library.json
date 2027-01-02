@@ -773,6 +773,8 @@
     "actions": "Acciones para {name}",
     "edit": "Editar",
     "deleteEntry": "¿Eliminar «{name}» de forma permanente?",
+    "deleteBatch": "¿Eliminar permanentemente estos elementos ({count})?",
+    "duplicateScore": "Esta carpeta ya contiene una partitura seleccionada.",
     "deleteTree": "¿Eliminar permanentemente «{name}» y su contenido ({count} elementos)?",
     "keepOriginals": "Solo se quitan las referencias. Se conservan las partituras, notas y archivos adjuntos.",
     "removalUnknown": "No se confirmó la eliminación. Cierra y verifica el contenido actualizado.",

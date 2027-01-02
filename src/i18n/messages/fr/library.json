@@ -773,6 +773,8 @@
     "actions": "Actions pour {name}",
     "edit": "Modifier",
     "deleteEntry": "Supprimer définitivement « {name} » ?",
+    "deleteBatch": "Supprimer définitivement les éléments suivants ({count}) ?",
+    "duplicateScore": "Ce dossier contient déjà une partition sélectionnée.",
     "deleteTree": "Supprimer définitivement « {name} » et son contenu ({count} éléments) ?",
     "keepOriginals": "Seules les références sont supprimées. Les partitions, notes et pièces jointes sont conservées.",
     "removalUnknown": "Suppression non confirmée. Fermez et vérifiez le contenu actuel.",

@@ -773,6 +773,8 @@
     "actions": "{name} の操作",
     "edit": "編集",
     "deleteEntry": "「{name}」を完全に削除しますか？",
+    "deleteBatch": "以下の {count} 件を完全に削除しますか？",
+    "duplicateScore": "このフォルダには選択した楽譜がすでにあります。",
     "deleteTree": "「{name}」とその中の {count} 件を完全に削除しますか？",
     "keepOriginals": "楽譜は参照のみ削除し、原本、メモ、添付ファイルは残ります。",
     "removalUnknown": "削除を確認できません。閉じて最新の内容をご確認ください。",

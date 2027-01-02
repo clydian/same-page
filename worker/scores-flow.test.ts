@@ -1256,11 +1256,26 @@ it("deletes exactly the confirmed tree and queues only its files", async () => {
   await add({ id: root, kind: "folder", name: "资料", parentId: null });
   await add({ id: sub, kind: "folder", name: "排练", parentId: root });
   await add({ id: crypto.randomUUID(), kind: "score", scoreId: score.id, parentId: sub });
-  const preview = async () => {
-    const response = await request("GET", "/" + root + "/removal");
+  const preview = async (selection?: { parentId: string | null; ids: string[] }) => {
+    const response = selection ? await request("POST", "/removal", selection) : await request("GET", "/" + root + "/removal");
     const items = await response.json<{ id: string; parentId: string | null; updatedAt: number; kind: string; scoreId: string | null; isSetlist: number }[]>();
     return { requestId: crypto.randomUUID(), previous: items.map(row => [row.id, row.parentId, row.updatedAt, row.kind, row.scoreId, row.isSetlist]) };
   };
+  // Reordering two occurrences of the same score changes neither their IDs nor their versions.
+  const list = crypto.randomUUID(), note = crypto.randomUUID(), a = crypto.randomUUID(), b = crypto.randomUUID();
+  await add({ id: list, parentId: sub, kind: "folder", name: "联排", isSetlist: true });
+  await add({ id: note, parentId: sub, kind: "text", name: "说明", text: "内容" });
+  for (const id of [a, b]) await add({ id, parentId: list, kind: "score", scoreId: score.id });
+  const pair = { parentId: sub, ids: [list, note] };
+  const oldPair = await preview(pair);
+  const oldTree = await preview();
+  expect((await request("PUT", "/order", { parentId: list, previous: [a, b], order: [b, a] })).status).toBe(204);
+  expect((await request("POST", "/remove", { selection: pair, ...oldPair })).status).toBe(409);
+  expect((await request("DELETE", "/" + root + "/tree", oldTree)).status).toBe(409);
+  const reordered = await preview(pair);
+  expect(reordered.previous).toHaveLength(4);
+  expect(reordered.previous.filter(row => row[1] === list).map(row => row[0])).toEqual([b, a]);
+  expect((await request("POST", "/remove", { selection: pair, ...reordered })).status).toBe(204);
   const used = () => env.DB.prepare("SELECT storage_used_bytes FROM choirs WHERE id = ?").bind(choirId).first<number>("storage_used_bytes");
   const initial = (await used())!;
   const file = async (parent: string | null) => {
@@ -1275,8 +1290,15 @@ it("deletes exactly the confirmed tree and queues only its files", async () => {
   };
   const outside = await file(null);
   const first = await file(root);
+  const sibling = crypto.randomUUID();
+  await add({ id: sibling, parentId: null, kind: "text", name: "说明", text: "内容" });
+  const selection = { parentId: null, ids: [root, sibling] };
+  const batch = { selection, ...await preview(selection) };
+  expect(batch.previous).toHaveLength(5);
   const stale = await preview();
   const second = await file(sub);
+  expect((await request("POST", "/remove", batch)).status).toBe(409);
+  expect(await env.DB.prepare("SELECT id FROM drive_materials WHERE id = ?").bind(sibling).first()).toEqual({ id: sibling });
   const remove = (body: object) => request("DELETE", "/" + root + "/tree", body);
   expect((await remove(stale)).status).toBe(409);
   const beforeRename = await preview();
@@ -1325,6 +1347,8 @@ it("limits a setlist arranger to lists and their references, including after rev
   expect(await write("DELETE", "/" + a)).toBe(204);
   expect(await write("GET", "/" + parentId + "/removal")).toBe(403);
   expect(await write("DELETE", "/" + parentId + "/tree", {})).toBe(403);
+  expect(await write("POST", "/removal", { parentId: null, ids: [parentId] })).toBe(403);
+  expect(await write("POST", "/remove", {})).toBe(403);
   expect(await write("DELETE", "/" + parentId + "?setlist=1")).toBe(403);
   expect((await callWorker(`/api/choirs/${choirId}/scores/${score.id}`, { method: "DELETE", headers: { cookie } })).status).toBe(403);
   await env.DB.prepare("UPDATE memberships SET arrange_setlists = 0 WHERE id = ?").bind(membership.id).run();

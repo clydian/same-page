@@ -194,15 +194,16 @@ materialsRoutes.post(`${root}/move`, async context => {
   // Match every edge from the root. A stale or truncated breadcrumb cannot hide a cycle.
   // Materialize both the selection and the append positions before the first update.
   const moved = await context.env.DB.prepare(`WITH siblings AS MATERIALIZED (
-    SELECT position FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3
+    SELECT position, score_id FROM drive_materials WHERE choir_id = ?1 AND parent_id IS ?3
   ), targets AS MATERIALIZED (
-    SELECT m.id, ROW_NUMBER() OVER (ORDER BY m.position, m.id) +
+    SELECT m.id, m.score_id, ROW_NUMBER() OVER (ORDER BY m.position, m.id) +
       COALESCE((SELECT MAX(position) FROM siblings), -1) AS next_position
     FROM json_each(?4) j JOIN drive_materials m ON m.choir_id = ?1 AND m.id = json_extract(j.value, '$.id')
     WHERE m.ready = 1 AND m.parent_id IS ?2 AND m.updated_at = json_extract(j.value, '$.updatedAt')
       ${writer.permission === "arrangeSetlists" ? "AND m.is_setlist = 1" : ""}
       AND (?2 IS NULL OR EXISTS (SELECT 1 FROM drive_materials WHERE choir_id = ?1 AND id = ?2
         AND kind = 'folder' AND is_setlist = 0 AND ready = 1))
+      AND NOT EXISTS (SELECT 1 FROM siblings WHERE score_id = m.score_id)
       AND (SELECT COUNT(*) FROM siblings) + json_array_length(?4) <= ${MAX_MATERIAL_ITEMS}
       AND (SELECT COUNT(*) FROM json_each(?5) p JOIN drive_materials f ON f.choir_id = ?1 AND f.id = p.value
         WHERE f.kind = 'folder' AND f.is_setlist = 0 AND f.ready = 1
@@ -210,7 +211,8 @@ materialsRoutes.post(`${root}/move`, async context => {
       AND ${operationPredicate(writer.permission)}
   ) UPDATE drive_materials SET parent_id = ?3, position = (SELECT next_position FROM targets WHERE targets.id = drive_materials.id)
     WHERE choir_id = ?1 AND id IN (SELECT id FROM targets)
-      AND (SELECT COUNT(*) FROM targets) = json_array_length(?4) RETURNING id`)
+      AND (SELECT COUNT(*) FROM targets) = json_array_length(?4)
+      AND (SELECT COUNT(score_id) = COUNT(DISTINCT score_id) FROM targets) RETURNING id`)
     .bind(choirId, parentId, destination, JSON.stringify(items), JSON.stringify(path), writer.id).all<{ id: string }>();
   if (!moved.results.length) return context.json({ error: "material_conflict" }, 409);
   return context.json({ ids: moved.results.map(row => row.id) });
@@ -337,51 +339,73 @@ materialsRoutes.patch(`${root}/:id`, async context => {
 
 // Both preview and commit walk the same tree, including pending uploads.
 // File permissions apply drive-wide. Never allow the setlist-only fallback.
-const folderTree = `WITH RECURSIVE tree AS MATERIALIZED (
-  SELECT id, parent_id, name, kind, score_id, is_setlist, updated_at, ready
-  FROM drive_materials WHERE choir_id = ?1 AND id = ?2 AND kind = 'folder'
-    AND is_setlist = 0
-  UNION ALL SELECT m.id, m.parent_id, m.name, m.kind, m.score_id, m.is_setlist, m.updated_at, m.ready
+const selectionSchema = z.object({
+  parentId: z.uuid().nullable(),
+  ids: z.array(z.uuid()).min(1).max(MAX_MATERIAL_ITEMS),
+}).refine(({ ids }) => new Set(ids).size === ids.length);
+
+// Keep the six-field receipt compatible. Roots are siblings ordered by ID
+// (also built locally for leaves). Descendants encode each directory's saved
+// sequence, including repeated references, in the order of the receipt rows.
+const removalOrder = "parent_id, child_position, id";
+const folderTree = `WITH RECURSIVE roots AS MATERIALIZED (
+  SELECT id, parent_id, name, kind, score_id, is_setlist, updated_at, ready, NULL AS child_position
+  FROM drive_materials WHERE choir_id = ?1 AND id IN (SELECT value FROM json_each(?2, '$.ids'))
+    AND CASE WHEN json_extract(?2, '$.single') THEN kind = 'folder' AND is_setlist = 0
+      ELSE parent_id IS json_extract(?2, '$.parentId') END
+), tree AS MATERIALIZED (
+  SELECT * FROM roots WHERE (SELECT COUNT(*) FROM roots) = json_array_length(?2, '$.ids')
+  UNION ALL SELECT m.id, m.parent_id, m.name, m.kind, m.score_id, m.is_setlist, m.updated_at, m.ready, m.position
   FROM drive_materials m JOIN tree t ON m.parent_id = t.id
     WHERE m.choir_id = ?1
 )`;
 
-materialsRoutes.get(`${root}/:id/removal`, async context => {
-  const choirId = context.req.param("choirId");
+materialsRoutes.get(`${root}/:id/removal`, previewRemoval);
+materialsRoutes.post(`${root}/removal`, previewRemoval);
+async function previewRemoval(context: Context<AppEnvironment>) {
+  const choirId = context.req.param("choirId")!;
   const writer = await member(context, choirId, "trashFiles");
+  const id = context.req.param("id");
+  const selection = id ? { single: true, ids: [id] } : selectionSchema.safeParse(await context.req.json().catch(() => null)).data;
+  if (!selection) return context.json({ error: "invalid_material" }, 400);
   const rows = await context.env.DB.prepare(`${folderTree}
     SELECT id, parent_id AS parentId, name, kind, score_id AS scoreId, is_setlist AS isSetlist,
-      updated_at AS updatedAt, ready FROM tree WHERE ${operationPredicate("trashFiles")} ORDER BY id`)
-    .bind(choirId, context.req.param("id"), writer.id).all();
+      updated_at AS updatedAt, ready FROM tree WHERE ${operationPredicate("trashFiles")} ORDER BY ${removalOrder}`)
+    .bind(choirId, JSON.stringify(selection), writer.id).all();
   if (!rows.results.length || rows.results.some(item => !item.ready)) return context.json({ error: "material_conflict" }, 409);
   return context.json(rows.results);
-});
+}
 
-materialsRoutes.delete(`${root}/:id/tree`, async context => {
-  const choirId = context.req.param("choirId");
+materialsRoutes.delete(`${root}/:id/tree`, commitRemoval);
+materialsRoutes.post(`${root}/remove`, commitRemoval);
+async function commitRemoval(context: Context<AppEnvironment>) {
+  const choirId = context.req.param("choirId")!;
   const id = context.req.param("id");
   const writer = await member(context, choirId, "trashFiles");
   const input = z.object({
+    selection: selectionSchema.optional(),
     requestId: z.uuid(),
     previous: z.array(z.tuple([z.uuid(), z.uuid().nullable(), z.number().int(), z.string(), z.string().nullable(), z.number().int()])).min(1),
   }).safeParse(await context.req.json().catch(() => null));
   if (!input.success) return context.json({ error: "invalid_material" }, 400);
   const { previous, requestId } = input.data;
+  const selection = id ? { single: true, ids: [id] } : input.data.selection;
+  if (!selection) return context.json({ error: "invalid_material" }, 400);
   const db = context.env.DB;
   // Freeze membership before the first DELETE. A pending upload, a changed
   // tree or a revoked grant invalidates the entire confirmation.
   const removed = await db.prepare(`${folderTree}, confirmed AS MATERIALIZED (
     SELECT id FROM tree WHERE NOT EXISTS (SELECT 1 FROM tree WHERE ready = 0)
       AND (SELECT json_group_array(json_array(id, parent_id, updated_at, kind, score_id, is_setlist))
-        FROM (SELECT * FROM tree ORDER BY id)) = ?3
+        FROM (SELECT * FROM tree ORDER BY ${removalOrder})) = ?3
       AND ${operationPredicate("trashFiles")}
   ) DELETE FROM drive_materials WHERE choir_id = ?1 AND id IN confirmed`)
-    .bind(choirId, id, JSON.stringify(previous), writer.id).run();
+    .bind(choirId, JSON.stringify(selection), JSON.stringify(previous), writer.id).run();
   // No durable receipt: a missing folder cannot prove who deleted it.
   if (!removed.meta.changes) return context.json({ error: "material_conflict" }, 409);
   context.header("X-Same-Page-Removal-Id", requestId);
   return context.body(null, 204);
-});
+}
 
 materialsRoutes.delete(`${root}/:id`, async context => {
   const choirId = context.req.param("choirId");
