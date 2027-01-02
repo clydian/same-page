@@ -352,7 +352,11 @@ test('sight singing preserves its layout preferences and clears a completed take
         window.resultMotion.landsOnTrophy = Math.abs(from.x + from.width / 2 + e - to.x - to.width / 2) < 1
           && Math.abs(from.y + from.height / 2 + f - to.y - to.height / 2) < 1;
         window.resultMotion.holds = frames[1].transform === frames[2].transform && frames[2].offset > frames[1].offset;
-      } else if (this === target) window.resultMotion.pulses++;
+      } else if (this === target) {
+        window.resultMotion.pulses++;
+        const card = document.querySelector('.practice-result-modal');
+        window.resultMotion.hiddenAtLanding = !card || getComputedStyle(card).opacity === '0';
+      }
       return animate.call(this, frames, options);
     };
   });
@@ -360,7 +364,7 @@ test('sight singing preserves its layout preferences and clears a completed take
   assert.equal((await submitted).request().postDataJSON().score, visibleScore);
   await expect(trophy).toBeFocused();
   await expect(results).toHaveCount(0);
-  assert.deepEqual(await page.evaluate(() => window.resultMotion), { landsOnTrophy: true, holds: true, flights: 1, pulses: 1 });
+  assert.deepEqual(await page.evaluate(() => window.resultMotion), { landsOnTrophy: true, holds: true, flights: 1, pulses: 1, hiddenAtLanding: true });
   for (const [orientation, width, height] of [['landscape', 1180, 820], ['portrait', 820, 1180]]) {
     await page.setViewportSize({ width, height });
     await score.evaluate(el => { el.scrollTop = 0; });
