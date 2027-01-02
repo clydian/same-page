@@ -17,7 +17,26 @@ import {
 import { pushPendingAnnotations, syncAnnotations } from "./sync";
 
 const layerId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const layerResponse = (id: string) => Response.json({ layers: [{ id, kind: "personal", sharedSlot: null, name: "我的笔记", sortOrder: 10000, subscribed: true, subscriptionSource: "personal", displayColor: "#b4235a", colorSource: "personal", adminDefaultColor: null, driveSubscribed: null, driveColorOverride: null, scoreSubscriptionOverride: null, canEdit: true }], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
+const layerResponse = (id: string, canEdit = true) => Response.json({ layers: [{ id, kind: "personal", sharedSlot: null, name: "我的笔记", sortOrder: 10000, subscribed: true, subscriptionSource: "personal", displayColor: "#b4235a", colorSource: "personal", adminDefaultColor: null, driveSubscribed: null, driveColorOverride: null, scoreSubscriptionOverride: null, canEdit }], sharedLayerRevision: 0, permissions: { canManageLayers: false } });
+const textNote = (text: string) => ({ kind: "text" as const, pageNumber: 1, x: .1, y: .2, fontScale: DEFAULT_TEXT_FONT_SCALE, text });
+type Batch = ReturnType<typeof annotationPushRequestSchema.parse>["operations"];
+function accepted(op: Batch[number]) {
+  return { opId: op.opId, status: "accepted", object: {
+    id: op.annotationId, layerId: op.layerId, version: op.baseVersion + 1, deleted: op.type === "delete",
+    payload: op.payload, createdByDisplayName: "", updatedByDisplayName: "", updatedAt: 1,
+  } };
+}
+function rejectReusedOperations() {
+  const send = vi.fn((opIds: string[]) => Response.json({
+    results: opIds.map(opId => ({ opId, status: "op_id_reused" })),
+  }));
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url).endsWith("/layers")) return layerResponse(layerId);
+    const body = JSON.parse(String(init?.body)) as { operations: Array<{ opId: string }> };
+    return send(body.operations.map(op => op.opId));
+  }));
+  return send;
+}
 const workspace = createLocalWorkspace(
   authenticatedLocalOwnerKey("user-1"),
   "choir-1",
@@ -72,7 +91,7 @@ describe("bounded annotation push", () => {
     await saveAnnotationDraft(workspace, { id, layerId, payload: { kind: "text", pageNumber: 1, x: .1, y: .2, fontScale: .024, text: "local" } });
     await queueScoreDrafts(workspace);
     const cloudId = crypto.randomUUID();
-    vi.stubGlobal("fetch", vi.fn().mockImplementation(async (_url, init) => String(_url).endsWith("/layers") ? Response.json({ layers: [{ id: layerId, kind: "personal", sharedSlot: null, name: "我的笔记", sortOrder: 10000, subscribed: true, subscriptionSource: "personal", displayColor: "#b4235a", colorSource: "personal", adminDefaultColor: null, driveSubscribed: null, driveColorOverride: null, scoreSubscriptionOverride: null, canEdit: true }], sharedLayerRevision: 0, permissions: { canManageLayers: false } }) : init?.method === "POST"
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async (_url, init) => String(_url).endsWith("/layers") ? layerResponse(layerId) : init?.method === "POST"
       ? Response.json({}, { status: 403 })
       : Response.json({ cursor: 7, objects: [{ id: cloudId, layerId, version: 1, deleted: false, payload: { kind: "text", pageNumber: 1, x: .1, y: .2, fontScale: .024, text: "cloud" }, createdByDisplayName: "", updatedByDisplayName: "", updatedAt: 1 }] })));
     await expect(syncAnnotations(workspace, { pull: true })).rejects.toThrow();
@@ -127,9 +146,7 @@ describe("bounded annotation push", () => {
       requestSizes.push(size);
       const body = annotationPushRequestSchema.parse(JSON.parse(raw));
       sent.push(...body.operations.map(op => op.opId));
-      return Response.json({ results: body.operations.map(op => ({ opId: op.opId, status: "accepted",
-        object: { id: op.annotationId, layerId: op.layerId, version: 1, deleted: false, payload: op.payload,
-          createdByDisplayName: "", updatedByDisplayName: "", updatedAt: 1 } })) });
+      return Response.json({ results: body.operations.map(accepted) });
     }));
     await expect(pushPendingAnnotations(workspace, { maxOperations: 100 })).resolves.toBe(100);
     expect(requestSizes.length).toBeGreaterThan(1);
@@ -164,9 +181,7 @@ describe("bounded annotation push", () => {
         expect(large).toEqual({ opId: original.opId, annotationId: id, layerId, baseVersion: 0, type: "upsert", payload });
         if (loseResponse) { loseResponse = false; throw new TypeError("response lost"); }
       }
-      return Response.json({ results: body.operations.map(op => ({ opId: op.opId, status: "accepted",
-        object: { id: op.annotationId, layerId: op.layerId, version: 1, deleted: false, payload: op.payload,
-          createdByDisplayName: "", updatedByDisplayName: "", updatedAt: 1 } })) });
+      return Response.json({ results: body.operations.map(accepted) });
     }));
     await expect(pushPendingAnnotations(workspace, { maxOperations: 100 })).rejects.toThrow("response lost");
     localDatabase.close();
@@ -183,37 +198,15 @@ describe("bounded annotation push", () => {
         opId: `op-${index}`,
         ...workspace,
         annotationId: `annotation-${index}`,
-        layerId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+        layerId,
         baseVersion: 0,
         type: "upsert" as const,
-        payload: {
-          kind: "text" as const,
-          pageNumber: 1,
-          x: 0.1,
-          y: 0.2,
-          fontScale: DEFAULT_TEXT_FONT_SCALE,
-          text: String(index),
-        },
+        payload: textNote(String(index)),
         attemptedAt: null,
         createdAt: index,
       })),
     );
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockImplementation(async (_input, init?: RequestInit) => {
-        if (String(_input).endsWith("/layers")) return layerResponse(layerId);
-        const body = JSON.parse(String(init?.body)) as {
-          operations: Array<{ opId: string }>;
-        };
-        return Response.json({
-          results: body.operations.map(({ opId }) => ({
-            opId,
-            status: "op_id_reused",
-          })),
-        });
-      }),
-    );
-
+    rejectReusedOperations();
     await expect(
       pushPendingAnnotations(workspace, { maxOperations: 100 }),
     ).resolves.toBe(100);
@@ -222,210 +215,85 @@ describe("bounded annotation push", () => {
     expect(await localDatabase.annotationOutbox.count()).toBe(1);
   });
 
-  it("drains an attempted create before its deferred positive-version delete", async () => {
-    const annotationId = crypto.randomUUID();
-    const layerId = crypto.randomUUID();
-    const payload = {
-      kind: "text" as const,
-      pageNumber: 1,
-      x: 0.1,
-      y: 0.2,
-      fontScale: DEFAULT_TEXT_FONT_SCALE,
-      text: "短暂存在",
-    };
-    await saveAnnotationDraft(workspace, {
-      id: annotationId,
-      layerId,
-      payload,
-    });
-    await queueScoreDrafts(workspace);
-    const create = (await localDatabase.annotationOutbox.toArray())[0]!;
-    await localDatabase.annotationOutbox.update(create.opId, { attemptedAt: 1 });
-    await saveAnnotationDraft(workspace, {
-      id: annotationId,
-      layerId,
-      payload: null,
-      deleted: true,
-    });
-    await queueScoreDrafts(workspace);
-
-    const sent: Array<{
-      opId: string;
-      baseVersion: number;
-      type: "upsert" | "delete";
-    }> = [];
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockImplementation(async (_input, init?: RequestInit) => {
-        if (String(_input).endsWith("/layers")) return layerResponse(layerId);
-        const body = JSON.parse(String(init?.body)) as {
-          operations: typeof sent;
-        };
-        const operation = body.operations[0]!;
-        sent.push(operation);
-        return Response.json({
-          results: [
-            operation.type === "upsert"
-              ? {
-                  opId: operation.opId,
-                  status: "accepted",
-                  object: {
-                    id: annotationId,
-                    layerId,
-                    version: 1,
-                    deleted: false,
-                    payload,
-                    createdByDisplayName: "我",
-                    updatedByDisplayName: "我",
-                    updatedAt: 1,
-                  },
-                }
-              : {
-                  opId: operation.opId,
-                  status: "accepted",
-                  object: {
-                    id: annotationId,
-                    layerId,
-                    version: 2,
-                    deleted: true,
-                    payload: null,
-                    createdByDisplayName: "我",
-                    updatedByDisplayName: "我",
-                    updatedAt: 2,
-                  },
-                },
-          ],
-        });
-      }),
-    );
-
-    await expect(
-      pushPendingAnnotations(workspace, { maxOperations: 100 }),
-    ).resolves.toBe(2);
-    expect(sent).toEqual([
-      expect.objectContaining({
-        opId: create.opId,
-        baseVersion: 0,
-        type: "upsert",
-      }),
-      expect.objectContaining({ baseVersion: 1, type: "delete" }),
-    ]);
-    expect(await localDatabase.annotationOutbox.count()).toBe(0);
-    expect(await localDatabase.annotationConflicts.count()).toBe(0);
-    expect(await localDatabase.annotations.toCollection().first()).toMatchObject({
-      version: 2,
-      deleted: true,
-      state: "synced",
-    });
-  });
-
-  it("replays the original create opId after an accepted response is lost and the app restarts", async () => {
-    const annotationId = crypto.randomUUID();
-    const layerId = crypto.randomUUID();
-    const payload = {
-      kind: "text" as const,
-      pageNumber: 1,
-      x: 0.1,
-      y: 0.2,
-      fontScale: DEFAULT_TEXT_FONT_SCALE,
-      text: "服务端已接受",
-    };
-    await saveAnnotationDraft(workspace, {
-      id: annotationId,
-      layerId,
-      payload,
-    });
-    await queueScoreDrafts(workspace);
-    const create = (await localDatabase.annotationOutbox.toArray())[0]!;
-    const sent: Array<{
-      opId: string;
-      baseVersion: number;
-      type: "upsert" | "delete";
-    }> = [];
-    let requestCount = 0;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockImplementation(async (_input, init?: RequestInit) => {
-        if (String(_input).endsWith("/layers")) return layerResponse(layerId);
-        const body = JSON.parse(String(init?.body)) as {
-          operations: typeof sent;
-        };
-        const operation = body.operations[0]!;
-        sent.push(operation);
-        requestCount += 1;
-        if (requestCount === 1) {
-          throw new TypeError("response_lost_after_accept");
+  // Enumerate interruption × final intent. The case name is the replay key.
+  const interruptions = ["marked", "lost", "partial", "duplicate", "foreign"] as const;
+  it.each(interruptions.flatMap(fault => [false, true].map(edit => ({ fault, edit }))))(
+    "replays the original create before later changes ($fault, edit=$edit)",
+    async ({ fault, edit }) => {
+      const ids = ["11111111-1111-4111-8111-111111111111"];
+      if (fault !== "marked" && fault !== "lost") ids.push("22222222-2222-4222-8222-222222222222");
+      // With two notes, mix deletes and edits in both orders.
+      const shouldEdit = (id: string) => id === ids[0] ? edit : !edit;
+      for (const id of ids) await saveAnnotationDraft(workspace, { id, layerId, payload: textNote(id) });
+      await queueScoreDrafts(workspace);
+      const creates = await localDatabase.annotationOutbox.toArray();
+      expect(creates).toHaveLength(ids.length);
+      const push = () => pushPendingAnnotations(workspace, { maxOperations: 100 });
+      const sent: Batch[] = [];
+      let editable = true;
+      vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+        if (String(url).endsWith("/layers")) return layerResponse(layerId, editable);
+        const { operations } = annotationPushRequestSchema.parse(JSON.parse(String(init?.body)));
+        sent.push(operations);
+        const results = operations.map(accepted).reverse();
+        if (sent.length === 1) {
+          if (fault === "lost") throw new TypeError("response_lost_after_accept");
+          if (fault === "partial") results.pop();
+          if (fault === "duplicate") results[1] = results[0];
+          if (fault === "foreign") results[0].opId = "unrelated";
         }
-        return Response.json({
-          results: [
-            operation.type === "upsert"
-              ? {
-                  opId: operation.opId,
-                  status: "accepted",
-                  object: {
-                    id: annotationId,
-                    layerId,
-                    version: 1,
-                    deleted: false,
-                    payload,
-                    createdByDisplayName: "我",
-                    updatedByDisplayName: "我",
-                    updatedAt: 1,
-                  },
-                }
-              : {
-                  opId: operation.opId,
-                  status: "accepted",
-                  object: {
-                    id: annotationId,
-                    layerId,
-                    version: 2,
-                    deleted: true,
-                    payload: null,
-                    createdByDisplayName: "我",
-                    updatedByDisplayName: "我",
-                    updatedAt: 2,
-                  },
-                },
-          ],
+        return Response.json({ results });
+      });
+
+      if (fault === "marked") {
+        await localDatabase.annotationOutbox.toCollection().modify({ attemptedAt: 1 });
+      } else {
+        await expect(push()).rejects.toThrow(fault === "lost" ? "response_lost_after_accept" : "annotation_push_incomplete_response");
+        for (const { opId } of creates) {
+          expect(await localDatabase.annotationOutbox.get(opId)).toMatchObject({ attemptedAt: expect.any(Number) });
+        }
+      }
+
+      for (const id of ids) {
+        await saveAnnotationDraft(workspace, { id, layerId, deleted: !shouldEdit(id), payload: shouldEdit(id) ? textNote("edited") : null });
+      }
+      await queueScoreDrafts(workspace);
+      if (fault !== "marked") {
+        localDatabase.close();
+        await localDatabase.open();
+        editable = false;
+        await expect(push()).resolves.toBe(0);
+        expect(sent).toHaveLength(1);
+        editable = true;
+      }
+      await expect(push()).resolves.toBe(ids.length * 2);
+      expect(sent).toHaveLength(fault === "marked" ? 2 : 3);
+      for (const batch of sent.slice(0, -1)) {
+        expect(batch).toHaveLength(ids.length);
+        for (const { opId, annotationId, payload } of creates) {
+          expect(batch).toContainEqual({ opId, annotationId, layerId, payload, type: "upsert", baseVersion: 0 });
+        }
+      }
+      const final = sent.at(-1)!;
+      expect(final).toHaveLength(ids.length);
+      for (const op of final) expect(creates.map(create => create.opId)).not.toContain(op.opId);
+      for (const id of ids) {
+        expect(final).toContainEqual(expect.objectContaining({ annotationId: id, baseVersion: 1, type: shouldEdit(id) ? "upsert" : "delete" }));
+        expect(await localDatabase.annotations.get(annotationRecordKey(workspace.scopeKey, id))).toMatchObject({
+          version: 2, deleted: !shouldEdit(id), state: "synced", payload: shouldEdit(id) ? { text: "edited" } : null,
         });
-      }),
-    );
-
-    await expect(
-      pushPendingAnnotations(workspace, { maxOperations: 100 }),
-    ).rejects.toThrow("response_lost_after_accept");
-    expect(await localDatabase.annotationOutbox.get(create.opId)).toMatchObject({
-      attemptedAt: expect.any(Number),
-    });
-    await saveAnnotationDraft(workspace, {
-      id: annotationId,
-      layerId,
-      payload: null,
-      deleted: true,
-    });
-    await queueScoreDrafts(workspace);
-    localDatabase.close();
-    await localDatabase.open();
-
-    await expect(
-      pushPendingAnnotations(workspace, { maxOperations: 100 }),
-    ).resolves.toBe(2);
-    expect(sent).toEqual([
-      expect.objectContaining({ opId: create.opId, type: "upsert" }),
-      expect.objectContaining({ opId: create.opId, type: "upsert" }),
-      expect.objectContaining({ baseVersion: 1, type: "delete" }),
-    ]);
-    expect(await localDatabase.annotationOutbox.count()).toBe(0);
-    expect(await localDatabase.annotationConflicts.count()).toBe(0);
-  });
+      }
+      expect(await localDatabase.annotationOutbox.count()).toBe(0);
+      expect(await localDatabase.annotationConflicts.count()).toBe(0);
+    },
+  );
 
   it("folds a legacy version-zero delete without poisoning other outbox work", async () => {
     await localDatabase.annotationOutbox.put({
       opId: "legacy-invalid-delete",
       ...workspace,
       annotationId: "annotation-1",
-      layerId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      layerId,
       baseVersion: 0,
       type: "delete",
       payload: null,
@@ -436,42 +304,18 @@ describe("bounded annotation push", () => {
       opId: "valid-create",
       ...workspace,
       annotationId: "annotation-2",
-      layerId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+      layerId,
       baseVersion: 0,
       type: "upsert",
-      payload: {
-        kind: "text",
-        pageNumber: 1,
-        x: 0.1,
-        y: 0.2,
-        fontScale: DEFAULT_TEXT_FONT_SCALE,
-        text: "不应被阻断",
-      },
+      payload: textNote("不应被阻断"),
       attemptedAt: null,
       createdAt: 2,
     });
-    const send = vi.fn();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockImplementation(async (_input, init?: RequestInit) => {
-        if (String(_input).endsWith("/layers")) return layerResponse(layerId);
-        send();
-        const body = JSON.parse(String(init?.body)) as {
-          operations: Array<{ opId: string }>;
-        };
-        return Response.json({
-          results: body.operations.map(({ opId }) => ({
-            opId,
-            status: "op_id_reused",
-          })),
-        });
-      }),
-    );
-
+    const send = rejectReusedOperations();
     await expect(
       pushPendingAnnotations(workspace, { maxOperations: 100 }),
     ).resolves.toBe(1);
-    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledExactlyOnceWith(["valid-create"]);
     expect(
       await localDatabase.annotationOutbox.get("legacy-invalid-delete"),
     ).toBeUndefined();
@@ -480,7 +324,6 @@ describe("bounded annotation push", () => {
 
   it("does not remove a separate positive-version conflict while folding an invalid delete", async () => {
     const annotationId = "annotation-with-real-conflict";
-    const layerId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
     await localDatabase.annotations.put({
       key: annotationRecordKey(workspace.scopeKey, annotationId),
       ...workspace,
