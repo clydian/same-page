@@ -50,7 +50,7 @@ function open(path = "/") {
 }
 
 async function findSavedScoreLink(timeout = 1000) {
-  // Directory hydration and verified opening are separate asynchronous phases.
+  // Directory hydration and offline metadata can arrive separately.
   // Target the actual filename, not the offline-control description beside it.
   await screen.findByText(/^a$/, { selector: ".file-row__name" }, { timeout });
   return screen.findByRole("link", { name: /^a$/ }, { timeout });
@@ -68,32 +68,24 @@ it("offers the last local user's saved score after a cold-start network failure"
   expect(screen.queryByRole("heading", { name: "一份谱，一起练" })).not.toBeInTheDocument();
 });
 
-it.each(["valid", "corrupt"] as const)("keeps the directory entry unopenable until %s bytes finish verification", async kind => {
+it.each(["valid", "corrupt"] as const)("lists without reading PDF bytes and checks the selected %s copy on demand", async kind => {
   await saved();
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  const readBytes = NodeBlob.prototype.arrayBuffer;
-  const read = vi.spyOn(NodeBlob.prototype, "arrayBuffer").mockImplementation(async function(this: NodeBlob) {
-    await gate;
-    return kind === "valid" ? readBytes.call(this) : new ArrayBuffer(1);
-  });
+  const read = vi.spyOn(NodeBlob.prototype, "arrayBuffer");
+  if (kind === "corrupt") read.mockResolvedValue(new ArrayBuffer(1));
   vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
   open();
-  try {
-    const name = await screen.findByText(/^a$/, { selector: ".file-row__name" });
-    await waitFor(() => expect(read).toHaveBeenCalled());
-    expect(name.closest("button")).toHaveAttribute("title", "正在确认打开方式");
-    expect(screen.queryByRole("link", { name: /^a$/ })).not.toBeInTheDocument();
-    await act(async () => { release(); await gate; });
-    if (kind === "valid") {
-      expect(await findSavedScoreLink()).toHaveAttribute("href", "/choirs/drive/scores/score");
-    } else {
-      await screen.findByTitle("此设备没有可用的离线副本");
-      expect(screen.queryByRole("link", { name: /^a$/ })).not.toBeInTheDocument();
-      expect(await localDatabase.offlineScores.get("a")).toBeDefined();
-    }
-  } finally {
-    release();
+  const link = await findSavedScoreLink();
+  const copy = await screen.findByRole("button", { name: /离线副本：a .*可离线使用/ });
+  expect(read).not.toHaveBeenCalled();
+  fireEvent.click(copy);
+  await waitFor(() => expect(read).toHaveBeenCalled());
+  if (kind === "valid") {
+    expect(copy).toHaveAccessibleName(/可离线使用/);
+    expect(link).toHaveAttribute("href", "/choirs/drive/scores/score");
+  } else {
+    await screen.findByTitle("此设备没有可用的离线副本");
+    expect(link).not.toBeInTheDocument();
+    expect(await localDatabase.offlineScores.get("a")).toBeDefined();
   }
 });
 

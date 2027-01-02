@@ -1,8 +1,8 @@
 import Dexie, { RangeSet, rangesOverlap } from "dexie";
 import { useLiveQuery } from "dexie-react-hooks";
-import { useEffect, useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import type { ScoreSummary } from "../../shared/scores";
-import { rejectedOfflineCopy } from "../offline/offline-score-verification";
+import { offlineRejectionRevision, rejectedOfflineCopy, subscribeOfflineRejections } from "../offline/offline-score-verification";
 import { readLogoutFence } from "../auth/logout-fence";
 import { ACTIVE_LOCAL_OWNER_KEY, guestOwnerSystemKey, localDatabase as db } from "../platform/local-database";
 import { authenticatedLocalOwnerKey, createLocalWorkspace, currentLocalOwnerKey, experienceOwnerKey, resolveLocalWorkspace, type LocalWorkspaceOwnerKey } from "../platform/local-workspace";
@@ -53,6 +53,7 @@ async function readListing(userId: string | undefined, choirId: string, experien
 }
 
 export function useOfflineListing(library: DriveLibrary, userId: string | undefined, choirId: string, experience: boolean, allowGuest: boolean) {
+  useSyncExternalStore(subscribeOfflineRejections, offlineRejectionRevision);
   const result = useLiveQuery(async () => ({ library, experience, listing: await readListing(userId, choirId, experience).catch(() => null) }),
     [library, userId, choirId, experience]);
   const current = result?.library === library && result.experience === experience ? result.listing : undefined;
