@@ -40,6 +40,24 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await button("添加 2 份").click();
   await expect(names).toHaveText([a, b]);
   await expect(page.locator(".library-sort-trigger")).toHaveCount(0);
+  await button("文件夹操作").click();
+  await menu("合并导出 PDF").click();
+  await button("生成 PDF").click();
+  const download = page.getByRole("link", { name: "下载 PDF", exact: true });
+  await expect(download).toBeVisible();
+  const url = await download.getAttribute("href");
+  for (const close of [() => button("关闭").click(), () => page.goBack()]) {
+    await button("打开 PDF").click();
+    await expect(page.locator(".attachment-pdf-toolbar")).toBeVisible();
+    await close();
+    await expect(page.locator(".attachment-pdf-toolbar")).toHaveCount(0);
+    await expect(download).toHaveAttribute("href", url);
+  }
+  const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
+  assert.equal(file.suggestedFilename(), "联排.pdf");
+  assert.equal(await file.failure(), null);
+  await button("关闭").click();
+  await expect(download).toHaveCount(0);
   const baseline = (await listing()).map(item => item.id);
   const invalid = await context.request.post(api, {
     headers, data: { id: crypto.randomUUID(), kind: "folder", parentId, name: "不能嵌套" },

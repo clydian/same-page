@@ -8,7 +8,7 @@ import type { PDFDocumentProxy } from "./pdf-document";
 type ExportAnnotation = { layerId: string; payload: AnnotationPayload | null; deleted: boolean | number };
 
 /** Preserve the original page streams. Only the annotation overlay is rasterized. */
-export async function exportAnnotatedPdf(source: PDFDocumentProxy, annotations: ExportAnnotation[], layers: AnnotationLayerSummary[], signal?: AbortSignal) {
+export async function buildAnnotatedPdf(source: PDFDocumentProxy, annotations: ExportAnnotation[], layers: AnnotationLayerSummary[], signal?: AbortSignal) {
   signal?.throwIfAborted();
   const pdf = await PDFDocument.load(await source.getData());
   const colors = new Map(layers.map(layer => [layer.id, layer.kind === "shared" ? layer.displayColor : null]));
@@ -65,5 +65,10 @@ export async function exportAnnotatedPdf(source: PDFDocumentProxy, annotations: 
     canvas.width = canvas.height = 0;
   }
   signal?.throwIfAborted();
+  return pdf;
+}
+
+export async function exportAnnotatedPdf(source: PDFDocumentProxy, annotations: ExportAnnotation[], layers: AnnotationLayerSummary[], signal?: AbortSignal) {
+  const pdf = await buildAnnotatedPdf(source, annotations, layers, signal);
   return new Blob([new Uint8Array(await pdf.save())], { type: "application/pdf" });
 }

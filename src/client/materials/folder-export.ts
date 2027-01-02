@@ -5,7 +5,7 @@ import type { ScoreSummary } from "../../shared/scores";
 import { authenticatedLocalOwnerKey, captureLocalWorkspaceSession, createLocalWorkspace, type LocalWorkspace } from "../platform/local-workspace";
 import { captureExportNotes, prepareExportLayers, stillReadable } from "../reader/export-score";
 import { ExportError } from "../reader/export-error";
-import { exportAnnotatedPdf } from "../reader/export-pdf";
+import { buildAnnotatedPdf } from "../reader/export-pdf";
 import { loadPdfDocument } from "../reader/pdf-document";
 import { captureScorePdf } from "../reader/prepare-export";
 import { captureFolderExportAccess, captureMaterialPdf } from "./materials-cache";
@@ -54,7 +54,7 @@ async function annotate(bytes: ArrayBuffer, versionId: string, notes: CapturedNo
   signal.addEventListener("abort", destroy, { once: true });
   try {
     const { document } = await pdf.promise;
-    return await (await exportAnnotatedPdf(document, notes.annotations, notes.layers, signal)).arrayBuffer();
+    return await buildAnnotatedPdf(document, notes.annotations, notes.layers, signal);
   } finally {
     signal.removeEventListener("abort", destroy);
     destroy();
@@ -73,19 +73,17 @@ export async function mergeFolderPdfs({
   const authenticated = online ? userId : null;
   // Hold the local Blobs, not every decoded PDF. A later directory refresh or
   // replacement cannot evict a source while another file downloads.
-  const files = [];
-  for (const { entry, score, name } of sources) {
+  const files: Array<() => Promise<ArrayBuffer | null>> = [];
+  const windowSize = 3;
+  async function capture({ entry, score, name }: FolderPdf) {
     signal.throwIfAborted();
     try {
-      if (entry.kind !== "score") {
-        files.push(await captureMaterialPdf(userId, choirId, entry, online, signal));
-        continue;
-      }
+      if (entry.kind !== "score") return await captureMaterialPdf(userId, choirId, entry, online, signal);
       if (!score || score.id !== entry.scoreId) throw new FolderPdfError(name);
       const workspace = await scoreWorkspace(userId, choirId, score.id);
-      files.push(await captureScorePdf(workspace, score, authenticated, signal));
+      const file = await captureScorePdf(workspace, score, authenticated, signal);
       const selected = selections.get(entry.id);
-      if (!selected?.layerIds.length) continue;
+      if (!selected?.layerIds.length) return file;
       const { layerIds, ready } = selected;
       const chosen = selected.layers.filter(layer => layerIds.includes(layer.id) && folderLayer(layer));
       if (selected.workspace.scopeKey !== workspace.scopeKey || selected.workspace.sessionEpoch !== workspace.sessionEpoch ||
@@ -93,22 +91,53 @@ export async function mergeFolderPdfs({
       const notes = await captureExportNotes(workspace, score, layerIds, authenticated, signal, ready);
       if (!stillReadable(notes.layers, chosen)) throw new FolderPdfError(name);
       captured.set(entry.id, notes);
+      return file;
     } catch {
       signal.throwIfAborted();
       throw new FolderPdfError(name);
     }
   }
+  // Overlap independent local lookups, but serialize note snapshots because
+  // repeated entries can sync the same workspace with different layer choices.
+  const batchSize = selections.size ? 1 : windowSize;
+  for (let start = 0; start < sources.length; start += batchSize) {
+    files.push(...await Promise.all(sources.slice(start, start + batchSize).map(capture)));
+  }
   const merged = await PDFDocument.create();
+  // Hold only a small window of unread inputs. Repeated scores may reuse the
+  // original bytes, never the annotated result (each occurrence has its own layers).
+  const lastUse = new Map<string, number>();
+  sources.forEach(({ score }, index) => { if (score) lastUse.set(score.currentVersion.id, index); });
+  const repeats = new Map<string, Promise<ArrayBuffer | null>>();
+  async function read(index: number) {
+    try {
+      await checkAccess();
+      const version = sources[index].score?.currentVersion.id;
+      const bytes = (version ? repeats.get(version) : undefined) ?? files[index]();
+      if (version && lastUse.get(version) !== index && repeats.size < windowSize) repeats.set(version, bytes);
+      return { bytes: await bytes };
+    } catch (error) {
+      // The preceding item might fail before this promise is consumed.
+      return { error };
+    }
+  }
+  const pending = files.slice(0, windowSize).map((_, index) => read(index));
   for (const [index, { entry, score, name }] of sources.entries()) {
     signal.throwIfAborted();
     try {
-      await checkAccess();
-      let bytes = await files[index]();
+      const input = await pending.shift()!;
+      if (index + windowSize < files.length) pending.push(read(index + windowSize));
+      if (score && lastUse.get(score.currentVersion.id) === index) repeats.delete(score.currentVersion.id);
+      signal.throwIfAborted();
+      if ("error" in input) throw input.error;
+      const bytes = input.bytes;
       if (!bytes) throw new FolderPdfError(name, true);
       const notes = captured.get(entry.id);
-      if (notes && score) bytes = await annotate(bytes, score.currentVersion.id, notes, signal);
+      // PDF.js transfers its buffer. Concurrent references may share a download.
+      const pdf = notes && score
+        ? await annotate(bytes.slice(0), score.currentVersion.id, notes, signal)
+        : await PDFDocument.load(bytes);
       signal.throwIfAborted();
-      const pdf = await PDFDocument.load(bytes);
       if (!pdf.getPageCount()) throw new Error("folder_export_empty");
       for (const page of await merged.copyPages(pdf, pdf.getPageIndices())) merged.addPage(page);
     } catch (error) {
@@ -116,6 +145,7 @@ export async function mergeFolderPdfs({
       if (error instanceof FolderPdfError) throw error;
       throw new FolderPdfError(name, error instanceof ExportError && error.messageId === "exportOfflinePdfMissing");
     }
+    signal.throwIfAborted();
     onProgress(index + 1);
   }
   const bytes = await merged.save();
