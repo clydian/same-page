@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "查看和轮换云盘邀请码。轮换会使旧邀请码、邀请链接与二维码立即失效。",
   "permissionMatrixRemoveOrdinaryMembersRestore": "移除普通成员，并在保留期内恢复成员关系。恢复不会恢复旧权限或笔记分享。",
   "permissionMatrixAddingRenamingSortingDeactivating": "新增、改名、排序、停用、删除和恢复共享层，影响云盘内全部乐谱。不包含编辑笔记或给别人授权。",
+  "permissionAnnouncements": "管理公告",
+  "permissionAnnouncementsHint": "发布、编辑和删除全体成员可见的公告",
   "permissionContent": "内容管理",
   "permissionRehearsal": "排练",
   "permissionNotes": "共享笔记",

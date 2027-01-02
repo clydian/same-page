@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "Cloud-Disk-Einladungscodes anzeigen und drehen. Durch die Rotation werden alte Einladungscodes, Einladungslinks und QR-Codes sofort ungültig.",
   "permissionMatrixRemoveOrdinaryMembersRestore": "Entfernen Sie normale Mitglieder und stellen Sie die Mitgliedschaft während des Aufbewahrungszeitraums wieder her. Durch das Wiederherstellen werden alte Berechtigungen oder die Notizfreigabe nicht wiederhergestellt.",
   "permissionMatrixAddingRenamingSortingDeactivating": "Das Hinzufügen, Umbenennen, Sortieren, Deaktivieren, Löschen und Wiederherstellen freigegebener Ebenen wirkt sich auf alle Punkte in der Ablage aus. Umfasst nicht das Bearbeiten von Notizen oder das Erteilen von Genehmigungen an andere.",
+  "permissionAnnouncements": "Ankündigungen verwalten",
+  "permissionAnnouncementsHint": "Ankündigungen für alle Mitglieder veröffentlichen, bearbeiten und löschen",
   "permissionContent": "Inhalte",
   "permissionRehearsal": "Probe",
   "permissionNotes": "Gemeinsame Notizen",

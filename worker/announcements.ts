@@ -18,7 +18,7 @@ const mutation = z.discriminatedUnion("action", [
 ]);
 
 const actor = `WITH actor AS (
- SELECT m.id,m.is_owner AS manage FROM membership_capabilities m
+ SELECT m.id,(m.is_owner OR m.manage_announcements) AS manage FROM membership_capabilities m
  JOIN choirs c ON c.id=m.choir_id
  WHERE m.choir_id=?1 AND m.user_id=?2 AND c.is_preview_entry=0)`;
 const version = "(SELECT coalesce(max(revision),0) FROM drive_announcements WHERE choir_id=?1)";

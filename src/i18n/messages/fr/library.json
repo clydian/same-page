@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "Affichez et faites pivoter les codes d'invitation de l’espace. La rotation invalidera immédiatement les anciens codes d'invitation, liens d'invitation et codes QR.",
   "permissionMatrixRemoveOrdinaryMembersRestore": "Supprimez les membres ordinaires et rétablissez l'adhésion pendant la période de conservation. La restauration ne restaure pas les anciennes autorisations ni le partage de notes.",
   "permissionMatrixAddingRenamingSortingDeactivating": "L'ajout, le renommage, le tri, la désactivation, la suppression et la restauration de couches partagées affectent toutes les partitions de l’espace. N'inclut pas la modification de notes ni l'autorisation à d'autres.",
+  "permissionAnnouncements": "Gérer les annonces",
+  "permissionAnnouncementsHint": "Publier, modifier et supprimer les annonces destinées à tous les membres",
   "permissionContent": "Contenu",
   "permissionRehearsal": "Répétition",
   "permissionNotes": "Notes partagées",

@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "Ver y rotar códigos de invitación de unidad. La rotación invalidará inmediatamente los códigos de invitación, enlaces de invitación y códigos QR antiguos.",
   "permissionMatrixRemoveOrdinaryMembersRestore": "Eliminar miembros ordinarios y restaurar la membresía durante el período de retención. La restauración no restaura los permisos antiguos ni el uso compartido de notas.",
   "permissionMatrixAddingRenamingSortingDeactivating": "Agregar, renombrar, ordenar, desactivar, eliminar y restaurar capas compartidas afecta todas las partituras en la unidad. No incluye editar notas ni dar permiso a otros.",
+  "permissionAnnouncements": "Administrar avisos",
+  "permissionAnnouncementsHint": "Publicar, editar y eliminar avisos para todos los miembros",
   "permissionContent": "Contenido",
   "permissionRehearsal": "Ensayo",
   "permissionNotes": "Notas compartidas",

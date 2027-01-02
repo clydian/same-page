@@ -582,6 +582,8 @@
   "permissionMatrixViewRotateCloudDisk": "View and rotate Drive invitation codes. Rotation will immediately invalidate old invitation codes, invitation links and QR codes.",
   "permissionMatrixRemoveOrdinaryMembersRestore": "Remove ordinary members and restore membership during the retention period. Restoring does not restore old permissions or note sharing.",
   "permissionMatrixAddingRenamingSortingDeactivating": "Adding, renaming, sorting, deactivating, deleting and restoring shared layers affects all scores in the Drive. Does not include editing notes or giving permission to others.",
+  "permissionAnnouncements": "Manage announcements",
+  "permissionAnnouncementsHint": "Publish, edit and delete announcements for all members",
   "permissionContent": "Content",
   "permissionRehearsal": "Rehearsal",
   "permissionNotes": "Shared notes",

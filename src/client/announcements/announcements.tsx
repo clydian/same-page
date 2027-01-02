@@ -56,7 +56,7 @@ function Content({
   all: boolean;
   setAll: (value: boolean) => void;
 }) {
-  const { writable, online, isOwner, recoverAccess } = access;
+  const { writable, online, recoverAccess } = access;
   const t = useMessages("library");
   const labels = useAnnouncementLabels();
   const shared = useLabels();
@@ -71,7 +71,7 @@ function Content({
     draft && (previous || draft.title !== (draft.base?.title ?? "") || draft.body !== (draft.base?.body ?? "")),
   );
   const { confirm, confirmation } = useUnsavedChangesGuard({ dirty });
-  const manage = data?.manage && writable && isOwner && issue !== "login";
+  const manage = data?.manage && writable && issue !== "login" && issue !== "forbidden";
   const items = data?.items ?? [];
   const current = items.find((item) => item.id === selected);
   const more = data?.more || items.length > 2;
@@ -94,6 +94,7 @@ function Content({
           : issue === "conflict"
             ? labels.conflict
             : shared.failed;
+  const writeProblem = writable && !manage && issue !== "login" ? t("apiCurrentlyThereNoOperation") : problem;
   const close = async () => {
     if (busy || (dirty && (await confirm()) !== true)) return;
     setConflict(false);
@@ -190,7 +191,7 @@ function Content({
             className="entry-form dialog-form notice-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (conflict || busy) return;
+              if (conflict || busy || !manage) return;
               void submit({
                 id: draft.id,
                 title: draft.title,
@@ -228,9 +229,9 @@ function Content({
                 <p>{previous.body}</p>
               </details>
             )}
-            {(failure || conflict || !writable) && (
+            {(failure || conflict || !manage) && (
               <div role="alert">
-                {conflict && writable ? (failure ? t("materials.reloadFailed") : shared.conflict) : problem}{" "}
+                {conflict && manage ? (failure ? t("materials.reloadFailed") : shared.conflict) : writeProblem}{" "}
                 {(!writable || issue === "login") && retry}
               </div>
             )}
@@ -242,7 +243,7 @@ function Content({
                 <button
                   type="button"
                   className="primary-button"
-                  disabled={!writable || busy}
+                  disabled={!manage || busy}
                   onClick={() => void reload()}
                 >
                   {t("materials.reloadLatest")}
@@ -253,7 +254,7 @@ function Content({
                   className="primary-button"
                   disabled={
                     busy ||
-                    !writable ||
+                    !manage ||
                     !draft.title.trim() ||
                     !draft.body.trim() ||
                     (draft.title === draft.base?.title && draft.body === draft.base.body)
@@ -270,9 +271,9 @@ function Content({
         <LibraryTaskDialog title={labels.confirm} onClose={close} busy={busy} size="compact">
           <p className="notice-copy">{deleting.title}</p>
           <p>{labels.permanent}</p>
-          {(failure || !writable) && (
+          {(failure || !manage) && (
             <div role="alert">
-              {problem} {(!writable || issue === "login") && retry}
+              {writeProblem} {(!writable || issue === "login") && retry}
             </div>
           )}
           <div className="dialog-actions">
@@ -281,7 +282,7 @@ function Content({
             </button>
             <button
               className="primary-button notice-delete"
-              disabled={busy || !writable}
+              disabled={busy || !manage}
               onClick={() => void submit({ action: "delete", id: deleting.id, revision: deleting.revision })}
             >
               {labels.remove}
