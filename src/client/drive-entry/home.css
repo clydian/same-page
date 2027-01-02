@@ -12,7 +12,9 @@
   font: inherit; border: 0; padding: 0; background: transparent; color: var(--brand); cursor: pointer; text-decoration: none;
 }
 .home-heading :is(a,button) { font-size: .875rem; min-height: 44px; gap: .125rem; }
-.home-heading .home-add { width: 44px; justify-content: center; margin-inline: -.5rem -.75rem; }
+.library-task-dialog:has(.notice-add) { position: relative; }
+.library-task-dialog__body:has(.notice-add) { margin-bottom: calc(4.5rem + var(--safe-bottom)); }
+.floating-add-button.notice-add { position: absolute; }
 .home-panel > p { flex-basis: 100%; margin: 0 0 .9375rem 1.75rem; }
 .home-row {
   display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: .3125rem .75rem;
@@ -42,6 +44,14 @@
   .home-panel { padding-inline: .8125rem; }
 }
 .app-dialog:has(.notice-copy) .dialog-heading h2 { overflow-wrap: anywhere; font-size: 1.3rem; }
+/* Keep the full title width when edit and delete share the dialog header. */
+.app-dialog:has(article.notice-copy) .dialog-heading:has(.library-dialog-heading-actions) {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .5rem;
+}
+.app-dialog:has(article.notice-copy) .library-dialog-heading-copy { display: contents; }
+.app-dialog:has(article.notice-copy) .library-dialog-heading-copy h2 { grid-area: 2 / 1 / auto / -1; }
+.app-dialog:has(article.notice-copy) .library-dialog-heading-copy .dialog-eyebrow { margin: 0; }
+.app-dialog:has(article.notice-copy) .library-dialog-heading-actions .icon-button { width: 44px; height: 44px; }
 .notice-copy { margin-top: 1rem; overflow-wrap: anywhere; }
 .notice-copy p { white-space: pre-wrap; line-height: 1.7; }
 .notice-form textarea { display: block; resize: vertical; }
