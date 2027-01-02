@@ -52,6 +52,14 @@ without adding a heading or switcher. Use the same paperclip and count for
 attachments, including uploaded MusicXML. Show the score confirmation dialog
 first when practice ends.
 
+On standalone collection pages with one primary add action, use the existing
+bottom-right + button. Keep each Home section’s link visible and
+consistent regardless of item count (e.g. “全部公告” or “全部日程”). Use “保存”
+to submit a form and “完成” to finish editing or reordering and reliably
+commit changes. Keep edit and trash icons in consistent positions on detail
+pages. Confirmations must distinguish canceling an event (history retained),
+permanent deletion, and removing a reference (original unchanged).
+
 ### Reader toolbar
 
 Keep the score in focus when proposing features, opening issues, implementing
