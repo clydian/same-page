@@ -25,3 +25,18 @@ android/out/
 /public/font/
 /public/soundfont/
 /public/third-party/alphatab/9f1aa10460df1b326123d28a2222f7b20d081e61-*
+
+# Private production inputs and renders stay outside the repository.
+/rec/
+/Hepu*.zip
+/Hepu*.mp4
+/.samepage.*/
+/media/samepage-demo/assets/
+/media/samepage-demo/.ruff_cache/
+/media/samepage-demo/__pycache__/
+/media/samepage-demo/*.mp4
+/media/samepage-demo/*.zip
+/media/samepage-demo/*.mkv
+/media/samepage-demo/*.wav
+/media/samepage-demo/*.raw
+/media/samepage-demo/*.f32
