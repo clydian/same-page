@@ -344,14 +344,18 @@ const selectionSchema = z.object({
   ids: z.array(z.uuid()).min(1).max(MAX_MATERIAL_ITEMS),
 }).refine(({ ids }) => new Set(ids).size === ids.length);
 
+// Keep the six-field receipt compatible. Roots are siblings ordered by ID
+// (also built locally for leaves). Descendants encode each directory's saved
+// sequence, including repeated references, in the order of the receipt rows.
+const removalOrder = "parent_id, child_position, id";
 const folderTree = `WITH RECURSIVE roots AS MATERIALIZED (
-  SELECT id, parent_id, name, kind, score_id, is_setlist, updated_at, ready
+  SELECT id, parent_id, name, kind, score_id, is_setlist, updated_at, ready, NULL AS child_position
   FROM drive_materials WHERE choir_id = ?1 AND id IN (SELECT value FROM json_each(?2, '$.ids'))
     AND CASE WHEN json_extract(?2, '$.single') THEN kind = 'folder' AND is_setlist = 0
       ELSE parent_id IS json_extract(?2, '$.parentId') END
 ), tree AS MATERIALIZED (
   SELECT * FROM roots WHERE (SELECT COUNT(*) FROM roots) = json_array_length(?2, '$.ids')
-  UNION ALL SELECT m.id, m.parent_id, m.name, m.kind, m.score_id, m.is_setlist, m.updated_at, m.ready
+  UNION ALL SELECT m.id, m.parent_id, m.name, m.kind, m.score_id, m.is_setlist, m.updated_at, m.ready, m.position
   FROM drive_materials m JOIN tree t ON m.parent_id = t.id
     WHERE m.choir_id = ?1
 )`;
@@ -366,7 +370,7 @@ async function previewRemoval(context: Context<AppEnvironment>) {
   if (!selection) return context.json({ error: "invalid_material" }, 400);
   const rows = await context.env.DB.prepare(`${folderTree}
     SELECT id, parent_id AS parentId, name, kind, score_id AS scoreId, is_setlist AS isSetlist,
-      updated_at AS updatedAt, ready FROM tree WHERE ${operationPredicate("trashFiles")} ORDER BY id`)
+      updated_at AS updatedAt, ready FROM tree WHERE ${operationPredicate("trashFiles")} ORDER BY ${removalOrder}`)
     .bind(choirId, JSON.stringify(selection), writer.id).all();
   if (!rows.results.length || rows.results.some(item => !item.ready)) return context.json({ error: "material_conflict" }, 409);
   return context.json(rows.results);
@@ -393,7 +397,7 @@ async function commitRemoval(context: Context<AppEnvironment>) {
   const removed = await db.prepare(`${folderTree}, confirmed AS MATERIALIZED (
     SELECT id FROM tree WHERE NOT EXISTS (SELECT 1 FROM tree WHERE ready = 0)
       AND (SELECT json_group_array(json_array(id, parent_id, updated_at, kind, score_id, is_setlist))
-        FROM (SELECT * FROM tree ORDER BY id)) = ?3
+        FROM (SELECT * FROM tree ORDER BY ${removalOrder})) = ?3
       AND ${operationPredicate("trashFiles")}
   ) DELETE FROM drive_materials WHERE choir_id = ?1 AND id IN confirmed`)
     .bind(choirId, JSON.stringify(selection), JSON.stringify(previous), writer.id).run();

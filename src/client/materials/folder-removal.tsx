@@ -54,12 +54,15 @@ export function DeleteFolderDialog({ userId, choirId, entries, batch, scores, bu
     const score = item.scoreId && scores.get(item.scoreId);
     const names = [item.kind === "score" ? scoreDisplayName(score ? score.fileName : item.name) : item.name];
     let parent = item.parentId && byId.get(item.parentId);
+    const inSetlist = parent && parent.isSetlist;
     while (parent && (batch || parent.id !== entry.id)) {
       names.unshift(parent.name);
       parent = parent.parentId && byId.get(parent.parentId);
     }
-    return { item, path: names.join(" / ") };
-  }).sort((a, b) => a.path.localeCompare(b.path));
+    // Group by path, preserving the preview order within each setlist.
+    const path = names.join(" / ");
+    return { item, path, sortKey: inSetlist ? names.slice(0, -1).join(" / ") + " / " : path };
+  }).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
   return <LibraryTaskDialog title={reader("delete")} busy={busy} onClose={onClose}>
     {rows === undefined ? <p role="status">{t("materials.loading")}</p> : !valid || !contents ?
       <p role="alert">{t(rows ? "materials.conflict" : "materials.loadFailed")}</p> :

@@ -1256,11 +1256,26 @@ it("deletes exactly the confirmed tree and queues only its files", async () => {
   await add({ id: root, kind: "folder", name: "资料", parentId: null });
   await add({ id: sub, kind: "folder", name: "排练", parentId: root });
   await add({ id: crypto.randomUUID(), kind: "score", scoreId: score.id, parentId: sub });
-  const preview = async (selection?: { parentId: null; ids: string[] }) => {
+  const preview = async (selection?: { parentId: string | null; ids: string[] }) => {
     const response = selection ? await request("POST", "/removal", selection) : await request("GET", "/" + root + "/removal");
     const items = await response.json<{ id: string; parentId: string | null; updatedAt: number; kind: string; scoreId: string | null; isSetlist: number }[]>();
     return { requestId: crypto.randomUUID(), previous: items.map(row => [row.id, row.parentId, row.updatedAt, row.kind, row.scoreId, row.isSetlist]) };
   };
+  // Reordering two occurrences of the same score changes neither their IDs nor their versions.
+  const list = crypto.randomUUID(), note = crypto.randomUUID(), a = crypto.randomUUID(), b = crypto.randomUUID();
+  await add({ id: list, parentId: sub, kind: "folder", name: "联排", isSetlist: true });
+  await add({ id: note, parentId: sub, kind: "text", name: "说明", text: "内容" });
+  for (const id of [a, b]) await add({ id, parentId: list, kind: "score", scoreId: score.id });
+  const pair = { parentId: sub, ids: [list, note] };
+  const oldPair = await preview(pair);
+  const oldTree = await preview();
+  expect((await request("PUT", "/order", { parentId: list, previous: [a, b], order: [b, a] })).status).toBe(204);
+  expect((await request("POST", "/remove", { selection: pair, ...oldPair })).status).toBe(409);
+  expect((await request("DELETE", "/" + root + "/tree", oldTree)).status).toBe(409);
+  const reordered = await preview(pair);
+  expect(reordered.previous).toHaveLength(4);
+  expect(reordered.previous.filter(row => row[1] === list).map(row => row[0])).toEqual([b, a]);
+  expect((await request("POST", "/remove", { selection: pair, ...reordered })).status).toBe(204);
   const used = () => env.DB.prepare("SELECT storage_used_bytes FROM choirs WHERE id = ?").bind(choirId).first<number>("storage_used_bytes");
   const initial = (await used())!;
   const file = async (parent: string | null) => {
