@@ -182,6 +182,29 @@ test('piano plays the existing SoundFont on a first offline visit and across bot
     } finally { await context.close(); }
   });
 
+  await t.test('a held keyboard note stops when its button leaves the visible range', async () => {
+    const landscape = { width: 844, height: 390 };
+    const page = await browser.newPage({ ...devices['iPhone 13'], viewport: landscape, locale: 'zh-CN' });
+    try {
+      await page.addInitScript(measurePiano);
+      await page.goto(fixture.origin + '/tools');
+      await page.getByRole('link', { name: '钢琴', exact: true }).click();
+      await page.getByRole('combobox', { name: '音色' }).selectOption({ label: '管风琴' });
+      const c = page.getByRole('button', { name: 'C3', exact: true });
+      const level = async () => (await frequencies(page, 130.81))[0];
+      await c.focus();
+      await page.keyboard.down('Space');
+      await expect.poll(level).toBeGreaterThan(-62);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(c).toHaveCount(0);
+      await page.keyboard.up('Space');
+      await expect.poll(level).toBeLessThan(-85);
+      await page.setViewportSize(landscape);
+      await expect(c).toBeVisible();
+      await expect(c).not.toHaveAttribute('data-active');
+    } finally { await page.close(); }
+  });
+
   await t.test('a denied orientation lock keeps the piano playable without requesting fullscreen', async () => {
     const page = await browser.newPage({ ...devices['Pixel 7'], viewport: { width: 360, height: 450 }, locale: 'zh-CN' });
     try {
