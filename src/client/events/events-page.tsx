@@ -15,11 +15,13 @@ import {
   MapPin,
   Paperclip,
   Pencil,
-  Plus,
+  CalendarX,
   Users,
   X,
 } from "lucide-react";
 import { useAppLocale } from "../../i18n";
+import { FloatingAddButton } from "../components/floating-add-button";
+import { LibraryTaskDialog } from "../score-library/library-task-dialog";
 import { TaskHeader } from "../components/task-header";
 import { useAppNavigation } from "../navigation/navigation-context";
 import { useEventAccess } from "./access";
@@ -76,9 +78,10 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
     useSchedule(userId, choirId, writable);
   const [category, filter] = useState(""),
     [search, find] = useState(""),
-    [cancelBatch, setCancelBatch] = useState<{
+    [cancellation, setCancellation] = useState<{
       id: string;
       revision: number;
+      future: boolean;
       following: ReturnType<typeof laterRevisions>;
     }>();
   const [editing, edit] = useState<string>();
@@ -111,7 +114,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
     setPrevious(eventId);
     setUnconfirmed(false);
     find("");
-    setCancelBatch(undefined);
+    setCancellation(undefined);
     edit(undefined);
   }
   useEffect(() => {
@@ -236,23 +239,7 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
   if (!event)
     return (
       <main className="ev ev-overview" data-month={view === "month" || undefined}>
-        <TaskHeader
-          title={t.title}
-          backTo={home}
-          backBehavior="parent"
-          actions={
-            data.edit && (
-              <Link
-                className="primary-link"
-                to={root + "/new"}
-                state={calendar ? { calendarDate: dateCursor.toString() } : undefined}
-              >
-                <Plus size={18} aria-hidden="true" />
-                {t.create}
-              </Link>
-            )
-          }
-        />
+        <TaskHeader title={t.title} backTo={home} backBehavior="parent" />
         <div className="ev-views">
           <nav aria-label={t.title}>
             {tabs.map((k) => {
@@ -375,6 +362,12 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
             })}
           </>
         )}
+        {data.edit && (
+          <FloatingAddButton
+            label={t.create}
+            onPress={() => void nav(root + "/new", { state: calendar ? { calendarDate: dateCursor.toString() } : undefined })}
+          />
+        )}
       </main>
     );
   const e = event;
@@ -397,13 +390,23 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
         title={t.detail}
         backTo={backTo}
         actions={
-          data.edit &&
-          !e.cancelled &&
-          !started && (
-            <button className="text-button" disabled={disabled} onClick={() => edit(e.id)}>
-              <Pencil size={16} aria-hidden="true" />
-              {t.edit}
-            </button>
+          data.edit && !e.cancelled && (
+            <>
+              {!started && (
+                <button className="icon-button" aria-label={t.edit} title={t.edit} disabled={disabled} onClick={() => edit(e.id)}>
+                  <Pencil size={20} aria-hidden="true" />
+                </button>
+              )}
+              <button
+                className="icon-button"
+                aria-label={t.cancel}
+                title={t.cancel}
+                disabled={disabled || !!pending.length}
+                onClick={() => setCancellation({ ...change, following, future: false })}
+              >
+                <CalendarX size={21} aria-hidden="true" />
+              </button>
+            </>
           )
         }
       />
@@ -546,34 +549,33 @@ function Events({ userId, choirId, eventId, writable, online, recoverAccess }: N
           )}
         </section>
       )}
-      {data.edit && !e.cancelled && (
-        <footer className="ev-bar">
-          <button
-            className="text-button"
-            disabled={disabled || !!pending.length}
-            onClick={() => {
-              if (!window.confirm(t.confirm)) return;
-              void save({
-                ...(cancelBatch ?? change),
-                action: "cancel",
-                future: !!cancelBatch,
-              });
-              setCancelBatch(undefined);
-            }}
-          >
-            {t.cancel}
-          </button>
-          {(cancelBatch || following.length > 0) && (
-            <label>
+      {cancellation && data.edit && !e.cancelled && (
+        <LibraryTaskDialog title={t.confirm} size="compact" onClose={() => setCancellation(undefined)}>
+          <p>{e.title} · {date(e)}</p>
+          {cancellation.following.length > 0 && (
+            <label className="ev-cancel-scope">
               <input
                 type="checkbox"
-                checked={!!cancelBatch}
-                onChange={(a) => setCancelBatch(a.target.checked ? { ...change, following } : undefined)}
+                checked={cancellation.future}
+                onChange={(a) => setCancellation({ ...cancellation, future: a.target.checked })}
               />
               {t.later}
             </label>
           )}
-        </footer>
+          <div className="dialog-actions">
+            <button className="secondary-button" onClick={() => setCancellation(undefined)}>{t.back}</button>
+            <button
+              className="primary-button destructive-button"
+              disabled={disabled || !!pending.length}
+              onClick={() => {
+                void save({ ...cancellation, action: "cancel", following: cancellation.future ? cancellation.following : undefined });
+                setCancellation(undefined);
+              }}
+            >
+              {t.cancel}
+            </button>
+          </div>
+        </LibraryTaskDialog>
       )}
     </main>
   );
