@@ -104,6 +104,45 @@ describe("bounded annotation push", () => {
     await expect(pushPendingAnnotations(workspace, { maxOperations: 100 })).resolves.toBeUndefined();
   });
 
+  it("keeps a mismatched receipt pending across restart and retries only its original operation", async () => {
+    const first = crypto.randomUUID(), second = crypto.randomUUID();
+    for (const id of [first, second]) {
+      await saveAnnotationDraft(workspace, { id, layerId, payload: {
+        kind: "text", pageNumber: 1, x: .1, y: .2, fontScale: DEFAULT_TEXT_FONT_SCALE, text: id,
+      } });
+    }
+    await queueScoreDrafts(workspace);
+    const original = (await localDatabase.annotationOutbox.toArray()).find(op => op.annotationId === first)!;
+    const batches: string[][] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith("/layers")) return layerResponse(layerId);
+      const { operations } = annotationPushRequestSchema.parse(JSON.parse(String(init?.body)));
+      batches.push(operations.map(op => op.opId));
+      // Apply the valid sibling first so a mismatched body would overwrite it.
+      operations.sort((a, b) => Number(a.annotationId === first) - Number(b.annotationId === first));
+      const results = operations.map(op => ({ opId: op.opId, status: "accepted", object: {
+        id: batches.length === 1 ? second : op.annotationId, layerId, version: batches.length,
+        deleted: false, payload: op.payload, createdByDisplayName: "", updatedByDisplayName: "", updatedAt: 1,
+      } }));
+      return Response.json({ results });
+    });
+
+    const push = () => pushPendingAnnotations(workspace, { maxOperations: 100 });
+    await expect(push()).rejects.toThrow("annotation_push_incomplete_response");
+    localDatabase.close();
+    await localDatabase.open();
+    const note = (id: string) => localDatabase.annotations.get(annotationRecordKey(workspace.scopeKey, id));
+    expect(await note(first)).toMatchObject({ state: "pending", lastOpId: original.opId, payload: { text: first } });
+    expect(await note(second)).toMatchObject({ state: "synced", payload: { text: second } });
+    expect(await localDatabase.annotationOutbox.toArray()).toMatchObject([{ annotationId: first, opId: original.opId }]);
+
+    expect(await push()).toBe(1);
+    expect(batches[0]).toContain(original.opId);
+    expect(batches[1]).toEqual([original.opId]);
+    expect(await note(first)).toMatchObject({ state: "synced", version: 2 });
+    expect(await localDatabase.annotationOutbox.count()).toBe(0);
+  });
+
   it("drains mixed offline notes in UTF-8 byte-bounded requests without dropping any operation", async () => {
     const points = Array.from({ length: 300 }, (_, i) => ({
       x: .1372419876345 + i / 299 * .6134123541245,
