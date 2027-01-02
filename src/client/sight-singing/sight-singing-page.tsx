@@ -610,13 +610,16 @@ function PublishedResults({ hasWaiting, reads, questionId, version, userId, rhyt
     && (!filters.partId || filters.partId === (rhythm ? attempt.voiceId : attempt.voiceId.split(':', 1)[0]))
     && (!filters.partName || filters.partName === attempt.voiceName)
     && (rate === undefined || rate === attempt.speed);
+  // Keep the read-only preview while the save refreshes an already confirmed board.
+  const refreshing = results.canRead && results.authority === 'confirmed' && results.request === 'pending'
+    && matchesAttempt && (attempt.status === 'saving' || attempt.status === 'saved');
   const projected: PublishedPracticeRow | undefined = completion && matchesAttempt && (
-    attempt.status === 'preview' || attempt.status === 'saving')
+    attempt.status === 'preview' || attempt.status === 'saving' || refreshing)
     ? { id: attempt.id, version, score: attempt.score, voiceId: attempt.voiceId, voiceName: attempt.voiceName,
       speed: attempt.speed, questionId, own: true, displayName: t('resultSheet.you') }
     : undefined;
   const ranked = completion
-    ? rows && results.canMutate ? nearbyPracticeRanks(rows, projected) : []
+    ? rows && (results.canMutate || refreshing) ? nearbyPracticeRanks(rows, projected) : []
     : rankScores(rows ?? []);
   const awaitingSave = matchesAttempt && attempt.status === 'saving';
   const awaitingRead = canReadCloud && !results.error && (results.request === 'pending' || !rows);

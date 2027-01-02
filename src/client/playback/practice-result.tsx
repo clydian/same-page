@@ -56,7 +56,9 @@ export function PracticeResultSheet({ open, returning, grade, board, voiceId, at
         : alignment && t('resultSheet.autoNotApplied', { reason: t(`resultSheet.alignmentFailure.${alignment}`) });
   const dismiss = (acknowledged: boolean) => {
     const confirmed = acknowledged || flight.current !== null;
-    flight.current?.cancel();
+    // Keep the final keyframe until React removes the modal. Cancelling here
+    // restores the full-size card for a frame after the backdrop has faded.
+    if (!acknowledged) flight.current?.cancel();
     flight.current = null;
     restoreFocus.current = confirmed || !open ? board?.target.current ?? null : null;
     onDismiss();
