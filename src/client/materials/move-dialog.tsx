@@ -17,6 +17,7 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
   const [pendingAction, setPendingAction] = useState<"load" | "move">();
   const busy = !!pendingAction;
   const [error, setError] = useState("");
+  const location = useRef<HTMLSpanElement>(null);
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const path = target.ancestors;
@@ -41,21 +42,34 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
         if (next.ancestors.at(-1)?.id !== id || next.ancestors.some(item => item.isSetlist || selected.has(item.id))) {
           throw new MaterialRequestError(409);
         }
-        if (active()) setTarget(next);
+        if (active()) {
+          setTarget(next);
+          requestAnimationFrame(() => location.current?.focus());
+        }
         return;
       }
       const save = await captureMaterialMove(userId, choirId, signal);
       if (!active()) return;
-      const response = await requestMaterial(`/api${materialsPath(choirId)}/move`, {
-        method: "POST", signal, headers: { ...materialOwnerHeader(userId), "Content-Type": "application/json" },
-        body: JSON.stringify({ parentId: entries[0].parentId, path: path.map(folder => folder.id),
-          items: entries.map(({ id, updatedAt }) => ({ id, updatedAt })) }),
-      });
-      const { ids } = await response.json();
-      if (!Array.isArray(ids) || ids.length !== selected.size || !entries.every(item => ids.includes(item.id))) throw new Error();
+      let confirmed = target;
+      try {
+        const response = await requestMaterial(`/api${materialsPath(choirId)}/move`, {
+          method: "POST", signal, headers: { ...materialOwnerHeader(userId), "Content-Type": "application/json" },
+          body: JSON.stringify({ parentId: entries[0].parentId, path: path.map(folder => folder.id),
+            items: entries.map(({ id, updatedAt }) => ({ id, updatedAt })) }),
+        });
+        const { ids } = await response.json();
+        if (!Array.isArray(ids) || ids.length !== selected.size || !entries.every(item => ids.includes(item.id))) throw new Error();
+      } catch (reason) {
+        // A lost receipt may surface as a conflict on retry. Never infer
+        // success from absence at the source, or send a second write here.
+        if (!(reason instanceof MaterialRequestError) || reason.status !== 409) throw reason;
+        const latest = await loadMaterials(choirId, here ?? undefined, signal, userId);
+        if (!entries.every(entry => latest.items.some(row => row.id === entry.id && row.updatedAt === entry.updatedAt))) throw reason;
+        confirmed = latest;
+      }
       window.clearTimeout(timeout);
-      await save(entries, target);
-      if (active() && !signal.aborted) onMoved(target);
+      await save(entries, confirmed);
+      if (active() && !signal.aborted) onMoved(confirmed);
     } catch (reason) {
       const status = reason instanceof MaterialRequestError ? reason.status : 0;
       setError(t(status === 403 ? "apiCurrentlyThereNoOperation" : status === 409 ? "materials.conflict" :
@@ -67,12 +81,12 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
     }
   }
 
-  return <LibraryTaskDialog title={t("materials.move")} size="tall" busy={pendingAction === "move"} onClose={onClose}>
-    <div className="material-form material-score-picker">
+  return <LibraryTaskDialog title={t("materials.move")} size="compact" busy={pendingAction === "move"} onClose={onClose}>
+    <div className="material-form material-move">
       {entries.length === 1 && <strong className="material-move-name">{entries[0].name}</strong>}
       <nav className="material-breadcrumbs" aria-label={t("materials.path")}>
         {[{ id: undefined, name: t("materials.title") }, ...path].map((folder, index) =>
-          index === path.length ? <span key={folder.id ?? "root"} aria-current="page" aria-live="polite">{folder.name}</span> :
+          index === path.length ? <span ref={location} tabIndex={-1} key={folder.id ?? "root"} aria-current="page" aria-live="polite">{folder.name}</span> :
             <Button key={folder.id ?? "root"} isDisabled={busy} onPress={() => void run(false, folder.id)}>
               {folder.name}<ChevronRight size={16} aria-hidden="true" />
             </Button>)}
@@ -86,7 +100,6 @@ export default function MoveDialog({ userId, choirId, entries, source, allowed, 
       {error && <p role="alert">{error}</p>}
       {!same && full && <p>{t("materials.scoreLimit", { count: MAX_MATERIAL_ITEMS - target.items.length })}</p>}
       <div className="material-actions">
-        <Button className="secondary-button" isDisabled={pendingAction === "move"} onPress={onClose}>{t("cancel")}</Button>
         <Button className="primary-button" isDisabled={!allowed || busy || same || full} onPress={() => void run(true)}>
           {busy ? t(pendingAction === "move" ? "saving" : "materials.loading") : t("materials.moveHere", { count: entries.length })}
         </Button>

@@ -201,7 +201,10 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
     const confirm = dialog.getByRole("button", { name: "移动到这里（1）" });
     await expect(confirm).toBeDisabled();
     if (name === "排练") await expect(dialog.getByRole("button", { name, exact: true })).toBeDisabled();
-    if (name === "排练") await shot("06-self");
+    if (name === "排练") {
+      await expect(dialog.getByRole("button", { name: destination, exact: true })).toBeVisible();
+      await shot("06-self");
+    }
     await dialog.getByRole("button", { name: destination, exact: true }).click();
     if (name === "联排") {
       await expect(confirm).toBeEnabled();
@@ -230,6 +233,7 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await page.goto(deepLink);
   await expect(page.locator(".material-breadcrumbs")).toHaveText("资料演出排练联排");
   await expect(names).toHaveText([b, a, b]);
+  await expect(page.locator(".material-list").getByRole("link", { name: b, exact: true })).toHaveCount(2);
   await shot("07-offline");
   await context.setOffline(false);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -247,6 +251,13 @@ test("a shared setlist keeps reference order across lost receipts, repeats and o
   await page.getByRole("dialog").getByRole("button", { name: "资料", exact: true }).click();
   await expect(button("移动到这里（2）")).toBeEnabled();
   await shot("09-root");
+  await page.route(api + "/move", async route => {
+    const response = await route.fetch();
+    assert.equal(response.status(), 200);
+    await route.abort();
+  }, { times: 1 });
+  await button("移动到这里（2）").click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
   await button("移动到这里（2）").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   assert.deepEqual((await root()).map(row => row.id).sort(), [note, second, folderB].sort());

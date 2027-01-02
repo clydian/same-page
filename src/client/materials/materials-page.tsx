@@ -177,7 +177,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
   }, [choirId, folderId, attempt, directories, userId, sessionId, writable]);
   useEffect(() => () => operation.current?.abort(), []);
   useEffect(() => {
-    if (!writable) return;
+    if (!writable || task?.action === "move") return;
     const refresh = () => {
       if (!operation.current && !document.hidden) setAttempt(value => value + 1);
     };
@@ -187,7 +187,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [writable]);
+  }, [writable, task?.action]);
   useEffect(() => {
     if (!restoreFolderFocus.current) return;
     // Wait for the menu overlay to release focus before focusing its replacement.
@@ -199,6 +199,7 @@ export function MaterialsView({ rootActions, reconnect, choirId, folderId, userI
   }, [reordering]);
 
   function show(next: Task | null) {
+    if (next?.action === "move") reading.current?.abort();
     setIssue(null);
     setTask(next);
   }

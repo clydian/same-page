@@ -368,3 +368,8 @@
 .material-breadcrumbs:has(button) { max-height: 25dvh; overflow: auto; }
 .material-breadcrumbs [aria-current] { color: var(--ink); font-weight: 650; }
 .material-move-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.material-move { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+.material-move .material-score-list { min-height: 0; max-height: min(45dvh, 24rem); }
+.material-move .material-actions, .material-move [role="alert"] { margin: 0; }
+.material-move .material-breadcrumbs { padding: 0; }
+.material-move .material-breadcrumbs button { padding: 0; }
