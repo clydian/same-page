@@ -77,7 +77,9 @@ describe("reader document cache", () => {
     await second.promise;
 
     expect(loadPdfDocument).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(15_000); // Cross the first lease’s original deadline.
     second.release();
+    expect(destroy).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(15_000);
     expect(destroy).toHaveBeenCalledTimes(1);
   });
